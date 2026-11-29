@@ -1293,6 +1293,7 @@ local car = { keyId = 4242, ignition = false }
 function car:getKeyId() return self.keyId end
 function car:isKeysInIgnition() return self.ignition end
 function car:getCurrentKey() return nil end
+function car:getId() return 4242 end
 local keyHolder, stranger, admin3 = newPlayer("keyholder", false), newPlayer("stranger", false), newPlayer("boss", true)
 keyHolder.inv.haveThisKeyId = function(_, id) return id == 4242 and {} or nil end
 stranger.inv.haveThisKeyId = function() return nil end
@@ -1341,6 +1342,50 @@ do -- VehicleManager 假實作：照玩家回答，記下問的是哪個權限�
         "VehicleManager 沒綁定的車照沙盒：模式 1 要鑰匙，管理員照常")
     MinidoracatVehicleManagerAPI = nil
     SandboxVars = nil
+end
+do -- Another Vehicle Claim System 替身：checkPermission 照 AVCS 的回傳（true＝沒認領；table＝認領了，permissions 是答案）
+    local answer = {}
+    local function avcs()
+        return { checkPermission = function(p)
+            local a = answer[p]
+            if a == "err" then error("AVCS.dbByPlayerID[owner] is nil") end
+            if a == nil then return true end
+            return { permissions = a, reason = a and "owner" or "denied" }
+        end }
+    end
+    AVCS = avcs()
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 1 } }
+    check(Rules.mayPack(keyHolder, car) and not Rules.mayPack(stranger, car), "AVCS 沒認領的車照沙盒：模式 1 要鑰匙")
+    answer[keyHolder], answer[admin3] = false, false
+    local thOk, thMode = Rules.mayPack(keyHolder, car)
+    check(not thOk and thMode == "AVCS", "AVCS 認領給別人的車：有鑰匙也不行，原因是 AVCS")
+    car.ignition = true
+    SandboxVars.MinidoracatPackThrow.PackPermission = 2
+    check(not Rules.mayPack(keyHolder, car) and not Rules.mayPack(admin3, car),
+        "AVCS 認領給別人的車：鑰匙插在點火孔、模式 2（任何人）也不行；AVCS 不認的管理員（版主）也不行")
+    car.ignition = false
+    answer[keyHolder], answer[stranger], answer[admin3] = true, true, true
+    SandboxVars.MinidoracatPackThrow.PackPermission = 1
+    local owOk, owMode = Rules.mayPack(keyHolder, car)
+    check(owOk and owMode == "KEY" and not Rules.mayPack(stranger, car), "AVCS 車主那邊的人：還要照沙盒（模式 1 要鑰匙）")
+    SandboxVars.MinidoracatPackThrow.PackPermission = 3
+    local adOk, adMode = Rules.mayPack(admin3, car)
+    check(not Rules.mayPack(keyHolder, car) and adOk and adMode == "ADMIN", "AVCS 車主那邊的人：模式 3 只有管理員")
+    answer[stranger] = "err"
+    SandboxVars.MinidoracatPackThrow.PackPermission = 2
+    local erOk, erMode, erWhy = Rules.mayPack(stranger, car)
+    check(not erOk and erMode == "AVCS" and erWhy == "ERROR", "AVCS 的判斷出錯：擋下，不放行（原因標成 ERROR）")
+    AVCS = {}
+    check(Rules.mayPack(stranger, car), "裝了別的 AVCS 表、沒有 checkPermission：照舊")
+    AVCS = avcs()
+    answer[stranger], answer[keyHolder] = false, true
+    MinidoracatVehicleManagerAPI = { canUse = function(p) if p == keyHolder then return false, "NOT_AUTHORIZED" end
+        return true, "OWNER" end }
+    local vaOk, vaMode = Rules.mayPack(stranger, car)
+    local vbOk, vbMode = Rules.mayPack(keyHolder, car)
+    check(not vaOk and vaMode == "AVCS" and not vbOk and vbMode == "VM",
+        "同時裝 Vehicle Manager：VM 的車主被 AVCS 擋、AVCS 的車主被 VM 擋，兩邊都要過")
+    AVCS, MinidoracatVehicleManagerAPI, SandboxVars = nil, nil, nil
 end
 
 print("Play：身分只認 OnClientCommand 的連線（intent）")
@@ -1780,6 +1825,21 @@ Store.write(70100, { state = "PACKED", settled = true, history = longH })
 local det = AdminCommands.handle(newPlayer("admin", true), "adminDetail", { id = 70100 })
 quiet = false
 check(table.concat(refused, ",") == "NOT_ADMIN,NOT_ADMIN,NOT_ADMIN,NOT_ADMIN", "四個管理指令對一般玩家都拒絕：" .. table.concat(refused, ","))
+do -- 管理員的除錯收車（Commands.debugPack）也先問 AVCS：版主過得了 M.isAdmin，AVCS 卻把他當一般玩家；不問 VM（canUse 會記一筆拒絕）
+    require "MinidoracatPackThrow/Commands"
+    local savedGet, savedPack, vmAsked = getVehicleById, M.Pack.pack, 0
+    getVehicleById = function() return car end
+    M.Pack.pack = function() return { ok = true } end
+    MinidoracatVehicleManagerAPI = { canUse = function() vmAsked = vmAsked + 1; return false, "NOT_AUTHORIZED" end }
+    AVCS = { checkPermission = function() return { permissions = false, reason = "denied" } end }
+    local mod = newPlayer("mod", true)
+    local dbg = M.Commands.debugPack(mod, { vehicleId = 1 })
+    AVCS.checkPermission = function() return true end
+    local free = M.Commands.debugPack(mod, { vehicleId = 1 })
+    AVCS, MinidoracatVehicleManagerAPI, getVehicleById, M.Pack.pack = nil, nil, savedGet, savedPack
+    check(dbg.ok == false and dbg.why == "NOT_ALLOWED" and free.ok == true and vmAsked == 0,
+        "管理員的除錯收車：AVCS 不讓收的車也擋（版主）；AVCS 放行就照舊收，不問 VM")
+end
 check(det.ok and #det.history == 100 and det.historyTotal == 130 and det.history[100].t == base + 130, "歷史只送最新 100 筆，另回總數")
 
 print("Loot：開關與權重照沙盒寫進表，會掉的款式平分、總量不變，重排不疊加，其他物品保留")
@@ -3927,6 +3987,26 @@ local function toastCases() -- 獨立函式：主程式的 local 已接近 200 �
         and throwDlg.title == "IGUI_MinidoracatPackThrow_ReleaseFailed" and throwDlg.text == "IGUI_MinidoracatPackThrow_Why_WRONG_ITEM_RELEASE",
         "放出：沒空地的對話框寫「沒有放出動物：旁邊沒有空地」；成功的 Toast 寫已放出與同等級的空帕魯球回來；"
             .. "硬送丟出帕魯球被拒的對話框也是「沒有放出動物」＋「從物品欄放出」")
+    -- AVCS 擋下時權限列與 toast 寫 PermAvcsNo（PERM_TEXT 少一個 mode，選單會拼出 nil 而出錯）
+    AVCS = { checkPermission = function() return { permissions = false, reason = "denied" } end }
+    local avOk, avText = M.Notify.permission(newPlayer("thief", false), car)
+    AVCS = nil
+    check(avOk == false and avText == "IGUI_MinidoracatPackThrow_PermAvcsNo(IGUI_MVM_ActionShort_TOW)",
+        "AVCS 認領給別人的車：權限列寫「這台車在 Another Vehicle Claim System 被別人認領了」")
+    -- AVCS 自己出錯：車主也被擋，所以不寫「被別人認領了」
+    AVCS = { checkPermission = function() error("AVCS.dbByPlayerID[owner] is nil") end }
+    local aeOk, aeText = M.Notify.permission(newPlayer("owner", false), car)
+    AVCS = nil
+    check(aeOk == false and aeText == "IGUI_MinidoracatPackThrow_Why_NOT_ALLOWED", "AVCS 的判斷出錯：權限列只寫「你不能收這台車」")
+    -- 伺服器拒收，這邊的資料卻還看成可以收（AVCS／VM 還沒同步到）：對話框不拿放行那一句當原因
+    local savedGet, savedPlayer = getVehicleById, getPlayer
+    getVehicleById, getPlayer = function() return car end, function() return newPlayer("late", false) end
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 2 } }
+    M.onServerCommand("packed", { ok = false, why = "NOT_ALLOWED", vehicleId = 4242 })
+    local lateDlg = dialogs[#dialogs] or {}
+    SandboxVars, getVehicleById, getPlayer = nil, savedGet, savedPlayer
+    check(lateDlg.text == M.Notify.reason("NOT_ALLOWED", false, true) and not tostring(lateDlg.text):find("PermAny", 1, true),
+        "伺服器拒收、客戶端看成可以收：對話框寫拒收的原因，不寫「任何人都能收」")
     getText, getTextOrNull = savedText, savedOrNull
     local drop, kept, esc, dlg = shown[3] or {}, shown[4] or {}, shown[5] or {}, dialogs[1] or {}
     check(drop.title == "IGUI_MinidoracatPackThrow_CaptureFailed"
@@ -4012,6 +4092,15 @@ local function infoCases() -- 獨立函式：主程式的 local 已接近 200 �
         ISTimedActionQueue, ISReleaseSphereAction, ISInventoryPaneContextMenu = savedQ, savedA, savedInv
         check(#queue == 1 and queue[1] == act and act.Type == "ISReleaseSphereAction" and act.item == bagged and transfers == 0,
             "選單「放出」只排放出動作（那顆球），不先搬進主背包")
+    end
+    do -- 沒權限點選項：原因就是標題那句（AVCS 出錯）時 toast 只寫一行
+        local savedToast, savedOrNull, got = M.Notify.toast, getTextOrNull, {}
+        M.Notify.toast = function(title, text) got[#got + 1] = { title, text } end
+        getTextOrNull = function(k) return k end
+        Menu.onDenied(M.Notify.reason("NOT_ALLOWED"))
+        Menu.onDenied("other")
+        M.Notify.toast, getTextOrNull = savedToast, savedOrNull
+        check(got[1] and got[1][2] == nil and got[2] and got[2][2] == "other", "沒權限的 toast：原因就是標題時只寫一行，不同才兩行")
     end
     local known = Menu.releaseLabel(ball(503))
     local plain, named = Menu.releaseLabel(ball(505))

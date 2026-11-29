@@ -84,6 +84,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3820790323
 [/list]
 [h3]誰能收[/h3]
 [list]
+[*] [b]在 Another Vehicle Claim System 認領的車[/b]：還要是車主、AVCS 的管理員，或 AVCS 設定允許的派系與安全屋成員，再照下面的規則判斷。
 [*] [b]在 Minidoracat Vehicle Manager 綁定的車[/b]：只有車主，以及車主分享「拖曳」權限的人能收（分享給所有人的權限不包含拖曳）。
 [*] [b]管理員收綁定的車[/b]：要先在車隊視窗的管理頁開啟越權。
 [*] [b]沒有權限時[/b]：選項前面有減號，提示框那一列寫原因，點下去也會跳通知。

@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "Déployez le véhicule pour récupérer ceci",
     "IGUI_MinidoracatPackThrow_PermOwner": "Vous êtes le propriétaire de ce véhicule",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Seuls le propriétaire et les joueurs à qui il a partagé « %1 » peuvent ranger ce véhicule",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "Quelqu'un d'autre a revendiqué ce véhicule dans Another Vehicle Claim System ; vous ne pouvez pas le ranger",
     "IGUI_MinidoracatPackThrow_PermShared": "Le propriétaire vous a partagé « %1 »",
     "IGUI_MinidoracatPackThrow_PermKey": "Vous avez la clé de ce véhicule",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Il vous faut la clé de ce véhicule (dans l'inventaire ou sur le contact)",

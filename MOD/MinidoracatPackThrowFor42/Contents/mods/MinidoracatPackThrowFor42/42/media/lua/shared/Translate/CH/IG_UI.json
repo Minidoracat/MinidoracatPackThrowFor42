@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "展開車才拿得到",
     "IGUI_MinidoracatPackThrow_PermOwner": "你是車主",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "只有車主，或車主分享「%1」權限的人能收這台車",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "這台車在 Another Vehicle Claim System 被別人認領了，你不能收",
     "IGUI_MinidoracatPackThrow_PermShared": "車主把「%1」權限分享給你",
     "IGUI_MinidoracatPackThrow_PermKey": "你有這台車的鑰匙",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "需要這台車的鑰匙（放在背包或插在點火孔）",

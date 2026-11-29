@@ -11,6 +11,7 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [*] [b]Required:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
 [*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url] (a claimed vehicle can only be packed by its owner and players they shared Tow with)
 [*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url] (admins can list empty capsules and Pal Spheres in the Economy Center; capsules holding a vehicle and Pal Spheres holding an animal can be listed or auctioned, and the listing shows the vehicle's condition or the animal's details)
+[*] [b]Compatible:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url] (a vehicle claimed there can only be packed by its owner and the players it allows)
 [*] [b]Add/remove mid-save:[/b] safe to add; read the guide before removing it: packed vehicles and animals vanish with their capsules and Pal Spheres, and after reinstalling only the vehicles and animals can be restored
 [*] [b]Languages:[/b] 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
 [/list]

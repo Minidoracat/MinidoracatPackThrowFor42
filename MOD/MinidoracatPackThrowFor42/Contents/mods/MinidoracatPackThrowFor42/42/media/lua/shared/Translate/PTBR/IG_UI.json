@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "Libere o veículo para pegar isto",
     "IGUI_MinidoracatPackThrow_PermOwner": "Você é o dono deste veículo",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Só o dono ou quem recebeu a permissão “%1” pode guardar este veículo",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "Outra pessoa reivindicou este veículo no Another Vehicle Claim System; você não pode guardá-lo",
     "IGUI_MinidoracatPackThrow_PermShared": "O dono compartilhou a permissão “%1” com você",
     "IGUI_MinidoracatPackThrow_PermKey": "Você tem a chave deste veículo",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Você precisa da chave deste veículo (no inventário ou na ignição)",

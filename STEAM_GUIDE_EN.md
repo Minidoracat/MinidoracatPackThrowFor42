@@ -83,6 +83,7 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [/list]
 [h3]Who can pack[/h3]
 [list]
+[*] [b]Vehicles claimed in Another Vehicle Claim System[/b]: you must also be the owner, an AVCS admin, or a faction or safehouse member AVCS allows; the rules below still apply.
 [*] [b]Vehicles claimed in Minidoracat Vehicle Manager[/b]: only the owner and players the owner shared Tow with can pack (a share with everyone never includes Tow).
 [*] [b]Admins and claimed vehicles[/b]: must first turn on override in the Admin tab of the fleet window.
 [*] [b]Without permission[/b]: the option has a minus mark, the tooltip row says why, and clicking it shows a notification.

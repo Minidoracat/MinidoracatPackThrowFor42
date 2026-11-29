@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "Bunu almak için aracı kapsülden çıkar",
     "IGUI_MinidoracatPackThrow_PermOwner": "Bu aracın sahibisin",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Bu aracı yalnızca sahibi veya sahibinin “%1” iznini paylaştığı kişiler kapsüle koyabilir",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "Bu aracı başka biri Another Vehicle Claim System'de sahiplendi; kapsüle koyamazsın",
     "IGUI_MinidoracatPackThrow_PermShared": "Sahibi seninle “%1” iznini paylaştı",
     "IGUI_MinidoracatPackThrow_PermKey": "Bu aracın anahtarı sende",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Bu aracın anahtarı gerekli (envanterinde veya kontakta)",

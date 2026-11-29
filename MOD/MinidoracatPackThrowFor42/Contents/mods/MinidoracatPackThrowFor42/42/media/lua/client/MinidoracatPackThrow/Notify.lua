@@ -94,12 +94,16 @@ end
 -- Whether this player may pack this vehicle, and the permission text for the menu row and the refusal toast.
 -- VehicleManager decides for a claimed vehicle (its Tow permission, Rules.mayPack); its own wording covers rental
 -- locks, quarantine, paused faction shares, and an admin whose override is off (every override use is logged there).
-local PERM_TEXT = { VM = "PermOwner", SHARED = "PermShared", KEY = "PermKey", ADMIN = "PermAdmin", ANY = "PermAny" }
+-- AVCS only ever refuses (PermAvcsNo; its check failing says just "you can't pack it"); a vehicle it lets through gets
+-- the text of the rule that passed it.
+local PERM_TEXT = { VM = "PermOwner", SHARED = "PermShared", KEY = "PermKey", ADMIN = "PermAdmin", ANY = "PermAny",
+    AVCS = "PermAvcs" }
 local VM_REASON = { RENT_LOCKED = true, QUARANTINED = true, FACTION_PAUSED = true, NOT_READY = true }
 function Notify.permission(player, vehicle)
     local may, mode, why = M.Rules.mayPack(player, vehicle)
     local tow = getTextOrNull("IGUI_MVM_ActionShort_TOW") or "Tow"
     if may then return true, getText("IGUI_MinidoracatPackThrow_" .. PERM_TEXT[mode], tow) end
+    if mode == "AVCS" and why == "ERROR" then return false, getText("IGUI_MinidoracatPackThrow_Why_NOT_ALLOWED") end
     if mode == "VM" then
         local own = VM_REASON[why] and getTextOrNull("IGUI_MVM_Reason_" .. tostring(why))
             or M.Rules.isAdmin(player) and getTextOrNull("IGUI_MVM_ProtectedAdmin")
@@ -152,7 +156,11 @@ local function failure(args)
             args.chance)
     end
     local vehicle = args.why == "NOT_ALLOWED" and args.vehicleId and getVehicleById(args.vehicleId)
-    if vehicle then return select(2, Notify.permission(getPlayer(), vehicle)) end
+    if vehicle then
+        local may, text = Notify.permission(getPlayer(), vehicle)
+        -- this client may not have the claim yet (VM or AVCS data still on its way): never give a passing row as the reason
+        if not may then return text end
+    end
     return Notify.reason(args.why, false, args.kind ~= "animal")
 end
 

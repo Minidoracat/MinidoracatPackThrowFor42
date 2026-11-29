@@ -11,6 +11,7 @@
 [*] [b]必装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
 [*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（绑定的车只有车主和被分享「拖曳」权限的人能收）
 [*] [b]选装：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]（管理员可以在经济中心上架空胶囊与空帕鲁球；装了车的胶囊与装了动物的帕鲁球也能上架或拍卖，上架页列出车况或动物的状态）
+[*] [b]兼容：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url]（在它认领的车，只有车主和它允许的人能收）
 [*] [b]中途加入／移除：[/b]可加入；移除前请先看完整说明，收在胶囊和帕鲁球里的车和动物会跟着消失，装回后只有车和动物补得回
 [*] [b]界面语言：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有问题请反馈）
 [/list]

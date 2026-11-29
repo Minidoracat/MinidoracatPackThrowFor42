@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "Entpacke das Fahrzeug, um das herauszuholen",
     "IGUI_MinidoracatPackThrow_PermOwner": "Dir gehört dieses Fahrzeug",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Nur der Besitzer und Spieler, mit denen er „%1“ geteilt hat, können dieses Fahrzeug einpacken",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "Jemand anderes hat dieses Fahrzeug in Another Vehicle Claim System beansprucht; du darfst es nicht einpacken",
     "IGUI_MinidoracatPackThrow_PermShared": "Der Besitzer hat „%1“ mit dir geteilt",
     "IGUI_MinidoracatPackThrow_PermKey": "Du hast den Schlüssel dieses Fahrzeugs",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Du brauchst den Schlüssel dieses Fahrzeugs (im Inventar oder in der Zündung)",

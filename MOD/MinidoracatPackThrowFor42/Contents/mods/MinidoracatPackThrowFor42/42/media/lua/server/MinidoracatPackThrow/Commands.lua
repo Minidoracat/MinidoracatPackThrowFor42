@@ -20,6 +20,8 @@ function Commands.debugPack(player, args)
     local id = tonumber(args.vehicleId)
     local vehicle = id and id >= 0 and getVehicleById(id)
     if not vehicle then return { ok = false, why = "NO_VEHICLE" } end
+    -- AVCS still decides: it treats moderators, who pass M.isAdmin, as players. Only AVCS: VM's canUse would log a refusal.
+    if M.Rules.avcsRefuses(player, vehicle) then return { ok = false, why = "NOT_ALLOWED" } end
     return M.Pack.pack(player, vehicle)
 end
 

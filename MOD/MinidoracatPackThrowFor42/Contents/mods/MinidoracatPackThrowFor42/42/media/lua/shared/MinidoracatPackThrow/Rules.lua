@@ -96,13 +96,34 @@ function Rules.vehicleWhyNot(player, vehicle, range)
     return Rules.safehouseWhyNot(player, M.Footprint.bodyBox(vehicle), math.floor(vehicle:getZ()), vehicle)
 end
 
--- Who may pack: a vehicle claimed in VehicleManager needs its Tow permission (the owner, players the owner or the
--- faction shared Tow with, or an admin with its override on): packing takes the vehicle away like towing does, and
--- Tow is never part of a share with everyone. Any other vehicle: admins always, others by SandboxVars PackPermission
--- (1 key in the inventory or in the ignition, 2 anyone, 3 admins only).
--- Returns ok, mode, why. mode: "VM" (VehicleManager's owner, or its refusal), "SHARED" (Tow shared with this
--- player), "KEY"/"ANY"/"ADMIN" (an admin passing in mode 1 or by VM override reports "ADMIN"); why: VM's reason code.
+-- Another Vehicle Claim System (AVCS, optional; issue #1): a vehicle claimed there also needs AVCS's own yes,
+-- AVCS.checkPermission (the owner, an AVCS admin, the owner's faction or safehouse as AVCS's sandbox allows): the
+-- rule AVCS itself applies to vehicle removal, its owner's public permissions not counted. An error inside it (its two
+-- tables out of step) refuses rather than lets anyone take the car, why "ERROR" (the owner is refused too, so the text
+-- must not say someone else claimed it), logged on a server only (a single-player cursor asks every 250 ms). Only an
+-- extra lock: the rules below still apply. Commands.debugPack asks this alone (VM's canUse logs every refusal).
+function Rules.avcsRefuses(player, vehicle)
+    if not (AVCS and AVCS.checkPermission) then return false end
+    local ok, d = pcall(AVCS.checkPermission, player, vehicle)
+    if not ok then
+        if isServer() then
+            M.log("AVCS.checkPermission failed for vehicle " .. tostring(vehicle:getId()) .. ": " .. tostring(d))
+        end
+        return true, "ERROR"
+    end
+    return type(d) == "table" and d.permissions ~= true
+end
+
+-- Who may pack: refused when AVCS says no (above). Then a vehicle claimed in VehicleManager needs its Tow permission
+-- (the owner, players the owner or the faction shared Tow with, or an admin with its override on): packing takes the
+-- vehicle away like towing does, and Tow is never part of a share with everyone. Any other vehicle: admins always,
+-- others by SandboxVars PackPermission (1 key in the inventory or in the ignition, 2 anyone, 3 admins only).
+-- Returns ok, mode, why. mode: "AVCS" (its refusal), "VM" (VehicleManager's owner, or its refusal), "SHARED" (Tow
+-- shared with this player), "KEY"/"ANY"/"ADMIN" (an admin passing in mode 1 or by VM override reports "ADMIN");
+-- why: VM's reason code, or "ERROR" when AVCS's check failed.
 function Rules.mayPack(player, vehicle)
+    local avcsNo, avcsWhy = Rules.avcsRefuses(player, vehicle)
+    if avcsNo then return false, "AVCS", avcsWhy end
     local vm = MinidoracatVehicleManagerAPI
     if vm and vm.canUse then
         local ok, why = vm.canUse(player, vehicle, "TOW")

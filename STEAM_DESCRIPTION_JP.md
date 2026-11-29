@@ -11,6 +11,7 @@
 [*] [b]必須：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
 [*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（登録済みの車をしまえるのは、所有者と「牽引」の権限を共有された人だけです）
 [*] [b]任意：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]（管理者が経済センターで空のカプセルと空のパルスフィアを販売できます。車の入ったカプセルや動物の入ったパルスフィアも出品・オークションでき、出品ページに車の状態や動物の情報が表示されます）
+[*] [b]対応：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url]（そこで登録された車をしまえるのは、所有者と同 MOD が許可した人だけです）
 [*] [b]途中追加・削除：[/b]追加は可能。外す前にガイドをお読みください。カプセルやパルスフィアに入れた車と動物は一緒に消え、入れ直しても戻せるのは車と動物だけです
 [*] [b]対応言語：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻訳の問題はお知らせください）
 [/list]

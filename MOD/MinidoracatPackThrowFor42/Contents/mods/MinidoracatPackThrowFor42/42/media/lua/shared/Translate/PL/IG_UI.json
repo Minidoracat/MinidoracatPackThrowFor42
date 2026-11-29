@@ -3,6 +3,7 @@
     "IGUI_MinidoracatPackThrow_CargoLocked": "Rozpakuj pojazd, aby to wyjąć",
     "IGUI_MinidoracatPackThrow_PermOwner": "Jesteś właścicielem tego pojazdu",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Ten pojazd może spakować tylko właściciel lub osoba, której udostępnił uprawnienie „%1”",
+    "IGUI_MinidoracatPackThrow_PermAvcsNo": "Ktoś inny przypisał ten pojazd w Another Vehicle Claim System; nie możesz go spakować",
     "IGUI_MinidoracatPackThrow_PermShared": "Właściciel udostępnił ci uprawnienie „%1”",
     "IGUI_MinidoracatPackThrow_PermKey": "Masz kluczyk do tego pojazdu",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Potrzebujesz kluczyka do tego pojazdu (w ekwipunku lub w stacyjce)",

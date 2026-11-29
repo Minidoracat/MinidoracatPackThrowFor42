@@ -74,9 +74,11 @@ function Menu.packAnimalTooltip(player, animal, t, single)
     return why == nil and capsule, text
 end
 
--- Clicked without permission: the reason as a toast, kept up long enough to read (review: 3 s was too short).
+-- Clicked without permission: the reason as a toast, kept up long enough to read (review: 3 s was too short); one line
+-- when the reason is the title itself (AVCS's check failing).
 function Menu.onDenied(text)
-    Notify.toast(Notify.reason("NOT_ALLOWED"), text, true, 8000)
+    local title = Notify.reason("NOT_ALLOWED")
+    Notify.toast(title, text ~= title and text or nil, true, 8000)
 end
 
 -- Walks next to the vehicle, tells the server who asks and with which capsule type, and packs.
