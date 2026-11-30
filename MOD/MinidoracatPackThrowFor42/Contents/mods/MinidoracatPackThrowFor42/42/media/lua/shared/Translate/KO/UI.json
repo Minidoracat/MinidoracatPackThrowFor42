@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "저장이 더 오래됨, 확인 필요",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "이코노미에 맡김",
     "UI_MinidoracatPackThrow_Ev_TRADED": "이코노미에서 넘겨줌",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle Manager 등록 이전",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "등록이 완료되지 않음",
     "UI_MinidoracatPackThrow_Verdict_present": "있음",
     "UI_MinidoracatPackThrow_Verdict_missing": "없음",

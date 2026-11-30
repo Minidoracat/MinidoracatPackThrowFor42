@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Spielstand älter, prüfen",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "An Economy übergeben",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Von Economy übergeben",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle-Manager-Anspruch übergeben",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Angebot nicht abgeschlossen",
     "UI_MinidoracatPackThrow_Verdict_present": "noch da",
     "UI_MinidoracatPackThrow_Verdict_missing": "weg",

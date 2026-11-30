@@ -197,13 +197,13 @@ end
 -- pruned; prune them with the record if a server ever walks millions.
 local marks = {}
 
--- One loaded capsule seen by a pass: clear it when stale, otherwise keep its cargo inside, or follow what was taken
--- when the server lets cargo out. A capsule out of an Economy trade ends that trade (Trade.landed; Trade.lua is
--- loaded whenever a record is in a trade, it put it there). A light record's cargo store is never walked (no vanilla
--- transfer reaches it). Other cargo is walked when its fingerprint or its sealed count differs from the last walk's
--- (sync drops what was taken from sealed), or FULL_MS after that walk. A capsule's first walk starts its clock at an
--- offset of its own (its id), so capsules seen together walk apart later.
-function Guard.check(player, capsule)
+-- One loaded capsule seen by a pass (`ground`: next to the player, not on them): clear it when stale, otherwise keep
+-- its cargo inside, or follow what was taken when the server lets cargo out. A capsule out of an Economy trade ends that
+-- trade, and a Vehicle Manager claim that goes with it moves once its buyer holds it (Trade.landed). A light record's
+-- cargo store is never walked (no vanilla transfer reaches it). Other cargo is walked when its fingerprint or its sealed
+-- count differs from the last walk's (sync drops what was taken from sealed), or FULL_MS after that walk. A capsule's
+-- first walk starts its clock at an offset of its own (its id), so capsules seen together walk apart later.
+function Guard.check(player, capsule, ground)
     local capsuleId = capsule:getID()
     local st = Store.status(capsuleId)
     if not st then return end
@@ -212,7 +212,8 @@ function Guard.check(player, capsule)
         if snap and Store.isStale(snap) then Guard.stale(player, capsule, capsuleId, snap, "scan") end
         return
     end
-    if st.trade and M.Trade and not M.Trade.landed(capsuleId, player) then return end -- unwritten: retried next pass
+    -- unwritten, or a claim waiting on VM: retried next pass
+    if M.Trade and not M.Trade.landed(capsule, player, ground and "ground" or "inv") then return end
     if st.light or not st.sealed or #st.sealed == 0 then return end
     local sign, now, mark = fingerprint(capsule), getTimestampMs(), marks[capsuleId]
     if mark and mark.sign == sign and mark.sealed == #st.sealed and now - mark.walked < Guard.FULL_MS then return end
@@ -252,12 +253,12 @@ function Guard.pass(player)
     for i = 0, found:size() - 1 do
         local capsule = found:get(i)
         if M.isLoaded(capsule) then
-            Guard.check(player, capsule)
+            Guard.check(player, capsule, false)
             Store.seen(capsule:getID(), held)
         end
     end
     for _, capsule in ipairs(groundCapsules(player, {})) do
-        Guard.check(player, capsule)
+        Guard.check(player, capsule, true)
         local sq = capsule:getWorldItem() and capsule:getWorldItem():getSquare()
         if sq then Store.seen(capsule:getID(), { where = "ground", x = sq:getX(), y = sq:getY(), z = sq:getZ() }) end
     end

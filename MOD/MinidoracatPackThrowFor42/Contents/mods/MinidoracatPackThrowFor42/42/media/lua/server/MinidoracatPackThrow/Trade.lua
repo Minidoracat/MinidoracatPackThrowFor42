@@ -28,11 +28,11 @@ local function economy()
 end
 
 -- Minidoracat Vehicle Manager (optional): a car claimed there changes hands with the capsule. Only its owner may
--- offer it (canTransferStored); when the capsule reaches the player Economy delivered it to, VM moves the claim to
--- them, or drops it when they have no slot left (transferStored). The claim's witness sits in part modData, which the
--- record keeps (snap.parts[*].modData): VM edits those tables in place, so writing the record keeps the new witness.
--- A VM without these calls cannot move a claim: claimed cars stay off the market (canTrackKeyId tells them apart; a VM
--- older than that cannot, and every car stays off).
+-- offer it (canTransferStored); when the capsule Economy delivered reaches the player it was built for, VM moves the
+-- claim to them, or drops it when they have no slot left (transferStored). The claim's witness sits in part modData,
+-- which the record keeps (snap.parts[*].modData): VM edits those tables in place, so writing the record keeps the new
+-- witness. A VM without these calls cannot move a claim: claimed cars stay off the market (canTrackKeyId tells them
+-- apart; a VM older than that cannot, and every car stays off).
 local function vehicleManager()
     local vm = MinidoracatVehicleManagerAPI
     return type(vm) == "table" and vm or nil
@@ -68,13 +68,14 @@ local function vmOffer(id, snap, player)
     return { code = "VM_OLD" }
 end
 
--- VM moves the claim to `player`, the one Economy last built the capsule for (escrow.last.to): a buyer, or the seller
--- getting it back (SAME_OWNER). Returns the note for the record, the message for the player (nil: none), and whether
--- VM's answer is final; nil results (VM not ready, an error, no transferStored) are tried again on the next unpack or
--- listing.
-local function handOver(id, snap, e, player)
+-- VM moves the claim to `player`, the one Economy delivered the capsule to: a buyer, or the seller getting it back
+-- (SAME_OWNER). Returns the note for the record, the message for the player (nil: none), VM's final result (nil: not
+-- moved yet, tried again when that player unpacks or offers it), VM's reason, and whether VM is installed at all
+-- (without it nobody can move the claim: that counts as final).
+local function handOver(id, snap, e, player, first)
     local vm, result, why = vehicleManager(), nil, nil
-    if not (vm and type(vm.transferStored) == "function") then
+    if not vm then return "vm=KEPT NO_VM", nil, nil, nil, false end
+    if type(vm.transferStored) ~= "function" then
         why = "NO_API"
     else
         local ok, r, w = pcall(vm.transferStored, vmStored(snap), player, { mod = M.MOD_ID })
@@ -86,16 +87,49 @@ local function handOver(id, snap, e, player)
         end
     end
     local msg
-    if result == "TRANSFERRED" or result == "RELEASED" or (result == nil and player:getUsername() ~= e.by) then
+    if result == "TRANSFERRED" or result == "RELEASED" or (result == nil and first and player:getUsername() ~= e.by) then
         msg = { result = result or "KEPT", why = why and tostring(why), script = snap.script }
     end
-    return "vm=" .. (result or "KEPT") .. (why and (" " .. tostring(why)) or ""), msg, result
+    return "vm=" .. (result or "KEPT") .. (why and (" " .. tostring(why)) or ""), msg, result, why, true
 end
 
--- Records VM already changed but that could not be written: VM cannot be asked again (the old witness only gets
--- UNCLAIMED), so the next landed writes this copy instead. shortcut: lost on a restart (VM_HANDOFF_UNSAVED in the log
--- names the capsule and the new witness for an admin), upgrade if record writes fail in the wild.
+-- Claims VM already moved whose record could not be written: VM cannot be asked again (the old witness only gets
+-- UNCLAIMED), so Trade.flush writes the new witness first thing next time. shortcut: lost on a restart
+-- (VM_HANDOFF_UNSAVED in the log names the capsule and the new witness for an admin), upgrade if record writes fail in
+-- the wild.
 local unsaved = {}
+
+-- Economy's copy of a capsule carries the stamp of the delivery it was built for (Trade.rebuilt; escrow.last.n): only a
+-- capsule Economy actually handed over has it, a try it dropped never reaches anyone, and older copies carry older
+-- stamps. Random, so a client that rewrites its item's modData cannot make it up; it only ever matches the record.
+local STAMP = "MinidoracatPackThrowTrade"
+
+local function stampOf(item)
+    return item:getModData()[STAMP]
+end
+
+-- Writes an unsaved claim's new witness into the record as it is now. false while the record cannot be read or
+-- written; a record gone or no longer packed drops it (logged).
+function Trade.flush(id, player)
+    local p = unsaved[id]
+    if not p then return true end
+    local snap, why = Store.read(id)
+    if not snap and why ~= "NO_SNAPSHOT" then return false end
+    if not (snap and snap.state == "PACKED" and type(snap.escrow) == "table") then
+        unsaved[id] = nil
+        M.log("VM_HANDOFF_DROPPED capsule=" .. tostring(id) .. " state=" .. tostring(snap and snap.state))
+        return true
+    end
+    for pid, md in pairs(p.parts) do
+        local ps = type(snap.parts) == "table" and snap.parts[pid]
+        if type(ps) == "table" then ps.modData = md end
+    end
+    snap.escrow.vm, snap.escrow.active = nil, nil
+    if not Store.event(id, snap, p.ev, nil, p.info) then return false end
+    unsaved[id] = nil
+    if p.msg and player and player:getUsername() == p.to then M.Play.send(player, "vmHandoff", p.msg) end
+    return true
+end
 
 -- What an item holds, as a Java list, and how it holds it: a bag's container, or a key ring's keys (KeyRing.java:36,
 -- not an ItemContainer). nil for anything else.
@@ -111,51 +145,60 @@ local function weaponParts(it)
     return parts and parts:size() > 0 and parts or nil
 end
 
--- The capsule Economy handed over is in the world again (Guard sees it with a player, its holder offers it again, or
--- someone unpacks it): the trade is over, and a Vehicle Manager claim offered with it moves now (handOver). Economy
--- may build a capsule more than once and keep only one of them (a buyer asked to confirm mail delivery, a claim the
--- backpack cannot take), even before a purchase goes through, so rebuilt cannot tell when the capsule left Economy;
--- this can. A claim only goes to the player Economy built the capsule for, and only once they have it: a copy left
--- with the seller (a rollback) or a stale escrow.last must not end the trade or hand the car to anyone else. Returns
--- false when the record could not be written: the caller holds off (VM may already have moved the claim).
-function Trade.landed(capsuleId, player)
-    local p = unsaved[capsuleId]
-    if p then
-        if not Store.write(capsuleId, p.snap, nil) then return false end
-        unsaved[capsuleId] = nil
-        if p.msg then M.Play.send(p.to, "vmHandoff", p.msg) end
-        return true
+-- The capsule Economy handed over is in the world again: Guard sees it (scan "inv" on a player, "ground" next to one),
+-- or someone unpacks it or offers it again (scan nil). Any of these ends the trade. A Vehicle Manager claim offered with
+-- it (escrow.vm = true) moves only once the player Economy delivered it to has it, told by the delivery stamp: never
+-- from the ground, never for a copy (a rollback leaves one with the seller) or a try Economy dropped. When VM cannot
+-- move it yet, escrow.vm names that player: VM is asked again each time they unpack or offer it, and until then nobody
+-- unpacks or offers the capsule. Returns true, or false plus why: WRITE_FAILED (the record could not be written; the
+-- caller holds off) or VM_WAIT (plus VM's reason for that player, nil for anyone else).
+function Trade.landed(capsule, player, scan)
+    local id, name = capsule:getID(), player and player:getUsername()
+    if not Trade.flush(id, player) then return false, "WRITE_FAILED" end
+    if scan then -- every Guard pass: the cached status spares it a read
+        local st = Store.status(id)
+        if not (st and (st.trade or (scan == "inv" and st.vmN ~= nil and st.vmTo == name and stampOf(capsule) == st.vmN))) then
+            return true
+        end
     end
-    local st, name = Store.status(capsuleId), player and player:getUsername()
-    if not st or (st.vmTo and st.vmTo ~= name) then return true end -- the cached status spares Guard a read every pass
-    local snap = Store.read(capsuleId)
+    local snap = Store.read(id)
     local e = snap and type(snap.escrow) == "table" and snap.escrow
     if not (e and (e.active or e.vm)) then return true end
     local last = type(e.last) == "table" and e.last or {}
-    local note, msg, result
-    if e.vm then
-        if not name or name ~= last.to then return true end
-        note, msg, result = handOver(capsuleId, snap, e, player)
-        if result then e.vm = nil end
+    local first = e.vm == true and scan ~= "ground" and name ~= nil and name == last.to and last.n ~= nil
+        and stampOf(capsule) == last.n
+    local again = scan == nil and type(e.vm) == "string" and e.vm == name
+    if scan == nil and type(e.vm) == "string" and not again then return false, "VM_WAIT" end
+    local note, msg, result, why, installed
+    if first or again then
+        note, msg, result, why, installed = handOver(id, snap, e, player, first)
+        if result or not installed then e.vm = nil else e.vm = name end
+        if again and e.vm then return false, "VM_WAIT", tostring(why) end -- nothing new to write or say
+    elseif not e.active then
+        return true
     end
     local ev = e.active and "TRADED" or "VM_HANDOFF"
     e.active = nil
-    if not Store.event(capsuleId, snap, ev, player, { why = tostring(last.kind) .. " " .. tostring(last.ref), note = note }) then
+    local info = { why = tostring(last.kind) .. " " .. tostring(last.ref), note = note, by = name }
+    if not Store.event(id, snap, ev, player, info) then
         if result == "TRANSFERRED" or result == "RELEASED" then
-            unsaved[capsuleId] = { snap = snap, to = player, msg = msg }
-            M.log("VM_HANDOFF_UNSAVED capsule=" .. tostring(capsuleId) .. " " .. note .. " parts="
-                .. tostring(M.Json.encode(vmStored(snap).parts)))
+            unsaved[id] = { parts = vmStored(snap).parts, ev = ev, info = info, to = name, msg = msg }
+            local line = M.LOG_PREFIX .. "VM_HANDOFF_UNSAVED capsule=" .. tostring(id) .. " " .. note .. " parts="
+                .. tostring(M.Json.encode(unsaved[id].parts))
+            writeLog("PackThrow", line)
+            print(line)
         end
-        return false
+        return false, "WRITE_FAILED"
     end
     if msg then M.Play.send(player, "vmHandoff", msg) end
+    if e.vm then return false, "VM_WAIT", tostring(why) end
     return true
 end
 
 -- true (plus whether a Vehicle Manager claim goes with it), or false plus the detail the seller's client words
 -- (Info.refusalText). Economy asks when it lists the seller's items and again right before it takes the capsule
 -- (escrow). Cargo is tried with the same codec call the escrow makes; weapon parts count as items of their own (they
--- are taken off first). A capsule still marked as in a trade is out of it: its holder is offering it.
+-- are taken off first). A capsule still marked as in a trade is out of it: its holder is offering it (Trade.landed).
 function Trade.check(item, player)
     local eco = economy()
     if not eco then return false, { code = "OTHER" } end
@@ -165,7 +208,11 @@ function Trade.check(item, player)
     if snap.state ~= "PACKED" then return false, { code = "NOT_PACKED" } end
     if snap.settled ~= true then return false, { code = Store.uncertain(id, snap) and "UNCERTAIN" or "NOT_READY" } end
     if type(snap.escrow) == "table" and (snap.escrow.active or snap.escrow.vm) then
-        if not Trade.landed(id, player) then return false, { code = "NOT_READY" } end
+        local ok, why, detail = Trade.landed(item, player, nil)
+        if not ok then
+            if why ~= "VM_WAIT" then return false, { code = "OTHER" } end
+            return false, detail and { code = "VM_BLOCKED", why = detail } or { code = "VM_OWNER" }
+        end
         snap = Store.read(id) -- the claim may have just moved: VM checks the new witness
     end
     local refused, vm = vmOffer(id, snap, player)
@@ -312,8 +359,10 @@ end
 
 -- Economy built a capsule from its snapshot to hand over (buyer, auction winner, the seller on a cancel or an expiry):
 -- the record's id and cargo go into it before Economy puts it anywhere. Economy may build more than once for one
--- delivery and drop the extra item, so this only fills the item and notes which delivery it was; the trade ends when
--- the capsule shows up in the world (Trade.landed).
+-- delivery and drop the extra item, so this only fills the item and stamps it with this delivery (escrow.last); the
+-- trade ends when the capsule shows up in the world (Trade.landed). The stamp is written to the record first: when
+-- that fails this raises, and Economy drops this delivery (ECCodec uniqueCall) and keeps the letter. snap.built counts
+-- builds per record, so a new escrow never reuses an older copy's stamp.
 function Trade.rebuilt(ext, item, player, ctx)
     local id = type(ext) == "table" and tonumber(ext.capsuleId)
     local snap = id and Store.read(id)
@@ -322,14 +371,17 @@ function Trade.rebuilt(ext, item, player, ctx)
         M.log("TRADE_ORPHAN capsule=" .. tostring(id) .. " to=" .. to .. " state=" .. tostring(snap and snap.state))
         return
     end
+    ctx = type(ctx) == "table" and ctx or {}
+    snap.built = (tonumber(snap.built) or 0) + 1
+    local stamp = snap.built .. ":" .. ZombRand(1000000) .. ":" .. ZombRand(1000000)
+    snap.escrow.last = { kind = ctx.kind, ref = ctx.ref, to = to, t = getTimestampMs(), n = stamp }
+    if not Store.write(id, snap, true) then error("record " .. tostring(id) .. " not written") end
     item:setID(id)
+    item:getModData()[STAMP] = stamp
     local lost = {}
     refill(item:getInventory(), snap.escrow.cargo or {}, economy(), lost)
     if snap.light then M.Snapshot.storeCargo(item) end
     if #lost > 0 then M.log("TRADE_LOST capsule=" .. id .. " to=" .. to .. " items=" .. table.concat(lost, ",")) end
-    ctx = type(ctx) == "table" and ctx or {}
-    snap.escrow.last = { kind = ctx.kind, ref = ctx.ref, to = to, t = getTimestampMs() }
-    Store.write(id, snap, true)
 end
 
 -- Economy stopped after escrow returned (the capsule stayed with the seller).

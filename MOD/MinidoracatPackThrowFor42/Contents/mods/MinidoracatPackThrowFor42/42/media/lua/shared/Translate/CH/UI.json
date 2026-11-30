@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "存檔比展開舊，待確認",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "交給經濟系統",
     "UI_MinidoracatPackThrow_Ev_TRADED": "經濟系統交出",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle Manager 綁定轉移",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "上架沒有完成",
     "UI_MinidoracatPackThrow_Verdict_present": "還在",
     "UI_MinidoracatPackThrow_Verdict_missing": "不在",

@@ -203,7 +203,7 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [list]
 [*] [b]Unpacking[/b]: the capsule whooshes to the spot, lands with a pop, smoke and a flash, and the vehicle appears as it was with its cargo back on board; the screen says "Unpacked: <vehicle>".
 [*] [b]Empty capsule back[/b]: with the sandbox option "Return an empty capsule" on (the default), an empty capsule of the same type goes back into your inventory, ready for the next vehicle.
-[*] [b]Ownership[/b]: with Vehicle Manager installed, the unpacked vehicle is reattached to its original claim: the owner and the shared list stay the same and the old key still opens the doors.
+[*] [b]Ownership[/b]: with Vehicle Manager installed, the unpacked vehicle is reattached to its original claim: the owner and the shared list stay the same and the old key still opens the doors. Sold in the Economy Center, the claim moves to the buyer; see "Trading vehicles and animals in the Economy Center".
 [*] [b]While packed[/b]: the fleet window shows "Claimed - not here right now"; Vehicle Manager's inactivity release still counts, so an owner who stays offline too long loses the claim just as with a parked vehicle.
 [*] [b]Zombies are not affected[/b]: the smoke and flash are drawn on screen only, so zombies don't lose track of you; the capsule's pop doesn't attract zombies by default (servers can turn that on in the sandbox options).
 [/list]
@@ -350,6 +350,7 @@ With the sandbox option "Allow taking cargo out of capsules" on:
 [*] [b]Needs a recent Minidoracat Economy[/b]: a loaded capsule can be listed on the market or put up for auction, cargo included. Older Economy versions still refuse loaded capsules.
 [*] [b]What buyers see[/b]: market and auction listings show the vehicle and its condition (engine and body, fuel, battery, number of missing parts, number of cargo items).
 [*] [b]The buyer gets that very vehicle[/b]: the capsule they receive is the same as the original, with the same number and the same cargo; thrown, it's that vehicle, and the cargo goes back into its containers.
+[*] [b]Vehicles claimed in Vehicle Manager[/b]: only the owner can list one. When the buyer gets the capsule (or unpacks it), the claim moves to them; a buyer with no claim slot left gets it released instead, so they claim the vehicle after unpacking. A cancelled or unsold capsule goes back to the seller, still claimed by them. If Vehicle Manager can't move the claim right away, the capsule can't be unpacked or listed until it does; the screen says so, try again later. The server needs a recent Vehicle Manager too, or claimed vehicles can't be listed.
 [*] [b]Not sold[/b]: when the seller cancels or an auction ends without a winner, the capsule comes back unchanged.
 [*] [b]One capsule per listing[/b]: every capsule holds a different vehicle, so each one is its own listing; buy requests can't take them and the shop doesn't buy them.
 [*] [b]When listing is refused[/b]: in the first seconds after packing, while a record is unconfirmed after a crash, or when the cargo holds something the Economy Center can't carry (for example written paper, mixed liquids, a radio with a disc inside, or more than 300 cargo items). The item picker says why; unpack, take that item out and pack again.
@@ -480,7 +481,7 @@ Records that are unconfirmed after a crash need "I checked on site" ticked first
 [*] [b]The cargo doesn't come back[/b]: the cargo lived inside the capsule and is gone with it. The record lists the cargo types and counts; whether to hand anything out is up to the admin, and you can leave a note (for example "replaced the water bottles").
 [*] [b]Never an extra vehicle[/b]: restoring makes the original capsule void at the same time, so it can't be unpacked even if it turns up later.
 [*] [b]Refused if the vehicle exists[/b]: if the server can find the recorded vehicle in the world, the restore is refused.
-[*] [b]Not while trading[/b]: a capsule that is listed or up for auction in the Economy Center can't be restored; the seller cancels the listing first, or the auction ends.
+[*] [b]Not while trading[/b]: a capsule that is listed or up for auction in the Economy Center can't be restored; the seller cancels the listing first, or the auction ends. A sold capsule still waiting for Vehicle Manager to move its claim to the buyer can be restored; the vehicle comes back claimed by the seller.
 [*] [b]Someone else's safehouse[/b]: a restore onto a spot in someone else's safehouse is refused ("The chosen spot is in someone else's safehouse. Pick another one."); admins with the vanilla safehouse permission are exempt.
 [/list]
 [h3]Restoring an animal[/h3]
@@ -532,7 +533,7 @@ Select the record, check on site, tick "I checked on site", then press:
 [*] [b]Animal coat (multiplayer)[/b]: vanilla lets each player's game pick the pattern, so after release different players may see different patterns.
 [*] [b]Where it unpacks or appears[/b]: vehicles not indoors; a thrown capsule must land within about 8 tiles and in sight, and a pressed one puts the vehicle within about 3 tiles of the capsule. A released animal appears next to you (the square you face first, indoors is fine), and not while you are in a vehicle.
 [*] [b]Vehicle mod removed[/b]: capsules holding its vehicles can't unpack (the tooltip says the server doesn't have this vehicle type); they work again once the vehicle mod is back.
-[*] [b]Economy Center[/b]: loaded capsules can only be listed or auctioned: buy requests can't take them and the shop doesn't buy them, and a capsule whose cargo holds something the Economy Center can't carry has to be unpacked first. A recent Minidoracat Economy is needed; older versions refuse loaded capsules.
+[*] [b]Economy Center[/b]: loaded capsules can only be listed or auctioned: buy requests can't take them and the shop doesn't buy them, and a capsule whose cargo holds something the Economy Center can't carry has to be unpacked first. A vehicle claimed in Vehicle Manager can only be listed by its owner, and the claim moves to the buyer. A recent Minidoracat Economy is needed; older versions refuse loaded capsules.
 [*] [b]Capsule and Pal Sphere name[/b]: "Type: vehicle" or "Tier: animal" appears once the inventory or loot window lists it; Economy Center lists title it with the item's own name (for example "Steam Capsule (Loaded)" or "Mega Sphere (Loaded)") and put the vehicle or animal on the next line.
 [*] [b]Restoring[/b]: brings back the vehicle, not the cargo; the server only finds vehicles that are loaded nearby, so check on site before deciding.
 [*] [b]"Last seen"[/b]: only records the moment the server saw the capsule: one in a container or vehicle updates when someone opens that container, and who took it afterwards or where it went is not known.

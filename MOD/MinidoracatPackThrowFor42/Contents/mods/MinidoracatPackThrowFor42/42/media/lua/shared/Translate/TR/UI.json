@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Kayıt daha eski, kontrol gerek",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Economy'ye verildi",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Economy teslim etti",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle Manager sahipliği aktarıldı",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "İlan tamamlanmadı",
     "UI_MinidoracatPackThrow_Verdict_present": "orada",
     "UI_MinidoracatPackThrow_Verdict_missing": "yok",

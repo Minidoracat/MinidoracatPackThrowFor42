@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Сохранение старше, нужна проверка",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Передана в Economy",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Выдана из Economy",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Привязка Vehicle Manager передана",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Выставление не завершено",
     "UI_MinidoracatPackThrow_Verdict_present": "на месте",
     "UI_MinidoracatPackThrow_Verdict_missing": "пропало",

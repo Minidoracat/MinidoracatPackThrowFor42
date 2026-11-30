@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Zapis gry starszy, do sprawdzenia",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Przekazano do Economy",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Wydano z Economy",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Przekazano przypisanie Vehicle Manager",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Wystawienie nieukończone",
     "UI_MinidoracatPackThrow_Verdict_present": "jest",
     "UI_MinidoracatPackThrow_Verdict_missing": "nie ma",

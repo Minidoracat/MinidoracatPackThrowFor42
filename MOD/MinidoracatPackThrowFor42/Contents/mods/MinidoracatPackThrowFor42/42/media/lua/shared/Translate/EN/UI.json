@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Older save, needs a check",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Handed to Economy",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Handed over by Economy",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle Manager claim handed over",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Listing not completed",
     "UI_MinidoracatPackThrow_Verdict_present": "still there",
     "UI_MinidoracatPackThrow_Verdict_missing": "gone",

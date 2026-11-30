@@ -174,6 +174,7 @@ local function newItem(fullType, isContainer)
     local it = { id = nextItemId, type = fullType }
     function it:getID() return self.id end
     function it:setID(n) self.id = n end
+    function it:getModData() self.md = self.md or {}; return self.md end
     function it:getFullType() return self.type end
     function it:getContainer() return self.container end
     function it:getWorldItem() return nil end
@@ -2199,14 +2200,16 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         Store.write(cap.id, s)
         return cap
     end
-    -- `by` lists it, Economy builds the capsule for `to`; returns the built capsule (nil plus the refusal)
+    -- `by` lists it, Economy builds the capsule for `to`; returns the built capsule and ext (nil plus the refusal)
     local function trade(cap, by, to, kind)
         local ext, detail = Trade.escrow(cap, by, "market", "L-1")
         if not ext then return nil, detail end
         local fresh = item()
         Trade.rebuilt(ext, fresh, to, { kind = kind or "market", ref = "L-1" })
-        return fresh
+        return fresh, ext
     end
+    local function hist(id) return #Store.read(id).history end
+    local function stampOf(it) return it:getModData().MinidoracatPackThrowTrade end
     -- the witness's owner in a record (snap.parts[id].modData)
     local function ownerIn(snap)
         for _, ps in pairs(snap.parts or {}) do
@@ -2252,14 +2255,20 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     opts.full = true
     Guard.check(buyer, fresh)
     local full = { note = lastNote(cap.id), owner = owner(cap.id), msg = msgs[1] }
-    -- others see it first (a copy left with the seller after a rollback, someone else): the trade waits for the buyer
+    -- others see it first (a copy left with the seller after a rollback, someone else): that ends the trade, the claim
+    -- waits for the capsule Economy delivered to the buyer
     cap = capsule()
     fresh = trade(cap, seller, buyer)
-    Guard.check(seller, fresh)
-    Guard.check(other, fresh)
+    Guard.check(seller, cap, false)
+    Guard.check(other, cap, false)
     local early2 = { owner = owner(cap.id), transfers = count("transfer:"), nmsg = #msgs, escrow = Store.read(cap.id).escrow }
-    Guard.check(buyer, fresh)
-    local waited = { owner = owner(cap.id), call = calls[#calls], msg = msgs[1], note = lastNote(cap.id) }
+    Guard.check(buyer, fresh, false)
+    local waited = { owner = owner(cap.id), call = calls[#calls], msg = msgs[1], note = lastNote(cap.id, "VM_HANDOFF") }
+    -- an admin restores a record whose trade a copy ended: not held up as IN_TRADE (no spot given: BAD_SPOT/BLOCKED)
+    cap = capsule()
+    trade(cap, seller, buyer)
+    Guard.check(seller, cap, false)
+    local copySeen = Admin.restore(admin, cap.id, nil, nil, nil, nil, nil, nil)
     -- the buyer offers it again before Guard saw it: the claim moves first, then goes along with the new listing
     cap = capsule()
     fresh = trade(cap, seller, buyer)
@@ -2290,16 +2299,166 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     opts.notReady = false
     notReady.ok = Trade.check(fresh, buyer)
     notReady.owner = owner(cap.id)
-    -- the record cannot be written after VM moved the claim: nothing goes on until this very copy is written
-    cap = capsule()
+    -- the record cannot be written after VM moved the claim: Guard stops short, no listing, no unpack until the new
+    -- witness is in the record as it is by then (another write meanwhile stays); VM is not asked again
+    cap = capsule(true, { sealed = { 4242 } })
     fresh = trade(cap, seller, buyer)
+    local gates = { open = 0, claim = 0 }
+    local savedOpen, savedClaim = M.Rules.cargoOpen, Store.claim
+    M.Rules.cargoOpen = function() gates.open = gates.open + 1 return false end
+    Store.claim = function(...) gates.claim = gates.claim + 1 return savedClaim(...) end
     dropWrites = true
-    Guard.check(buyer, fresh)
+    Guard.check(buyer, fresh, false)
+    Guard.check(buyer, fresh, false)
     local unsaved = { claim = claim.owner, owner = owner(cap.id), nmsg = #msgs, check = select(2, Trade.check(fresh, buyer)),
         unpack = M.Unpack.unpack(buyer, fresh, nil, "N").why }
     dropWrites = false
-    Guard.check(buyer, fresh)
+    M.Rules.cargoOpen, Store.claim = savedOpen, savedClaim
+    local meanwhile = Store.read(cap.id)
+    meanwhile.sealed, meanwhile.keep = {}, "newer"
+    Store.write(cap.id, meanwhile)
+    Guard.check(buyer, fresh, false)
     unsaved.after, unsaved.note, unsaved.transfers, unsaved.msg = owner(cap.id), lastNote(cap.id), count("transfer:"), msgs[1]
+    unsaved.keep, unsaved.escrow = Store.read(cap.id).keep, Store.read(cap.id).escrow
+    -- the same buyer gets a new copy back (listed again, cancelled) and still has the older one: only the new one counts
+    cap = capsule()
+    local f1 = trade(cap, seller, buyer)
+    Guard.check(buyer, f1, false)
+    local f2 = trade(f1, buyer, buyer, "return")
+    local seq = { n0 = count("transfer:") }
+    Guard.check(buyer, f1, false)
+    seq.old = count("transfer:")
+    Guard.check(buyer, f2, false)
+    seq.new, seq.note, seq.built = count("transfer:"), lastNote(cap.id, "VM_HANDOFF"), Store.read(cap.id).built
+    -- Economy's last build was a try for someone who never paid: their copies (no stamp, an older stamp) move nothing
+    cap = capsule()
+    local paid, ext = trade(cap, seller, buyer)
+    Trade.rebuilt(ext, item(), other, { kind = "market", ref = "L-1" }) -- Economy drops this item
+    local bare, older = item(), item()
+    bare:setID(cap.id)
+    older:setID(cap.id)
+    older:getModData().MinidoracatPackThrowTrade = stampOf(paid)
+    local try = { n0 = count("transfer:") }
+    Guard.check(other, bare, false)
+    Guard.check(other, older, false)
+    try.check = select(2, Trade.check(older, other))
+    M.Unpack.spawn = function() return nil, "NO_ROOM" end
+    M.Unpack.unpack(other, older, nil, "N")
+    try.n = count("transfer:")
+    -- the record cannot take the stamp: rebuilt raises (Economy keeps the letter) and leaves the item alone; a later
+    -- build stamps over whatever stamp the item came with
+    cap = capsule()
+    local ext4 = Trade.escrow(cap, seller, "market", "L-1")
+    local it4 = item()
+    dropWrites = true
+    local okBuild = pcall(Trade.rebuilt, ext4, it4, buyer, { kind = "market", ref = "L-1" })
+    dropWrites = false
+    local noStamp = { ok = okBuild, id = it4:getID() ~= cap.id, stamp = stampOf(it4) }
+    local it5 = item()
+    it5:getModData().MinidoracatPackThrowTrade = "old"
+    Trade.rebuilt(ext4, it5, buyer, { kind = "market", ref = "L-1" })
+    noStamp.stamped = stampOf(it5) == Store.read(cap.id).escrow.last.n and stampOf(it5) ~= "old"
+    Guard.check(buyer, it5, false)
+    noStamp.owner = owner(cap.id)
+    -- on the ground next to the buyer: ends the trade, moves nothing; in their inventory: moves once
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    local savedCell = getCell
+    local floor = { getWorldObjects = function() return javaList({ { getItem = function() return fresh end } }) end }
+    getCell = function()
+        return { getGridSquare = function(_, x, y) return x == 100 and y == 200 and floor or nil end }
+    end
+    Guard.pass(buyer)
+    local ground = { transfers = count("transfer:"), escrow = Store.read(cap.id).escrow }
+    floor = { getWorldObjects = function() return javaList({}) end }
+    buyer.inv:AddItem(fresh)
+    Guard.pass(buyer)
+    Guard.pass(buyer)
+    ground.after, ground.owner = count("transfer:"), owner(cap.id)
+    buyer.inv:Remove(fresh)
+    getCell = savedCell
+    -- VM keeps saying not ready: the buyer is told once; until VM moves the claim nobody unpacks or offers the
+    -- capsule, and asking again writes nothing and says nothing
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    opts.notReady = true
+    Guard.check(buyer, fresh, false)
+    local wait = { vm = Store.read(cap.id).escrow.vm, nmsg = #msgs, msg = msgs[1], h = hist(cap.id), n0 = count("transfer:") }
+    Guard.check(buyer, fresh, false)
+    Guard.check(buyer, fresh, false)
+    wait.guardCalls = count("transfer:") - wait.n0
+    wait.c1 = select(2, Trade.check(fresh, buyer))
+    wait.c2 = select(2, Trade.check(fresh, buyer))
+    wait.h2, wait.nmsg2 = hist(cap.id), #msgs
+    local claims, spawns = 0, 0
+    Store.claim = function(...) claims = claims + 1 return savedClaim(...) end
+    M.Unpack.spawn = function(snap)
+        spawns, spawnOwner = spawns + 1, ownerIn(snap)
+        return nil, "NO_ROOM"
+    end
+    local n1 = count("transfer:")
+    wait.unpack = M.Unpack.unpack(buyer, fresh, nil, "N").why
+    local n2 = count("transfer:")
+    wait.again = n2 - n1
+    wait.otherUnpack = M.Unpack.unpack(other, fresh, nil, "N").why
+    wait.otherCalls = count("transfer:") - n2
+    wait.sellerCheck = select(2, Trade.check(cap, seller))
+    wait.claims, wait.spawns, wait.escrow = claims, spawns, type(Store.read(cap.id).escrow) == "table"
+    opts.notReady = false
+    spawnOwner = nil
+    wait.done = M.Unpack.unpack(buyer, fresh, nil, "N").why
+    wait.spawnOwner = spawnOwner
+    Store.claim = savedClaim
+    -- VM moves it on a retry and that write fails: the new witness goes in first next time, also when an admin restores
+    local function stage2()
+        local c = capsule()
+        local f = trade(c, seller, buyer)
+        opts.notReady = true
+        Guard.check(buyer, f, false)
+        opts.notReady = false
+        dropWrites = true
+        local why = M.Unpack.unpack(buyer, f, nil, "N").why
+        dropWrites = false
+        return c, f, why
+    end
+    local c8, f8, why8 = stage2()
+    local s8 = { why = why8, vm = Store.read(c8.id).escrow.vm, n0 = count("transfer:") }
+    Guard.check(buyer, f8, false)
+    s8.owner, s8.vm2, s8.n = owner(c8.id), Store.read(c8.id).escrow.vm, count("transfer:")
+    local c9, f9 = stage2()
+    local savedCars, spawned = loadedCars, nil
+    loadedCars, loadedSquares["1,2"] = {}, {}
+    M.Unpack.spawn = function(snap)
+        spawned = ownerIn(snap)
+        local sq = { getX = function() return 1 end, getY = function() return 2 end, getZ = function() return 0 end }
+        return { getSquare = function() return sq end, getSqlId = function() return 98 end, getId = function() return 6 end }, {}
+    end
+    local r9 = Admin.restore(admin, c9.id, 1, 2, 0, nil, nil, nil)
+    local s9 = { ok = r9.ok, why = r9.why, spawned = spawned, state = Store.read(c9.id).state }
+    s9.landed = Trade.landed(f9, buyer, nil)
+    s9.after = Store.read(c9.id).state
+    loadedCars, loadedSquares["1,2"] = savedCars, nil
+    -- VM gone by the time the buyer has it: nobody can move the claim, the trade just ends; a VM without
+    -- transferStored cannot move it either, and the capsule waits
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    MinidoracatVehicleManagerAPI = nil
+    Guard.check(buyer, fresh, false)
+    local gone = { note = lastNote(cap.id), vm = Store.read(cap.id).escrow.vm, nmsg = #msgs }
+    M.Unpack.spawn = function() return nil, "NO_ROOM" end
+    gone.unpack = M.Unpack.unpack(buyer, fresh, nil, "N").why
+    MinidoracatVehicleManagerAPI = vm
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    MinidoracatVehicleManagerAPI = { canTransferStored = vm.canTransferStored }
+    Guard.check(buyer, fresh, false)
+    local noApi = { note = lastNote(cap.id), vm = Store.read(cap.id).escrow.vm }
+    noApi.unpack = M.Unpack.unpack(buyer, fresh, nil, "N").why
+    MinidoracatVehicleManagerAPI = vm
+    M.Unpack.spawn = function(snap)
+        spawnOwner = ownerIn(snap)
+        return nil, "NO_ROOM"
+    end
     -- unpacked before Guard saw it: the claim moves before the car comes back (the spawn fails here, the record stays)
     cap = capsule()
     fresh = trade(cap, seller, buyer)
@@ -2352,22 +2511,48 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     check(full.note == "vm=RELEASED QUOTA_EXCEEDED" and full.owner == nil and full.msg.to == "buyer"
         and full.msg.args.result == "RELEASED" and full.msg.args.why == "QUOTA_EXCEEDED",
         "買家名額滿：綁定解除、見證清掉，通知買家原因")
-    check(early2.owner == "seller" and early2.transfers == 0 and early2.nmsg == 0 and early2.escrow.active == true
+    check(early2.owner == "seller" and early2.transfers == 0 and early2.nmsg == 0 and early2.escrow.active == nil
         and early2.escrow.vm == true and waited.owner == "buyer" and waited.call == "transfer:buyer:" .. M.MOD_ID
         and waited.msg.to == "buyer" and waited.note == "vm=TRANSFERRED",
-        "賣家身上的舊副本、別人先看到：交易不結束也不轉；買家拿到時才轉給買家")
+        "賣家身上的舊副本、別人先看到：交易結束但綁定不轉；買家拿到 Economy 交付的那顆才轉給買家")
+    check(copySeen.ok == false and copySeen.why ~= "IN_TRADE",
+        "舊副本結束交易後，管理員補回不會卡在 IN_TRADE（" .. tostring(copySeen.why) .. "）")
     check(relist.transfers == 1 and relist.vm == true and relist.owner == "buyer" and relist.after == "other"
         and relist.transfers2 == 2, "買家在 Guard 之前就再上架：先轉給買家，新上架照樣帶綁定，賣出後轉給下一個買家")
     check(moveErr.note == "vm=KEPT ERROR" and moveErr.owner == "seller" and moveErr.escrow.active == nil
-        and moveErr.escrow.vm == true and moveErr.msg.to == "buyer" and moveErr.msg.args.result == "KEPT"
+        and moveErr.escrow.vm == "buyer" and moveErr.msg.to == "buyer" and moveErr.msg.args.result == "KEPT"
         and moveErr.retryOwner == "buyer" and moveErr.retryNote == "vm=TRANSFERRED" and moveErr.spawnOwner == "buyer",
-        "VM 轉移時出錯：交易結束、通知買家，綁定先留在賣家；買家展開時再轉一次，生車時已是買家的見證")
-    check(notReady.note == "vm=KEPT NOT_READY" and notReady.vm == true and notReady.ok == true and notReady.owner == "buyer",
-        "VM 還沒就緒：保留 escrow.vm，買家再上架時轉過去")
-    check(unsaved.claim == "buyer" and unsaved.owner == "seller" and unsaved.nmsg == 0 and unsaved.check.code == "NOT_READY"
-        and unsaved.unpack == "WRITE_FAILED" and unsaved.after == "buyer" and unsaved.note == "vm=TRANSFERRED"
-        and unsaved.transfers == 1 and unsaved.msg.to == "buyer",
-        "VM 轉過去後紀錄寫不進去：不通知、不能上架或展開；之後寫入同一份（新見證），不再問 VM，才通知買家")
+        "VM 轉移時出錯：交易結束、通知買家，綁定先留在賣家（escrow.vm 記買家）；買家展開時再轉一次，生車時已是買家的見證")
+    check(notReady.note == "vm=KEPT NOT_READY" and notReady.vm == "buyer" and notReady.ok == true and notReady.owner == "buyer",
+        "VM 還沒就緒：escrow.vm 記買家，買家再上架時轉過去")
+    check(unsaved.claim == "buyer" and unsaved.owner == "seller" and unsaved.nmsg == 0 and unsaved.check.code == "OTHER"
+        and unsaved.unpack == "WRITE_FAILED" and gates.open == 0 and gates.claim == 0 and unsaved.after == "buyer"
+        and unsaved.note == "vm=TRANSFERRED" and unsaved.transfers == 1 and unsaved.msg.to == "buyer"
+        and unsaved.keep == "newer" and unsaved.escrow.vm == nil and unsaved.escrow.active == nil,
+        "VM 轉過去後紀錄寫不進去：不通知、Guard 停在貨物檢查前、不能上架（OTHER）、展開不碰 Store.claim；之後把新見證寫進當時的紀錄（期間別的寫入留著），不再問 VM，才通知買家")
+    check(seq.old == seq.n0 and seq.new == seq.n0 + 1 and seq.note == "vm=SAME_OWNER" and seq.built == 2,
+        "同一人再上架又取消、手上還有舊章的副本：舊的只結束交易不轉，新的那顆才算（SAME_OWNER）；建造次數不因重新上架歸零")
+    check(try.n == try.n0 and try.check.code == "VM_OWNER",
+        "Economy 最後一次只是試買給 other：other 手上的副本（沒章、舊章）被看到、上架、展開都不轉")
+    check(noStamp.ok == false and noStamp.id and noStamp.stamp == nil and noStamp.stamped and noStamp.owner == "buyer",
+        "紀錄寫不進交付章：rebuilt 拋錯（Economy 不交付）、物品沒被改；下一次重建蓋掉物品原本的章，照常轉")
+    check(ground.transfers == 0 and ground.escrow.active == nil and ground.escrow.vm == true and ground.after == 1
+        and ground.owner == "buyer", "買家腳邊地上的那顆：交易結束、不轉；放進背包後 Guard 才轉，只轉一次")
+    check(wait.vm == "buyer" and wait.nmsg == 1 and wait.msg.args.result == "KEPT" and wait.msg.args.why == "NOT_READY"
+        and wait.guardCalls == 0 and wait.c1.code == "VM_BLOCKED" and wait.c1.why == "NOT_READY"
+        and wait.c2.code == "VM_BLOCKED" and wait.h2 == wait.h and wait.nmsg2 == 1,
+        "VM 一直沒就緒：買家只收到一次通知；Guard 不重試，上架時重試但不寫紀錄、不再通知")
+    check(wait.unpack == "VM_WAIT" and wait.again == 1 and wait.otherUnpack == "VM_WAIT" and wait.otherCalls == 0
+        and wait.sellerCheck.code == "VM_OWNER" and wait.claims == 0 and wait.spawns == 0 and wait.escrow
+        and wait.done == "NO_ROOM" and wait.spawnOwner == "buyer",
+        "轉好之前：買家展開（重問 VM）、別人展開（不問 VM）都回 VM_WAIT，賣家的副本不能上架；VM 好了買家展開才轉，生車是買家的見證")
+    check(s8.why == "WRITE_FAILED" and s8.vm == "buyer" and s8.owner == "buyer" and s8.vm2 == nil and s8.n == s8.n0,
+        "重試時才轉成、寫入失敗：Guard 下一輪寫進新見證，不再問 VM")
+    check(s9.ok == true and s9.spawned == "buyer" and s9.state == "RESTORED" and s9.landed == true and s9.after == "RESTORED",
+        "同上，管理員先補回：補回前先寫進新見證，生車是買家的見證；之後不會被改回 PACKED（" .. tostring(s9.why) .. "）")
+    check(gone.note == "vm=KEPT NO_VM" and gone.vm == nil and gone.nmsg == 0 and gone.unpack == "NO_ROOM"
+        and noApi.note == "vm=KEPT NO_API" and noApi.vm == "buyer" and noApi.unpack == "VM_WAIT",
+        "交付時 VM 已移除：交易照常結束、不擋展開；VM 沒有 transferStored：記下買家等著，不能展開")
     check(unpacked.ok == false and spawnOwner == "buyer" and early.owner == "buyer" and early.note == "vm=TRANSFERRED"
         and early.state == "PACKED", "Guard 還沒看到就展開：先結束交易、轉綁定，生車時已是買家的見證")
     check(plainVm == nil and plain.transfers == 0 and plain.note == nil, "沒綁定的車：不記 escrow.vm，落地不呼叫轉移")

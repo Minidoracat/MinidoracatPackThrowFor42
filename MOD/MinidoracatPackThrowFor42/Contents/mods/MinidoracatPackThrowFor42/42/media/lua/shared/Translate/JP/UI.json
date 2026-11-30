@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "セーブが古い・要確認",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "エコノミーに預けた",
     "UI_MinidoracatPackThrow_Ev_TRADED": "エコノミーから受け渡し",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Vehicle Manager の登録を移転",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "出品が完了しなかった",
     "UI_MinidoracatPackThrow_Verdict_present": "あり",
     "UI_MinidoracatPackThrow_Verdict_missing": "なし",

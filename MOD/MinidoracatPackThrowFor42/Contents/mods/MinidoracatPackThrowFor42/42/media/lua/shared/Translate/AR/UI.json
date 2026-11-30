@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Partida más antigua, revisar",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Entregada a Economy",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Entregada por Economy",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Reclamo de Vehicle Manager traspasado",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Oferta no completada",
     "UI_MinidoracatPackThrow_Verdict_present": "sigue ahí",
     "UI_MinidoracatPackThrow_Verdict_missing": "no está",

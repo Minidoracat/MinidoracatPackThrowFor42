@@ -58,6 +58,7 @@
     "UI_MinidoracatPackThrow_Ev_SUSPECT": "Sauvegarde plus ancienne, à vérifier",
     "UI_MinidoracatPackThrow_Ev_ESCROW": "Confiée à Economy",
     "UI_MinidoracatPackThrow_Ev_TRADED": "Remise par Economy",
+    "UI_MinidoracatPackThrow_Ev_VM_HANDOFF": "Revendication Vehicle Manager transmise",
     "UI_MinidoracatPackThrow_Ev_ESCROW_ABORTED": "Mise en vente non terminée",
     "UI_MinidoracatPackThrow_Verdict_present": "toujours là",
     "UI_MinidoracatPackThrow_Verdict_missing": "disparu",

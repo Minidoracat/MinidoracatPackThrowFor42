@@ -70,9 +70,10 @@ end
 -- clear and outside safehouses this admin may not touch (SAFEHOUSE; Capability.CanGoInsideSafehouses passes), the same
 -- checks a throw's landing makes. Without it (debug commands) the vehicle faces north and the ground is not checked.
 -- A capsule out in an Economy trade (listed, auctioned) is refused: its buyer would get a capsule whose vehicle is
--- already back.
+-- already back. A Vehicle Manager claim moved but not yet written (Trade.flush) goes into the record first.
 function Admin.restore(admin, capsuleId, x, y, z, note, checked, dir)
     if not M.isAdmin(admin) then return fail("NOT_ADMIN") end
+    if M.Trade and not M.Trade.flush(capsuleId, nil) then return fail("WRITE_FAILED") end
     local snap, why = Store.read(capsuleId)
     if not snap then return fail(why) end
     local uncertain = Store.uncertain(capsuleId, snap)

@@ -183,12 +183,13 @@ end
 -- A failing listener never breaks the Store.
 Store.listeners = {}
 
--- vmTo: a trade a Vehicle Manager claim goes along with waits for this player (Trade.landed; "" = nobody yet).
+-- vmTo, vmN: a Vehicle Manager claim that goes with the capsule waits for the player Economy delivered it to and the
+-- stamp of that delivery (Trade.landed).
 local function remember(capsuleId, snap, written, quiet)
     local e = type(snap.escrow) == "table" and snap.escrow or {}
+    local last = e.vm == true and type(e.last) == "table" and e.last or nil
     status[capsuleId] = { state = snap.state, settled = snap.settled == true, sealed = snap.sealed, seen = snap.seen,
-        light = snap.light == true, trade = e.active == true,
-        vmTo = e.vm and (type(e.last) == "table" and e.last.to or "") or nil }
+        light = snap.light == true, trade = e.active == true, vmTo = last and last.to, vmN = last and last.n }
     for _, fn in ipairs(Store.listeners) do
         local ok, err = pcall(fn, capsuleId, snap, written, quiet)
         if not ok then M.log("store listener failed: " .. tostring(err)) end
@@ -238,7 +239,7 @@ function Store.read(capsuleId)
     return snap
 end
 
--- Cached { state, settled, sealed, seen, light, trade, vmTo } for the guard's scans: the record is read once, then
+-- Cached { state, settled, sealed, seen, light, trade, vmTo, vmN } for the guard's scans: the record is read once, then
 -- every read and write refreshes it. false when there is no readable record.
 function Store.status(capsuleId)
     local st = status[capsuleId]
