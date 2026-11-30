@@ -130,9 +130,9 @@ end
 -- returned = true), also when that type is switched off: nothing turns into another type.
 function Unpack.unpack(player, capsule, square, dir, opts)
     local capsuleId = capsule:getID()
-    -- a traded capsule unpacked before Guard saw it: end the trade first, so a Vehicle Manager claim that goes with it
-    -- moves to the buyer before the car is back (Store.claim drops the escrow)
-    if M.Trade then M.Trade.landed(capsuleId, player) end
+    -- a traded capsule unpacked before Guard saw it (or a Vehicle Manager claim that could not move yet): end the trade
+    -- first, so the claim moves to the buyer before the car is back (Store.claim drops the escrow)
+    if M.Trade and not M.Trade.landed(capsuleId, player) then return { ok = false, why = "WRITE_FAILED" } end
     local snap, why, stale = Store.claim(capsuleId, player)
     if why == "STALE" then
         return { ok = false, why = Guard.stale(player, capsule, capsuleId, stale, "unpack") and "CLEARED" or "UNCERTAIN" }

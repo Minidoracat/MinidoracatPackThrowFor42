@@ -212,7 +212,7 @@ function Guard.check(player, capsule)
         if snap and Store.isStale(snap) then Guard.stale(player, capsule, capsuleId, snap, "scan") end
         return
     end
-    if st.trade and M.Trade then M.Trade.landed(capsuleId, player) end
+    if st.trade and M.Trade and not M.Trade.landed(capsuleId, player) then return end -- unwritten: retried next pass
     if st.light or not st.sealed or #st.sealed == 0 then return end
     local sign, now, mark = fingerprint(capsule), getTimestampMs(), marks[capsuleId]
     if mark and mark.sign == sign and mark.sealed == #st.sealed and now - mark.walked < Guard.FULL_MS then return end
