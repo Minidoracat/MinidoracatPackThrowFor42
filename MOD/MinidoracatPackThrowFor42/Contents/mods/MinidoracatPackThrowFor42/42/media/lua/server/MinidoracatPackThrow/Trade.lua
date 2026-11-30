@@ -70,8 +70,8 @@ end
 
 -- VM moves the claim to `player`, the one Economy delivered the capsule to: a buyer, or the seller getting it back
 -- (SAME_OWNER). Returns the note for the record, the message for the player (nil: none), VM's final result (nil: not
--- moved yet, tried again when that player unpacks or offers it), VM's reason, and whether VM is installed at all
--- (without it nobody can move the claim: that counts as final).
+-- moved yet; for a buyer it is tried again when they unpack or offer it, the seller owns it already), VM's reason, and
+-- whether VM is installed at all (without it nobody can move the claim: that counts as final).
 local function handOver(id, snap, e, player, first)
     local vm, result, why = vehicleManager(), nil, nil
     if not vm then return "vm=KEPT NO_VM", nil, nil, nil, false end
@@ -90,7 +90,7 @@ local function handOver(id, snap, e, player, first)
     if result == "TRANSFERRED" or result == "RELEASED" or (result == nil and first and player:getUsername() ~= e.by) then
         msg = { result = result or "KEPT", why = why and tostring(why), script = snap.script }
     end
-    return "vm=" .. (result or "KEPT") .. (why and (" " .. tostring(why)) or ""), msg, result, why, true
+    return "vm=" .. tostring(result or "KEPT") .. (why and (" " .. tostring(why)) or ""), msg, result, why, true
 end
 
 -- Claims VM already moved whose record could not be written: VM cannot be asked again (the old witness only gets
@@ -149,9 +149,10 @@ end
 -- or someone unpacks it or offers it again (scan nil). Any of these ends the trade. A Vehicle Manager claim offered with
 -- it (escrow.vm = true) moves only once the player Economy delivered it to has it, told by the delivery stamp: never
 -- from the ground, never for a copy (a rollback leaves one with the seller) or a try Economy dropped. When VM cannot
--- move it yet, escrow.vm names that player: VM is asked again each time they unpack or offer it, and until then nobody
--- unpacks or offers the capsule. Returns true, or false plus why: WRITE_FAILED (the record could not be written; the
--- caller holds off) or VM_WAIT (plus VM's reason for that player, nil for anyone else).
+-- move it to a buyer yet, escrow.vm names the buyer: VM is asked again each time they unpack or offer it, and until
+-- then nobody unpacks or offers the capsule (back with the seller there is nothing to move). Returns true, or false
+-- plus why: WRITE_FAILED (the record could not be written; the caller holds off) or VM_WAIT (plus VM's reason for that
+-- player, nil for anyone else).
 function Trade.landed(capsule, player, scan)
     local id, name = capsule:getID(), player and player:getUsername()
     if not Trade.flush(id, player) then return false, "WRITE_FAILED" end
@@ -172,7 +173,7 @@ function Trade.landed(capsule, player, scan)
     local note, msg, result, why, installed
     if first or again then
         note, msg, result, why, installed = handOver(id, snap, e, player, first)
-        if result or not installed then e.vm = nil else e.vm = name end
+        if result or not installed or name == e.by then e.vm = nil else e.vm = name end
         if again and e.vm then return false, "VM_WAIT", tostring(why) end -- nothing new to write or say
     elseif not e.active then
         return true
@@ -191,7 +192,7 @@ function Trade.landed(capsule, player, scan)
         return false, "WRITE_FAILED"
     end
     if msg then M.Play.send(player, "vmHandoff", msg) end
-    if e.vm then return false, "VM_WAIT", tostring(why) end
+    if type(e.vm) == "string" then return false, "VM_WAIT", tostring(why) end
     return true
 end
 
@@ -214,6 +215,7 @@ function Trade.check(item, player)
             return false, detail and { code = "VM_BLOCKED", why = detail } or { code = "VM_OWNER" }
         end
         snap = Store.read(id) -- the claim may have just moved: VM checks the new witness
+        if not snap then return false, { code = "OTHER" } end
     end
     local refused, vm = vmOffer(id, snap, player)
     if refused then return false, refused end

@@ -2459,6 +2459,32 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         spawnOwner = ownerIn(snap)
         return nil, "NO_ROOM"
     end
+    -- the first look by someone the claim does not move to (a copy, someone else, the buyer's own from the ground)
+    -- just ends the trade: nothing is held up
+    local look = {}
+    cap = capsule()
+    trade(cap, seller, buyer)
+    look.copy = Trade.landed(cap, seller, nil)
+    cap = capsule()
+    trade(cap, seller, buyer)
+    look.inv = Trade.landed(cap, other, "inv")
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    look.ground = Trade.landed(fresh, buyer, "ground")
+    cap = capsule()
+    trade(cap, seller, buyer)
+    look.unpack = M.Unpack.unpack(other, cap, nil, "N").why
+    cap = capsule()
+    trade(cap, seller, buyer)
+    look.check = Trade.check(cap, seller)
+    -- back with the seller while VM is not ready: they own it already, nothing waits
+    cap = capsule()
+    local f0 = trade(cap, seller, seller, "return")
+    opts.notReady = true
+    Guard.check(seller, f0, false)
+    local back2 = { vm = Store.read(cap.id).escrow.vm, nmsg = #msgs, note = lastNote(cap.id) }
+    back2.unpack = M.Unpack.unpack(seller, f0, nil, "N").why
+    opts.notReady = false
     -- unpacked before Guard saw it: the claim moves before the car comes back (the spawn fails here, the record stays)
     cap = capsule()
     fresh = trade(cap, seller, buyer)
@@ -2553,6 +2579,10 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     check(gone.note == "vm=KEPT NO_VM" and gone.vm == nil and gone.nmsg == 0 and gone.unpack == "NO_ROOM"
         and noApi.note == "vm=KEPT NO_API" and noApi.vm == "buyer" and noApi.unpack == "VM_WAIT",
         "交付時 VM 已移除：交易照常結束、不擋展開；VM 沒有 transferStored：記下買家等著，不能展開")
+    check(look.copy == true and look.inv == true and look.ground == true and look.unpack == "NO_ROOM" and look.check == true,
+        "別人第一次看到（舊副本、別人身上、買家腳邊地上）：只結束交易，不擋展開、不擋上架")
+    check(back2.vm == nil and back2.nmsg == 0 and back2.note == "vm=KEPT NOT_READY" and back2.unpack == "NO_ROOM",
+        "退回賣家時 VM 沒就緒：賣家本來就是車主，不鎖膠囊、不通知")
     check(unpacked.ok == false and spawnOwner == "buyer" and early.owner == "buyer" and early.note == "vm=TRANSFERRED"
         and early.state == "PACKED", "Guard 還沒看到就展開：先結束交易、轉綁定，生車時已是買家的見證")
     check(plainVm == nil and plain.transfers == 0 and plain.note == nil, "沒綁定的車：不記 escrow.vm，落地不呼叫轉移")
