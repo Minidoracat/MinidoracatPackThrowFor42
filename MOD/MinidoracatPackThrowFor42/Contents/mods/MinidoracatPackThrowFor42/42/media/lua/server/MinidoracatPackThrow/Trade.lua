@@ -93,10 +93,10 @@ local function handOver(id, snap, e, player, first)
     return "vm=" .. tostring(result or "KEPT") .. (why and (" " .. tostring(why)) or ""), msg, result, why, true
 end
 
--- Claims VM already moved whose record could not be written: VM cannot be asked again (the old witness only gets
--- UNCLAIMED), so Trade.flush writes the new witness first thing next time. shortcut: lost on a restart
--- (VM_HANDOFF_UNSAVED in the log names the capsule and the new witness for an admin), upgrade if record writes fail in
--- the wild.
+-- Claims VM already moved whose record could not be written; Trade.flush writes the new witness first thing next time.
+-- VM answers the same old witness and recipient again with the same TRANSFERRED (its stored replay), but a RELEASED
+-- only replays as UNCLAIMED and an admin restore needs the new witness, so it is kept here meanwhile. Lost on a
+-- restart (VM_HANDOFF_UNSAVED in the log names it): the record still holds escrow.vm, so the next landing asks again.
 local unsaved = {}
 
 -- Economy's copy of a capsule carries the stamp of the delivery it was built for (Trade.rebuilt; escrow.last.n): only a
