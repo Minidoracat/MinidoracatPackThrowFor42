@@ -35,7 +35,7 @@
     "IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED": "This car's Vehicle Manager claim cannot change hands right now: %1",
     "IGUI_MinidoracatPackThrow_VmTransferred": "You are now this car's owner in Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "The seller's Vehicle Manager claim on this car was removed instead of passing to you. Claim it yourself after you unpack it. Reason: %1",
-    "IGUI_MinidoracatPackThrow_VmKept": "This car's Vehicle Manager claim has not moved to you yet. Until it does, the capsule cannot be unpacked or listed; try again later. Reason: %1",
+    "IGUI_MinidoracatPackThrow_VmKept": "This car's Vehicle Manager claim has not moved to you yet. Until it does, the capsule cannot be unpacked or listed. Reason: %1",
     "IGUI_MinidoracatPackThrow_VmReason_NO_API": "the server's Vehicle Manager is too old; ask an admin to update it",
     "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager ran into an error; ask an admin",
     "IGUI_MinidoracatPackThrow_Unpacked": "Unpacked: %1",

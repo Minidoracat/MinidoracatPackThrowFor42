@@ -35,7 +35,7 @@
     "IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED": "Der Vehicle-Manager-Anspruch auf dieses Fahrzeug kann gerade nicht übertragen werden: %1",
     "IGUI_MinidoracatPackThrow_VmTransferred": "Du bist jetzt der Eigentümer dieses Fahrzeugs in Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "Der Vehicle-Manager-Anspruch des Verkäufers wurde aufgehoben, statt an dich überzugehen. Beanspruche das Fahrzeug selbst, nachdem du es entpackt hast. Grund: %1",
-    "IGUI_MinidoracatPackThrow_VmKept": "Der Vehicle-Manager-Anspruch auf dieses Fahrzeug ist noch nicht auf dich übergegangen. Bis dahin kann die Kapsel weder entpackt noch angeboten werden; versuch es später erneut. Grund: %1",
+    "IGUI_MinidoracatPackThrow_VmKept": "Der Vehicle-Manager-Anspruch auf dieses Fahrzeug ist noch nicht auf dich übergegangen. Bis dahin kann die Kapsel weder entpackt noch angeboten werden. Grund: %1",
     "IGUI_MinidoracatPackThrow_VmReason_NO_API": "der Vehicle Manager des Servers ist zu alt; bitte einen Admin, ihn zu aktualisieren",
     "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager hat einen Fehler gemeldet; frag einen Admin",
     "IGUI_MinidoracatPackThrow_Unpacked": "Entpackt: %1",

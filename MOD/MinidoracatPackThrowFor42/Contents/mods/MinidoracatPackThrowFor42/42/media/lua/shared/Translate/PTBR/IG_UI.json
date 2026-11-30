@@ -35,7 +35,7 @@
     "IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED": "A reivindicação do Vehicle Manager deste veículo não pode trocar de mãos agora: %1",
     "IGUI_MinidoracatPackThrow_VmTransferred": "Agora você é o dono deste veículo no Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "A reivindicação do vendedor no Vehicle Manager foi removida em vez de passar para você. Reivindique o veículo depois de liberá-lo. Motivo: %1",
-    "IGUI_MinidoracatPackThrow_VmKept": "A reivindicação deste veículo no Vehicle Manager ainda não passou para você. Até lá a cápsula não pode ser liberada nem anunciada; tente mais tarde. Motivo: %1",
+    "IGUI_MinidoracatPackThrow_VmKept": "A reivindicação deste veículo no Vehicle Manager ainda não passou para você. Até lá a cápsula não pode ser liberada nem anunciada. Motivo: %1",
     "IGUI_MinidoracatPackThrow_VmReason_NO_API": "o Vehicle Manager do servidor é antigo demais; peça a um administrador para atualizá-lo",
     "IGUI_MinidoracatPackThrow_VmReason_ERROR": "o Vehicle Manager teve um erro; fale com um administrador",
     "IGUI_MinidoracatPackThrow_Unpacked": "Liberado: %1",

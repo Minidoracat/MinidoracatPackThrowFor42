@@ -35,7 +35,7 @@
     "IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED": "この車両の Vehicle Manager の登録は今は移せません：%1",
     "IGUI_MinidoracatPackThrow_VmTransferred": "この車両の Vehicle Manager 上の所有者があなたになりました。",
     "IGUI_MinidoracatPackThrow_VmReleased": "売り手の Vehicle Manager の登録は、あなたに移らずに解除されました。展開したら自分で登録してください。理由：%1",
-    "IGUI_MinidoracatPackThrow_VmKept": "この車両の Vehicle Manager の登録はまだあなたに移っていません。移るまでカプセルは展開も出品もできません。しばらくしてからもう一度試してください。理由：%1",
+    "IGUI_MinidoracatPackThrow_VmKept": "この車両の Vehicle Manager の登録はまだあなたに移っていません。移るまでカプセルは展開も出品もできません。理由：%1",
     "IGUI_MinidoracatPackThrow_VmReason_NO_API": "サーバーの Vehicle Manager が古すぎます。管理者に更新を依頼してください",
     "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager でエラーが起きました。管理者に連絡してください",
     "IGUI_MinidoracatPackThrow_Unpacked": "展開しました：%1",

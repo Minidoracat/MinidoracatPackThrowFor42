@@ -35,7 +35,7 @@
     "IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED": "这台车在 Vehicle Manager 的绑定现在不能转手：%1",
     "IGUI_MinidoracatPackThrow_VmTransferred": "你现在是这台车在 Vehicle Manager 的车主。",
     "IGUI_MinidoracatPackThrow_VmReleased": "卖家在 Vehicle Manager 的绑定已经解除，没有转给你；展开后请自己绑定。原因：%1",
-    "IGUI_MinidoracatPackThrow_VmKept": "这台车在 Vehicle Manager 的绑定还没转给你，转好之前胶囊不能展开或上架，请稍后再试。原因：%1",
+    "IGUI_MinidoracatPackThrow_VmKept": "这台车在 Vehicle Manager 的绑定还没转给你，转好之前胶囊不能展开或上架。原因：%1",
     "IGUI_MinidoracatPackThrow_VmReason_NO_API": "服务器的 Vehicle Manager 版本太旧，请管理员更新",
     "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager 出错，请找管理员",
     "IGUI_MinidoracatPackThrow_Unpacked": "已展开：%1",
