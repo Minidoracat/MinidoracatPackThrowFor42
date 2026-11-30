@@ -18,6 +18,10 @@
                         python scripts/verify_mod.py --rebase-args 建一份。檢查本身每次先用內建 fixture 自驗
   2. BOM / CRLF          — 有 BOM 或 CRLF 的翻譯檔會被引擎「靜默忽略」
   3. 翻譯鍵集一致          — 缺鍵的語系會顯示原始 key
+ 3b. 翻譯 JSON 沒有重複鍵 — 引擎用 org.json 讀翻譯，同一物件有重複鍵就丟 JSON Error，Translator.loadFiles 整個中斷
+                          （42.22.2 Translator.java:356-373、org/json/JSONObject.java:80-82；JSONParserConfiguration 預設
+                          不覆寫重複鍵）。Python json 默默取後一筆，「可解析」照樣 PASS（VehicleManager 2026-11-30：
+                          新鍵和既有鍵同名，16 語 IG_UI.json 各定義兩次，實機客戶端沒載入完成）
   4. 裸 % 檢查           — 42.20.1 起 formatted() 遇裸 % 崩潰；只允許 %1-%9 與 %%
  4b. 翻譯佔位與 EN 相同   — 各語系同一鍵的 %1-%9（多重集合）與 %% 數量要和 EN 一樣：漏掉的佔位少顯示資料，
                           多出的沒有參數可填（12 語多數是 AI 翻譯，鍵集一致與裸 % 檢查都抓不到）
@@ -872,7 +876,7 @@ for m in MEDIA_DIRS:
             bad.append(f"CRLF: {rel}")
 fail("BOM / CRLF（42/media 下）", bad) if bad else ok("BOM / CRLF（42/media 下）")
 
-# ---- 3+4. 翻譯鍵集一致 / 裸 % ----
+# ---- 3+4. 翻譯鍵集一致 / 重複鍵 / 裸 % ----
 # 裸 % 的判定分兩種模式：
 #   嚴格（家族自製 MOD，語系含 EN 等四語）：只認引擎 Translator.formatted() 的 %1-%9 與 %%
 #   寬容（翻譯包，語系 ⊆ {CH,CN}）：另接受 printf 指令（%s/%d/%.1f…）——第三方 MOD 常用
@@ -904,6 +908,14 @@ def find_bare_pct(value, tolerant):
     return False
 
 
+def dup_key_hook(found):
+    """json object_pairs_hook：同一物件裡出現兩次以上的鍵記進 found（json 自己會默默取後一筆）。"""
+    def hook(pairs):
+        found.extend(k for k, c in Counter(k for k, _ in pairs).items() if c > 1)
+        return dict(pairs)
+    return hook
+
+
 for m in MEDIA_DIRS:
     troot = os.path.join(m, "lua", "shared", "Translate")
     if not os.path.isdir(troot):
@@ -911,7 +923,7 @@ for m in MEDIA_DIRS:
     langs = sorted(d for d in os.listdir(troot) if os.path.isdir(os.path.join(troot, d)))
     tolerant = set(langs) <= {"CH", "CN"}   # 翻譯包偵測
     names = sorted({n for l in langs for n in os.listdir(os.path.join(troot, l)) if n.endswith(".json")})
-    mismatch, badpct, broken, pctdiff = [], [], [], []
+    mismatch, badpct, broken, pctdiff, dupkeys = [], [], [], [], []
     for n in names:
         keysets, datas = {}, {}
         for l in langs:
@@ -919,12 +931,14 @@ for m in MEDIA_DIRS:
             if not os.path.isfile(p):
                 mismatch.append(f"{n}: {l} 缺檔")
                 continue
+            found = []
             try:
                 with open(p, encoding="utf-8") as fh:
-                    data = json.load(fh)
+                    data = json.load(fh, object_pairs_hook=dup_key_hook(found))
             except Exception as e:
                 broken.append(f"{l}/{n}: {e}")
                 continue
+            dupkeys += [f"{l}/{n}: {k}" for k in found]
             keysets[l] = set(data)
             datas[l] = data
             for k, v in data.items():
@@ -947,6 +961,7 @@ for m in MEDIA_DIRS:
         fail("翻譯 JSON 可解析", broken)
     else:
         ok("翻譯 JSON 可解析")
+    fail("翻譯 JSON 沒有重複鍵", dupkeys) if dupkeys else ok("翻譯 JSON 沒有重複鍵")
     fail("翻譯鍵集一致", mismatch) if mismatch else ok(f"翻譯鍵集一致（{'/'.join(langs)}）")
     pct_label = "翻譯值無裸 %（翻譯包模式：另接受 printf 指令）" if tolerant else "翻譯值無裸 %（僅 %1-%9 與 %%）"
     fail(pct_label, sorted(set(badpct))) if badpct else ok(pct_label)
