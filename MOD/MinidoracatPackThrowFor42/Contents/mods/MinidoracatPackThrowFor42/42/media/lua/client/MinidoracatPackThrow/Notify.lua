@@ -179,6 +179,18 @@ function Handlers.packed(args)
         or "IGUI_MinidoracatPackThrow_PackFailed"), failure(args))
 end
 
+-- The Vehicle Manager claim on a car bought through Economy (server Trade.lua handOver): now this player's, dropped
+-- because they had no slot left (they claim it themselves after unpacking), or still the seller's.
+function Handlers.vmHandoff(args)
+    local name = Notify.vehicleName(args.script)
+    if args.result == "TRANSFERRED" then
+        Notify.toast(name, getText("IGUI_MinidoracatPackThrow_VmTransferred"), nil, nil)
+        return
+    end
+    local key = args.result == "RELEASED" and "IGUI_MinidoracatPackThrow_VmReleased" or "IGUI_MinidoracatPackThrow_VmKept"
+    Notify.toast(name, getText(key, M.Info.vmReason(args.why)), true, 8000)
+end
+
 -- A thrown empty capsule (mode "capture"): a toast either way; a miss says why and where the capsule went. The reason
 -- goes in the message, which wraps freely: the toast title wraps to two lines at most (UI rev 19, the second ends in
 -- "...") and not at all before rev 19, and the French reason ran past the toast's edge (vcap-capture-fr-1013r).

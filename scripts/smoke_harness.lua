@@ -2132,6 +2132,207 @@ do (function()
     MinidoracatEconomy = nil
 end)() end
 
+print("Trade＋Vehicle Manager：綁定的車只有車主能上架，膠囊落到收件者手上時綁定跟著轉")
+do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
+    MinidoracatEconomy = { v1 = { snapshotItem = function(it) return { type = it.type } end,
+        rebuildItem = function(s) return instanceItem(s.type) end } }
+    local Trade = M.Trade
+    local seller, buyer, other = newPlayer("seller", false), newPlayer("buyer", false), newPlayer("other", false)
+    local online = { seller, buyer, other }
+    local saved = { online = getOnlinePlayers, send = M.Play.send, spawn = M.Unpack.spawn }
+    getOnlinePlayers = function() return javaList(online) end
+    local msgs = {}
+    M.Play.send = function(p, cmd, args) msgs[#msgs + 1] = { to = p:getUsername(), cmd = cmd, args = args } end
+    -- Vehicle Manager stand-in: one claim (oid, owner) whose witness sits in the Engine part's modData;
+    -- transferStored rewrites that table in place like the real one
+    local WK = "MinidoracatVehicleManager"
+    local claim, calls, opts = nil, {}, {}
+    local function witness(parts)
+        for _, ps in pairs(parts) do
+            local md = type(ps) == "table" and (ps.modData or ps) or nil
+            if type(md) == "table" and type(md[WK]) == "table" then return md end
+        end
+    end
+    local vm = {}
+    function vm.canTransferStored(p, stored)
+        calls[#calls + 1] = "can:" .. p:getUsername()
+        if opts.checkThrows then error("boom") end
+        local md = witness(stored.parts)
+        if not (md and claim and md[WK].oid == claim.oid) then return true, "UNCLAIMED" end
+        if opts.blocked then return false, opts.blocked end
+        if p:getUsername() ~= claim.owner then return false, "NOT_OWNER" end
+        return true, "OWNER"
+    end
+    function vm.transferStored(stored, to, ctx)
+        calls[#calls + 1] = "transfer:" .. to:getUsername() .. ":" .. tostring(ctx and ctx.mod)
+        if opts.throws then error("boom") end
+        local md = witness(stored.parts)
+        if not (md and claim and md[WK].oid == claim.oid) then return "UNCLAIMED" end
+        if to:getUsername() == claim.owner then return "SAME_OWNER" end
+        if opts.full then
+            md[WK], claim = nil, nil
+            return "RELEASED", "QUOTA_EXCEEDED"
+        end
+        claim = { oid = claim.oid .. "+", owner = to:getUsername() }
+        md[WK] = { oid = claim.oid, epoch = 2, owner = claim.owner }
+        return "TRANSFERRED"
+    end
+    local function count(prefix)
+        local n = 0
+        for _, c in ipairs(calls) do if c:sub(1, #prefix) == prefix then n = n + 1 end end
+        return n
+    end
+    -- a fresh claim by the seller (claimed = false: a car nobody claimed), a fresh capsule with its record
+    local function capsule(claimed, extra)
+        claim, calls, opts, msgs = claimed ~= false and { oid = "o1", owner = "seller" } or nil, {}, {}, {}
+        local cap = instanceItem(M.TYPES[1].loaded)
+        function cap:getScriptItem() return { getActualWeight = function() return 0.5 end } end
+        function cap:getContentsWeight() return 0 end
+        local s = { state = "PACKED", settled = true, script = "Base.PickUpTruck", keyId = 77, name = "Truck",
+            parts = { Engine = { cond = 60, modData = { [WK] = { oid = "o1", epoch = 1, owner = "seller" } } },
+                Battery = { cond = 100 } },
+            cargo = {}, manifest = {}, sealed = {}, history = { { t = 1, ev = "PACKED" } } }
+        for k, v in pairs(extra or {}) do s[k] = v end
+        Store.write(cap.id, s)
+        return cap
+    end
+    -- `by` lists it, Economy builds the capsule for `to`; returns the built capsule (nil plus the refusal)
+    local function trade(cap, by, to, kind)
+        local ext, detail = Trade.escrow(cap, by, "market", "L-1")
+        if not ext then return nil, detail end
+        local fresh = instanceItem(M.TYPES[1].loaded)
+        Trade.rebuilt(ext, fresh, to, { kind = kind or "market", ref = "L-1" })
+        return fresh
+    end
+    local function owner(id) local md = witness(Store.read(id).parts); return md and md[WK].owner end
+    local function lastNote(id)
+        local h = Store.read(id).history
+        for i = #h, 1, -1 do if h[i].ev == "TRADED" then return h[i].note end end
+    end
+    quiet = true
+    MinidoracatVehicleManagerAPI = vm
+    -- the owner sells to a buyer: Economy may build more than once before the purchase goes through (a try)
+    local cap = capsule()
+    local id = cap.id
+    local fresh = trade(cap, seller, buyer)
+    local listed = Store.read(id).escrow
+    local transfersBefore = count("transfer:")
+    Guard.check(buyer, fresh)
+    Guard.check(buyer, fresh)
+    local sold = { owner = owner(id), note = lastNote(id), escrow = Store.read(id).escrow, transfers = count("transfer:"),
+        msg = msgs[1], nmsg = #msgs, call = calls[#calls] }
+    local resell = { Trade.check(fresh, buyer) }
+    local sellerAgain = select(2, Trade.check(fresh, seller))
+    -- not the owner / VM says no / VM errors
+    local notOwner = select(2, trade(capsule(), other, buyer))
+    local nobody = Store.read(nextItemId).escrow
+    cap = capsule()
+    opts.blocked = "QUARANTINED"
+    local blocked = select(2, Trade.check(cap, seller))
+    opts.blocked, opts.checkThrows = nil, true
+    local checkErr = select(2, Trade.check(cap, seller))
+    -- cancelled: back to the seller
+    cap = capsule()
+    fresh = trade(cap, seller, seller, "return")
+    Guard.check(seller, fresh)
+    local back = { note = lastNote(cap.id), owner = owner(cap.id), nmsg = #msgs }
+    -- the buyer has no slot left
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    opts.full = true
+    Guard.check(buyer, fresh)
+    local full = { note = lastNote(cap.id), owner = owner(cap.id), msg = msgs[1] }
+    -- someone else sees it first: the buyer offline, then online
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    online = { seller, other }
+    Guard.check(other, fresh)
+    local offline = { note = lastNote(cap.id), owner = owner(cap.id), transfers = count("transfer:"), nmsg = #msgs,
+        escrow = Store.read(cap.id).escrow }
+    online = { seller, buyer, other }
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    Guard.check(other, fresh)
+    local bystander = { owner = owner(cap.id), call = calls[#calls], msg = msgs[1] }
+    -- VM errors while moving it
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    opts.throws = true
+    Guard.check(buyer, fresh)
+    local moveErr = { note = lastNote(cap.id), owner = owner(cap.id), msg = msgs[1], escrow = Store.read(cap.id).escrow }
+    -- unpacked before Guard saw it: the claim moves before the car comes back (the spawn fails here, the record stays)
+    cap = capsule()
+    fresh = trade(cap, seller, buyer)
+    local spawnOwner
+    M.Unpack.spawn = function(snap)
+        local md = witness(snap.parts)
+        spawnOwner = md and md[WK].owner
+        return nil, "NO_ROOM"
+    end
+    local unpacked = M.Unpack.unpack(buyer, fresh, nil, "N")
+    local early = { owner = owner(cap.id), note = lastNote(cap.id), state = Store.read(cap.id).state }
+    -- a car nobody claimed, and an animal: no claim goes along
+    cap = capsule(false)
+    fresh = trade(cap, seller, buyer)
+    local plainVm = Store.read(cap.id).escrow.vm
+    Guard.check(buyer, fresh)
+    local plain = { transfers = count("transfer:"), note = lastNote(cap.id) }
+    cap = capsule(true, { kind = "animal", animal = { type = "cow" } })
+    local animalOk = Trade.check(cap, other)
+    local animalCalls = #calls
+    -- a Vehicle Manager without these calls, and none at all
+    local oldSeen
+    MinidoracatVehicleManagerAPI = { canTrackKeyId = function(p, keyId, script)
+        oldSeen = p:getUsername() .. ":" .. tostring(keyId) .. ":" .. tostring(script)
+        return true, "OWNER"
+    end }
+    cap = capsule()
+    local oldClaimed = select(2, Trade.check(cap, seller))
+    MinidoracatVehicleManagerAPI.canTrackKeyId = function() return true, "UNCLAIMED" end
+    local oldFree = Trade.check(cap, seller)
+    MinidoracatVehicleManagerAPI.canTrackKeyId = function() error("boom") end
+    local oldErr = select(2, Trade.check(cap, seller))
+    MinidoracatVehicleManagerAPI = nil
+    fresh = trade(cap, seller, buyer)
+    local noVm = Store.read(cap.id).escrow.vm
+    Guard.check(buyer, fresh)
+    local noVmNote = lastNote(cap.id)
+    quiet = false
+    check(listed.vm == true and transfersBefore == 0,
+        "車主上架：紀錄記下綁定要跟著走（escrow.vm）；Economy 做好膠囊（可能只是試買）時不轉")
+    check(sold.owner == "buyer" and sold.transfers == 1 and sold.call == "transfer:buyer:" .. M.MOD_ID
+        and sold.escrow.vm == nil and sold.note == "vm=TRANSFERRED",
+        "膠囊落到買家身上（Guard 看到）：綁定只轉一次給買家，新見證寫進紀錄，TRADED 記 vm=TRANSFERRED")
+    check(sold.nmsg == 1 and sold.msg.to == "buyer" and sold.msg.cmd == "vmHandoff" and sold.msg.args.result == "TRANSFERRED"
+        and sold.msg.args.script == "Base.PickUpTruck", "買家收到一則通知（vmHandoff TRANSFERRED）")
+    check(resell[1] == true and resell[3] == true and sellerAgain.code == "VM_OWNER",
+        "轉過去之後買家是車主、可以再上架；原車主不行（VM_OWNER）")
+    check(notOwner.code == "VM_OWNER" and nobody == nil, "不是車主上架 -> VM_OWNER，紀錄不記交易")
+    check(blocked.code == "VM_BLOCKED" and blocked.why == "QUARANTINED" and checkErr.code == "VM_BLOCKED"
+        and checkErr.why == "ERROR", "VM 不放行（隔離中）或檢查出錯 -> VM_BLOCKED 帶原因")
+    check(back.note == "vm=SAME_OWNER" and back.owner == "seller" and back.nmsg == 0,
+        "取消退回賣家：綁定不動（SAME_OWNER），不通知")
+    check(full.note == "vm=RELEASED QUOTA_EXCEEDED" and full.owner == nil and full.msg.to == "buyer"
+        and full.msg.args.result == "RELEASED" and full.msg.args.why == "QUOTA_EXCEEDED",
+        "買家名額滿：綁定解除、見證清掉，通知買家原因")
+    check(offline.note == "vm=KEPT OFFLINE" and offline.owner == "seller" and offline.transfers == 0 and offline.nmsg == 0
+        and offline.escrow.active == nil, "別人先看到膠囊、買家不在線：交易照樣結束，綁定留在賣家（KEPT OFFLINE）")
+    check(bystander.owner == "buyer" and bystander.call == "transfer:buyer:" .. M.MOD_ID and bystander.msg.to == "buyer",
+        "別人先看到膠囊、買家在線：綁定轉給買家（不是看到的人）")
+    check(moveErr.note == "vm=KEPT ERROR" and moveErr.owner == "seller" and moveErr.escrow.active == nil
+        and moveErr.msg.to == "buyer" and moveErr.msg.args.result == "KEPT",
+        "VM 轉移時出錯：交易照樣結束，綁定留在賣家，通知買家")
+    check(unpacked.ok == false and spawnOwner == "buyer" and early.owner == "buyer" and early.note == "vm=TRANSFERRED"
+        and early.state == "PACKED", "Guard 還沒看到就展開：先結束交易、轉綁定，生車時已是買家的見證")
+    check(plainVm == nil and plain.transfers == 0 and plain.note == nil, "沒綁定的車：不記 escrow.vm，落地不呼叫轉移")
+    check(animalOk == true and animalCalls == 0, "動物紀錄不問 VM")
+    check(oldClaimed.code == "VM_OLD" and oldSeen == "seller:77:Base.PickUpTruck" and oldFree == true
+        and oldErr.code == "VM_OLD", "舊版 VM（只有 canTrackKeyId）：綁定的車擋上架（VM_OLD），沒綁定的放行，出錯也擋")
+    check(noVm == nil and noVmNote == nil, "沒裝 VM：照舊交易，不記 escrow.vm")
+    getOnlinePlayers, M.Play.send, M.Unpack.spawn = saved.online, saved.send, saved.spawn
+    MinidoracatVehicleManagerAPI, MinidoracatEconomy = nil, nil
+end)() end
+
 print("CargoWeight：關掉時新收的車，貨物原物件放進膠囊的貨物倉（膠囊只算本身重量）；展開、Guard、清空、Economy 交易都認得；開著照舊")
 do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     require "MinidoracatPackThrow/Pack"

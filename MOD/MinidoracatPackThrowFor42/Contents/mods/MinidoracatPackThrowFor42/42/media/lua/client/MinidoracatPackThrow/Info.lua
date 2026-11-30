@@ -368,8 +368,14 @@ function Info.viewLines(v)
     return out
 end
 
+-- Vehicle Manager's own wording for one of its reason codes (its translations ship with it).
+function Info.vmReason(why)
+    return getTextOrNull("IGUI_MVM_Reason_" .. tostring(why)) or getTextOrNull("IGUI_MVM_Reason_INVALID_STATE")
+        or tostring(why)
+end
+
 -- Why Economy will not take this capsule now (server Trade.check detail). A cargo item's reason is Economy's own
--- wording for that rule.
+-- wording for that rule; a Vehicle Manager refusal Vehicle Manager's.
 function Info.refusalText(d)
     local code = type(d) == "table" and tostring(d.code) or "OTHER"
     if code == "CARGO" then
@@ -381,6 +387,7 @@ function Info.refusalText(d)
     if code == "TOO_MANY" then
         return getText("IGUI_MinidoracatPackThrow_Trade_TOO_MANY", tostring(d.n), tostring(d.max))
     end
+    if code == "VM_BLOCKED" then return getText("IGUI_MinidoracatPackThrow_Trade_VM_BLOCKED", Info.vmReason(d.why)) end
     return getTextOrNull("IGUI_MinidoracatPackThrow_Trade_" .. code) or getText("IGUI_MinidoracatPackThrow_Trade_OTHER")
 end
 
