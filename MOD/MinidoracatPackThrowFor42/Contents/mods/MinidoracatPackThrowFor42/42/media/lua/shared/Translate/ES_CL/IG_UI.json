@@ -36,6 +36,8 @@
     "IGUI_MinidoracatPackThrow_VmTransferred": "Ahora eres el dueño de este vehículo en Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "El reclamo del vendedor en Vehicle Manager se quitó en lugar de pasar a ti. Reclámalo tú después de desplegarlo. Motivo: %1",
     "IGUI_MinidoracatPackThrow_VmKept": "El reclamo de este vehículo en Vehicle Manager aún no pasó a ti. Hasta entonces la cápsula no se puede desplegar ni publicar; inténtalo más tarde. Motivo: %1",
+    "IGUI_MinidoracatPackThrow_VmReason_NO_API": "el Vehicle Manager del servidor es demasiado antiguo; pide a un administrador que lo actualice",
+    "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager tuvo un error; pregunta a un administrador",
     "IGUI_MinidoracatPackThrow_Unpacked": "Desplegado: %1",
     "IGUI_MinidoracatPackThrow_EmptyBack": "La cápsula vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_UnpackFailed": "La cápsula no se abrió",

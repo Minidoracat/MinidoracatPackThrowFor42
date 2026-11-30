@@ -36,6 +36,8 @@
     "IGUI_MinidoracatPackThrow_VmTransferred": "Теперь вы владелец этого транспорта в Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "Привязка продавца в Vehicle Manager снята, а не передана вам. Привяжите транспорт сами после распаковки. Причина: %1",
     "IGUI_MinidoracatPackThrow_VmKept": "Привязка этого транспорта в Vehicle Manager ещё не перешла к вам. До тех пор капсулу нельзя распаковать или выставить на продажу; попробуйте позже. Причина: %1",
+    "IGUI_MinidoracatPackThrow_VmReason_NO_API": "Vehicle Manager на сервере слишком старый; попросите администратора обновить его",
+    "IGUI_MinidoracatPackThrow_VmReason_ERROR": "в Vehicle Manager произошла ошибка; обратитесь к администратору",
     "IGUI_MinidoracatPackThrow_Unpacked": "Распаковано: %1",
     "IGUI_MinidoracatPackThrow_EmptyBack": "Пустая капсула вернулась в ваш инвентарь.",
     "IGUI_MinidoracatPackThrow_UnpackFailed": "Капсула не открылась",

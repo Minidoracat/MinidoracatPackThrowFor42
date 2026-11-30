@@ -36,6 +36,8 @@
     "IGUI_MinidoracatPackThrow_VmTransferred": "Vous êtes maintenant le propriétaire de ce véhicule dans Vehicle Manager.",
     "IGUI_MinidoracatPackThrow_VmReleased": "La revendication du vendeur dans Vehicle Manager a été retirée au lieu de vous être transmise. Revendiquez-le vous-même après l'avoir déployé. Raison : %1",
     "IGUI_MinidoracatPackThrow_VmKept": "La revendication de ce véhicule dans Vehicle Manager ne vous a pas encore été transmise. D'ici là, la capsule ne peut être ni déployée ni mise en vente ; réessayez plus tard. Raison : %1",
+    "IGUI_MinidoracatPackThrow_VmReason_NO_API": "le Vehicle Manager du serveur est trop ancien ; demandez à un admin de le mettre à jour",
+    "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager a rencontré une erreur ; demandez à un admin",
     "IGUI_MinidoracatPackThrow_Unpacked": "Déployé : %1",
     "IGUI_MinidoracatPackThrow_EmptyBack": "La capsule vide est revenue dans votre inventaire.",
     "IGUI_MinidoracatPackThrow_UnpackFailed": "La capsule ne s'est pas ouverte",

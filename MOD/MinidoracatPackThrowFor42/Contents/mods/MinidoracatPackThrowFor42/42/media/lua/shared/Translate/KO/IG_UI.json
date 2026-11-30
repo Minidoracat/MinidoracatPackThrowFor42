@@ -36,6 +36,8 @@
     "IGUI_MinidoracatPackThrow_VmTransferred": "이제 Vehicle Manager에서 이 차량의 소유자는 당신입니다.",
     "IGUI_MinidoracatPackThrow_VmReleased": "판매자의 Vehicle Manager 등록이 당신에게 넘어가지 않고 해제되었습니다. 차량을 꺼낸 뒤 직접 등록하세요. 이유: %1",
     "IGUI_MinidoracatPackThrow_VmKept": "이 차량의 Vehicle Manager 등록이 아직 당신에게 넘어오지 않았습니다. 넘어오기 전에는 캡슐을 꺼내거나 등록할 수 없습니다. 잠시 후 다시 시도하세요. 이유: %1",
+    "IGUI_MinidoracatPackThrow_VmReason_NO_API": "서버의 Vehicle Manager 버전이 너무 오래되었습니다. 관리자에게 업데이트를 요청하십시오",
+    "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager에서 오류가 발생했습니다. 관리자에게 문의하십시오",
     "IGUI_MinidoracatPackThrow_Unpacked": "꺼냈습니다: %1",
     "IGUI_MinidoracatPackThrow_EmptyBack": "빈 캡슐이 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_UnpackFailed": "캡슐이 열리지 않았습니다",

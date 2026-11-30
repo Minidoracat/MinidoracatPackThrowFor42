@@ -36,6 +36,8 @@
     "IGUI_MinidoracatPackThrow_VmTransferred": "Artık Vehicle Manager'da bu aracın sahibi sensin.",
     "IGUI_MinidoracatPackThrow_VmReleased": "Satıcının Vehicle Manager sahipliği sana aktarılmak yerine kaldırıldı. Aracı çıkardıktan sonra kendin sahiplen. Sebep: %1",
     "IGUI_MinidoracatPackThrow_VmKept": "Bu aracın Vehicle Manager sahipliği henüz sana geçmedi. Geçene kadar kapsül çıkarılamaz ve satışa konamaz; daha sonra tekrar dene. Sebep: %1",
+    "IGUI_MinidoracatPackThrow_VmReason_NO_API": "sunucudaki Vehicle Manager çok eski; bir yöneticiden güncellemesini iste",
+    "IGUI_MinidoracatPackThrow_VmReason_ERROR": "Vehicle Manager bir hata verdi; bir yöneticiye sor",
     "IGUI_MinidoracatPackThrow_Unpacked": "Çıkarıldı: %1",
     "IGUI_MinidoracatPackThrow_EmptyBack": "Boş kapsül envanterine geri döndü.",
     "IGUI_MinidoracatPackThrow_UnpackFailed": "Kapsül açılmadı",

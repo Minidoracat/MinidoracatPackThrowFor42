@@ -368,10 +368,12 @@ function Info.viewLines(v)
     return out
 end
 
--- Vehicle Manager's own wording for one of its reason codes (its translations ship with it).
+-- Vehicle Manager's own wording for one of its reason codes (its translations ship with it); NO_API and ERROR are this
+-- mod's own (VM too old for the call, or the call failed).
 function Info.vmReason(why)
-    return getTextOrNull("IGUI_MVM_Reason_" .. tostring(why)) or getTextOrNull("IGUI_MVM_Reason_INVALID_STATE")
-        or tostring(why)
+    return getTextOrNull("IGUI_MVM_Reason_" .. tostring(why))
+        or getTextOrNull("IGUI_MinidoracatPackThrow_VmReason_" .. tostring(why))
+        or getTextOrNull("IGUI_MVM_Reason_INVALID_STATE") or tostring(why)
 end
 
 -- Why Economy will not take this capsule now (server Trade.check detail). A cargo item's reason is Economy's own
