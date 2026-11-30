@@ -363,15 +363,16 @@ end
 -- the record's id and cargo go into it before Economy puts it anywhere. Economy may build more than once for one
 -- delivery and drop the extra item, so this only fills the item and stamps it with this delivery (escrow.last); the
 -- trade ends when the capsule shows up in the world (Trade.landed). The stamp is written to the record first: when
--- that fails this raises, and Economy drops this delivery (ECCodec uniqueCall) and keeps the letter. snap.built counts
--- builds per record, so a new escrow never reuses an older copy's stamp.
+-- that fails this raises, and Economy drops this delivery (ECCodec uniqueCall) and keeps the letter. It raises as well
+-- for a record no longer packed in a trade (a copy unpacked, an admin restore): a buyer is not charged for an empty
+-- capsule. snap.built counts builds per record, so a new escrow never reuses an older copy's stamp.
 function Trade.rebuilt(ext, item, player, ctx)
     local id = type(ext) == "table" and tonumber(ext.capsuleId)
     local snap = id and Store.read(id)
     local to = player and player:getUsername() or "-"
     if not (snap and snap.state == "PACKED" and type(snap.escrow) == "table") then
         M.log("TRADE_ORPHAN capsule=" .. tostring(id) .. " to=" .. to .. " state=" .. tostring(snap and snap.state))
-        return
+        error("record " .. tostring(id) .. " is not in a trade")
     end
     ctx = type(ctx) == "table" and ctx or {}
     snap.built = (tonumber(snap.built) or 0) + 1

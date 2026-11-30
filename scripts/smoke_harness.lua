@@ -2080,7 +2080,7 @@ do (function()
     Trade.rebuilt(ext, again, buyer, { kind = "market", ref = "M-9" })
     local orphan = instanceItem(M.TYPES[1].loaded)
     local orphanId = orphan.id
-    Trade.rebuilt({ capsuleId = 99999999 }, orphan, buyer, {})
+    local orphanOk = pcall(Trade.rebuilt, { capsuleId = 99999999 }, orphan, buyer, {})
     quiet = false
     local w2 = fresh.inv:getItemWithIDRecursiv(water.id)
     local b2 = fresh.inv:getItemWithIDRecursiv(bag.id)
@@ -2096,9 +2096,15 @@ do (function()
         "膠囊出現在玩家身上（Guard 看到）才算交出：交易結束、記一筆 TRADED（通道與編號）")
     check(offered == true and #Store.read(id).history == #got.history, "交出後再看到或再拿來上架不再記 TRADED，可以再交易")
     check(again.id == id and #again.inv.list == 5, "當機回溯後 Economy 再交一次：一樣拿回原編號與整批貨物")
-    check(orphan.id == orphanId and #orphan.inv.list == 0, "找不到紀錄的 ext 不動新物品")
+    check(orphanOk == false and orphan.id == orphanId and #orphan.inv.list == 0,
+        "找不到紀錄的 ext：拋錯（Economy 不交付、不扣款），不動新物品")
     local claimed = Store.claim(id, buyer)
     check(claimed and claimed.escrow == nil and Store.read(id).escrow == nil, "展開時清掉紀錄裡的貨物副本")
+    local late = instanceItem(M.TYPES[1].loaded)
+    local lateId = late.id
+    local lateOk = pcall(Trade.rebuilt, ext, late, buyer, { kind = "market", ref = "M-9" })
+    check(lateOk == false and late.id == lateId and #late.inv.list == 0,
+        "紀錄已展開（交易不在了）後 Economy 再建：拋錯、不動新物品")
     record({ escrow = { active = true, cargo = {} } })
     quiet = true
     Trade.aborted({ capsuleId = id }, seller, "L-2")
