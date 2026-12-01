@@ -1,23 +1,24 @@
-[h1]Minidoracat Pack & Throw for B42 42.22.2-0.5.11[/h1]
-[i]2026-11-30[/i]
+[h1]Minidoracat Pack & Throw for B42 42.22.2-0.5.12[/h1]
+[i]2026-12-01[/i]
 
 [b]English summary[/b]
 [list]
-[*] With Vehicle Manager and Economy installed, a claimed car sold in its capsule now passes its claim to the buyer once they get the capsule; the server's Vehicle Manager must be updated too.
-[*] Only the claim's owner can list a claimed car; cancelled or expired listings return it to the seller still claimed by them.
-[*] If the buyer's claim slots are full, the claim is removed instead, so they can claim the car themselves after unpacking.
-[*] A listed capsule that was unpacked elsewhere or restored by an admin can no longer be bought; no money is taken.
+[*] With the default "Who can pack vehicles" (key holders), any player can now pack plain trailers, advert and covered trailers, and burnt wrecks: these never come with a key.
+[*] Livestock and horse trailers still need their key; Vehicle Manager claims, Another Vehicle Claim System and other players' safehouses still block packing.
+[*] Capsules holding a burnt wreck now always say "Burnt" in the name and tooltip; a trailer's own cargo box is no longer listed as a modification.
+[*] In the admin panel, each "Who can pack vehicles" choice now shows its own tooltip.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]和 Vehicle Manager 一起裝時，綁定的車裝進膠囊在經濟系統賣掉後，車主會轉給買家[/b]：買家拿到交付的膠囊或直接展開時，綁定就轉到買家名下，畫面會提示。從第一版就有。
+[*] [b]多人伺服器用預設的「誰能收車」（有車鑰匙的人）時，一般玩家收不了一般拖車和燒燬的車[/b]：現在不用鑰匙，誰都能收。從第一版就有。
 [list]
-[*] 伺服器的 Vehicle Manager 也要更新；還沒更新時，綁定的車不能上架，畫面會說明。
-[*] 買家能綁的車已經滿了：解除綁定，展開後自己綁。
-[*] Vehicle Manager 一時轉不了：膠囊先不能展開或上架，畫面會說明，稍後再試。
-[*] 拍賣得標也一樣；取消或到期退回給賣家時，綁定照舊是賣家的。
-[*] 綁定的車只有車主能上架，被擋時畫面會寫原因。
+[*] 牲畜拖車、馬拖車照舊要鑰匙。
+[*] 在 Vehicle Manager 綁定而你沒有「拖曳」權限、Another Vehicle Claim System 不允許，或停在別人安全屋裡的，照舊收不走。
+[*] 伺服器「誰能收車」設成「只有管理員」時，沒在 Vehicle Manager 綁定的車照舊只有管理員能收。
 [/list]
-[*] [b]上架中的膠囊在別處被展開或被管理員補回後，買家不會再花錢買到空膠囊[/b]：現在這筆買不下來，也不扣錢。從膠囊能在經濟中心交易起就有。
+[*] [b]管理面板「誰能收車」三個選項的滑鼠提示錯開一格[/b]：現在每個選項顯示自己的說明。從 0.5.10 起就有。
+[*] [b]裝了燒燬的車的膠囊，名稱、提示框與市場頁有時少了「燒燬的」[/b]：現在都寫「燒燬的 某某車」。從第一版就有。
+[*] [b]裝了拖車的膠囊，提示框把拖車原本的車廂列成改裝[/b]：現在不會了。從第一版就有。
+[*] [b]強化收車時的安全屋檢查[/b]。
 [/list]
