@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "Sahibi seninle “%1” iznini paylaştı",
     "IGUI_MinidoracatPackThrow_PermKey": "Bu aracın anahtarı sende",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Bu aracın anahtarı gerekli (envanterinde veya kontakta)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "Bu tür aracın anahtarı yok, bu yüzden herkes kapsüle koyabilir",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Yöneticisin",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Bu sunucuda araçları yalnızca yöneticiler kapsüle koyabilir",
     "IGUI_MinidoracatPackThrow_PermAny": "Bu sunucuda araçları herkes kapsüle koyabilir",

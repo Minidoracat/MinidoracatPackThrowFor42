@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "所有者から「%1」の権限を共有されています",
     "IGUI_MinidoracatPackThrow_PermKey": "この車両の鍵を持っています",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "この車両の鍵が必要です（インベントリ内か、イグニッションに挿したもの）",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "この種類の車両にはもともと鍵がないため、誰でも収納できます",
     "IGUI_MinidoracatPackThrow_PermAdmin": "あなたは管理者です",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "このサーバーでは管理者しか車両を収納できません",
     "IGUI_MinidoracatPackThrow_PermAny": "このサーバーでは誰でも車両を収納できます",

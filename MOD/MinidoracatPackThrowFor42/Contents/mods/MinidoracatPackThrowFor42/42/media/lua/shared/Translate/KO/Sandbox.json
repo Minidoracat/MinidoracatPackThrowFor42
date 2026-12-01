@@ -6,7 +6,7 @@
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere": "빈 팰 스피어 돌려주기",
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere_tooltip": "켜면 동물을 꺼낸 뒤 같은 등급의 빈 팰 스피어가 플레이어에게 돌아와 다시 포획에 쓸 수 있습니다.",
     "Sandbox_MinidoracatPackThrow_PackPermission": "차량을 넣을 수 있는 사람",
-    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "Minidoracat Vehicle Manager가 설치되어 있으면 등록된 차량은 소유자와 '견인' 권한을 공유받은 사람만 넣을 수 있습니다(관리자는 차량 목록 창에서 관리자 우회를 켜야 합니다). 이 옵션은 등록되지 않은 차량에 적용됩니다.\nAnother Vehicle Claim System이 설치되어 있으면 그곳에서 등록된 차량은 소유자, AVCS 관리자, AVCS 설정이 허용한 파벌과 은신처 구성원만 넣을 수 있습니다. AVCS가 허용한 뒤에도 다른 규칙은 그대로 적용됩니다.\n열쇠 소지자: 이 차량의 열쇠를 가지고 있거나 열쇠가 시동 장치에 꽂혀 있습니다.\n누구나: 모든 플레이어가 넣을 수 있습니다.\n관리자만: 일반 플레이어는 넣을 수 없습니다.\n관리자는 이 옵션과 관계없이 언제나 넣을 수 있습니다.",
+    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "Minidoracat Vehicle Manager가 설치되어 있으면 등록된 차량은 소유자와 '견인' 권한을 공유받은 사람만 넣을 수 있습니다(관리자는 차량 목록 창에서 관리자 우회를 켜야 합니다). 이 옵션은 등록되지 않은 차량에 적용됩니다. Another Vehicle Claim System이 설치되어 있으면 그곳에서 등록된 차량은 소유자, AVCS 관리자, AVCS 설정이 허용한 파벌과 은신처 구성원만 넣을 수 있습니다. AVCS가 허용한 뒤에도 다른 규칙은 그대로 적용됩니다.\n열쇠 소지자: 이 차량의 열쇠를 가지고 있거나 열쇠가 시동 장치에 꽂혀 있습니다. 원래 열쇠가 없는 차량(일반 트레일러, 불탄 차량)은 누구나 넣을 수 있습니다.\n누구나: 모든 플레이어가 넣을 수 있습니다.\n관리자만: 일반 플레이어는 넣을 수 없습니다.\n관리자는 이 옵션과 관계없이 언제나 넣을 수 있습니다.",
     "Sandbox_MinidoracatPackThrow_PackPermission_option1": "열쇠 소지자",
     "Sandbox_MinidoracatPackThrow_PackPermission_option2": "누구나",
     "Sandbox_MinidoracatPackThrow_PackPermission_option3": "관리자만",

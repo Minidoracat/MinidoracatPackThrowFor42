@@ -49,14 +49,17 @@ end
 
 -- SAFEHOUSE when a square of box (floor z) lies in a safehouse this player may not touch, else nil: the vanilla rule
 -- SafeHouse.isSafehouseAllowInteract (no safehouse there, the owner or a member, Capability.CanGoInsideSafehouses, or
--- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` only the squares under
--- its body count (getVehicleContainer, Footprint.bodyBox). Packing (menu or capture) asks for the vehicle's body or
--- the animal's square; releasing (throw, press, admin restore) for the landing ground (Footprint.clear's box).
+-- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` only the squares its body
+-- covers count (vehicle:isIntersectingSquare over Footprint.bodyBox): a square's getVehicleContainer() names only the
+-- first vehicle over it (IsoGridSquare.java:9837-9845), so a neighbour sharing the edge squares hid the target's.
+-- Packing (menu or capture) asks for the vehicle's body or the animal's square; releasing (throw, press, admin restore)
+-- for the landing ground (Footprint.clear's box).
 function Rules.safehouseWhyNot(player, box, z, vehicle)
     local list = SafeHouse and SafeHouse.getSafehouseList()
     if not (list and list:size() > 0) then return nil end
     for _, sq in ipairs(M.Footprint.squares(box, z)) do
-        if (not vehicle or sq:getVehicleContainer() == vehicle) and not SafeHouse.isSafehouseAllowInteract(sq, player) then
+        if (not vehicle or vehicle:isIntersectingSquare(sq:getX(), sq:getY(), sq:getZ()))
+            and not SafeHouse.isSafehouseAllowInteract(sq, player) then
             return "SAFEHOUSE"
         end
     end
@@ -117,10 +120,10 @@ end
 -- Who may pack: refused when AVCS says no (above). Then a vehicle claimed in VehicleManager needs its Tow permission
 -- (the owner, players the owner or the faction shared Tow with, or an admin with its override on): packing takes the
 -- vehicle away like towing does, and Tow is never part of a share with everyone. Any other vehicle: admins always,
--- others by SandboxVars PackPermission (1 key in the inventory or in the ignition, 2 anyone, 3 admins only).
--- Returns ok, mode, why. mode: "AVCS" (its refusal), "VM" (VehicleManager's owner, or its refusal), "SHARED" (Tow
--- shared with this player), "KEY"/"ANY"/"ADMIN" (an admin passing in mode 1 or by VM override reports "ADMIN");
--- why: VM's reason code, or "ERROR" when AVCS's check failed.
+-- others by SandboxVars PackPermission (1 key in the inventory or in the ignition, or a type vanilla never makes a key
+-- for; 2 anyone; 3 admins only). Returns ok, mode, why. mode: "AVCS" (its refusal), "VM" (VehicleManager's owner, or
+-- its refusal), "SHARED" (Tow shared with this player), "KEY"/"KEYLESS"/"ANY"/"ADMIN" (an admin passing in mode 1 or
+-- by VM override reports "ADMIN"); why: VM's reason code, or "ERROR" when AVCS's check failed.
 function Rules.mayPack(player, vehicle)
     local avcsNo, avcsWhy = Rules.avcsRefuses(player, vehicle)
     if avcsNo then return false, "AVCS", avcsWhy end
@@ -138,6 +141,9 @@ function Rules.mayPack(player, vehicle)
     if mode == 2 then return true, "ANY" end
     if Rules.isAdmin(player) then return true, "ADMIN" end
     if mode == 3 then return false, "ADMIN" end
+    -- vanilla never makes a key for these types (script neverSpawnKey: plain trailers, burnt wrecks; issue #3), so in
+    -- mode 1 they would be admins-only; towing them away takes no key either
+    if vehicle:getScript():neverSpawnKey() then return true, "KEYLESS" end
     local key = vehicle:isKeysInIgnition() or vehicle:getCurrentKey() ~= nil
         or player:getInventory():haveThisKeyId(vehicle:getKeyId()) ~= nil
     return key, "KEY"

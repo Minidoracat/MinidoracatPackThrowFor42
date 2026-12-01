@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "Le propriétaire vous a partagé « %1 »",
     "IGUI_MinidoracatPackThrow_PermKey": "Vous avez la clé de ce véhicule",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Il vous faut la clé de ce véhicule (dans l'inventaire ou sur le contact)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "Ce type de véhicule n'a pas de clé, donc tout le monde peut le ranger",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Vous êtes admin",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Sur ce serveur, seuls les admins peuvent ranger des véhicules",
     "IGUI_MinidoracatPackThrow_PermAny": "Sur ce serveur, tout le monde peut ranger des véhicules",

@@ -6,7 +6,7 @@
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere": "空のパルスフィアを返す",
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere_tooltip": "オンにすると、動物を出したあと、同じ等級の空のパルスフィアがプレイヤーに戻り、また捕獲に使えます。",
     "Sandbox_MinidoracatPackThrow_PackPermission": "車両を収納できる人",
-    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "Minidoracat Vehicle Manager が導入されている場合、登録済みの車両は所有者と「牽引」の権限を共有された人だけが収納できます（管理者は車両一覧でオーバーライドをオンにする必要があります）。この設定は未登録の車両に適用されます。\nAnother Vehicle Claim System が導入されている場合、そこで登録された車両は所有者、AVCS の管理者、AVCS の設定で許可された派閥とセーフハウスのメンバーだけが収納できます。AVCS が許可した後は、ほかのルールもそのまま適用されます。\n鍵の所持者：この車両の鍵を持っているか、鍵がイグニッションに挿さっている。\n誰でも：全プレイヤーが収納できる。\n管理者のみ：一般プレイヤーは収納できない。\n管理者はこの設定に関係なく、いつでも収納できます。",
+    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "Minidoracat Vehicle Manager が導入されている場合、登録済みの車両は所有者と「牽引」の権限を共有された人だけが収納できます（管理者は車両一覧でオーバーライドをオンにする必要があります）。この設定は未登録の車両に適用されます。Another Vehicle Claim System が導入されている場合、そこで登録された車両は所有者、AVCS の管理者、AVCS の設定で許可された派閥とセーフハウスのメンバーだけが収納できます。AVCS が許可した後は、ほかのルールもそのまま適用されます。\n鍵の所持者：この車両の鍵を持っているか、鍵がイグニッションに挿さっている。もともと鍵のない車両（普通のトレーラー、焼けた車両）は誰でも収納できる。\n誰でも：全プレイヤーが収納できる。\n管理者のみ：一般プレイヤーは収納できない。\n管理者はこの設定に関係なく、いつでも収納できます。",
     "Sandbox_MinidoracatPackThrow_PackPermission_option1": "鍵の所持者",
     "Sandbox_MinidoracatPackThrow_PackPermission_option2": "誰でも",
     "Sandbox_MinidoracatPackThrow_PackPermission_option3": "管理者のみ",

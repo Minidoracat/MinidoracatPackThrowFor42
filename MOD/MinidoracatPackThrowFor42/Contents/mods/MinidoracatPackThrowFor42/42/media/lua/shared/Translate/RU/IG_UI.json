@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "Владелец открыл вам доступ «%1»",
     "IGUI_MinidoracatPackThrow_PermKey": "У вас есть ключ от этого транспорта",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Нужен ключ от этого транспорта (в инвентаре или в замке зажигания)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "У этого вида транспорта нет ключа, поэтому упаковать его может любой",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Вы администратор",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "На этом сервере упаковывать транспорт могут только администраторы",
     "IGUI_MinidoracatPackThrow_PermAny": "На этом сервере упаковывать транспорт может любой",

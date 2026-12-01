@@ -1185,7 +1185,8 @@ end
 for x = 0, 30 do for y = 0, 40 do fakeSquare(x, y) end end
 local function sq(x, y) return loadedSquares[x .. "," .. y] end
 local function getSq(x, y) return sq(x, y) end
-local pickup = { getExtents = function() return { x = function() return 2.2 end, z = function() return 5.0 end } end }
+local pickup = { getExtents = function() return { x = function() return 2.2 end, z = function() return 5.0 end } end,
+    neverSpawnKey = function() return false end }
 local function clearAt(x, y, dir) return (Footprint.clear(pickup, x, y, 0, dir or "N")) end
 check(clearAt(10, 20) == nil, "空地：放得下")
 local function blockedBy(setup, undo, want, label)
@@ -1295,6 +1296,7 @@ function car:getKeyId() return self.keyId end
 function car:isKeysInIgnition() return self.ignition end
 function car:getCurrentKey() return nil end
 function car:getId() return 4242 end
+function car:getScript() return { neverSpawnKey = function() return self.never == true end } end
 local keyHolder, stranger, admin3 = newPlayer("keyholder", false), newPlayer("stranger", false), newPlayer("boss", true)
 keyHolder.inv.haveThisKeyId = function(_, id) return id == 4242 and {} or nil end
 stranger.inv.haveThisKeyId = function() return nil end
@@ -1387,6 +1389,61 @@ do -- Another Vehicle Claim System 替身：checkPermission 照 AVCS 的回傳�
     check(not vaOk and vaMode == "AVCS" and not vbOk and vbMode == "VM",
         "同時裝 Vehicle Manager：VM 的車主被 AVCS 擋、AVCS 的車主被 VM 擋，兩邊都要過")
     AVCS, MinidoracatVehicleManagerAPI, SandboxVars = nil, nil, nil
+end
+do -- 原版不生鑰匙的車型（腳本 neverSpawnKey：小型拖車、燒燬車殼；issue #3）：模式 1 不看鑰匙，其他關卡照舊
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 1 } }
+    car.never = true
+    local klOk, klMode = Rules.mayPack(stranger, car)
+    local khOk, khMode = Rules.mayPack(keyHolder, car)
+    local kaOk, kaMode = Rules.mayPack(admin3, car)
+    SandboxVars = nil
+    local kdOk, kdMode = Rules.mayPack(stranger, car)
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 2 } }
+    local k2Ok, k2Mode = Rules.mayPack(stranger, car)
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 1 } }
+    AVCS = { checkPermission = function() return { permissions = true } end }
+    local koOk, koMode = Rules.mayPack(stranger, car)
+    AVCS = nil
+    check(kdOk and kdMode == "KEYLESS" and k2Ok and k2Mode == "ANY" and koOk and koMode == "KEYLESS",
+        "不生鑰匙的車型：沒設沙盒（預設模式 1）也是 KEYLESS；模式 2 照舊 ANY；AVCS 放行（車主那邊）之後照樣不看鑰匙")
+    check(klOk and klMode == "KEYLESS" and khOk and khMode == "KEYLESS" and kaOk and kaMode == "ADMIN",
+        "模式 1、不生鑰匙的車型：沒鑰匙的一般玩家也能收（KEYLESS）；管理員照舊算管理員")
+    SandboxVars.MinidoracatPackThrow.PackPermission = 3
+    local k3Ok, k3Mode = Rules.mayPack(stranger, car)
+    check(not k3Ok and k3Mode == "ADMIN", "模式 3、不生鑰匙的車型：一般玩家照舊不行")
+    SandboxVars.MinidoracatPackThrow.PackPermission = 1
+    MinidoracatVehicleManagerAPI = { canUse = function() return false, "NOT_AUTHORIZED" end }
+    local kvOk, kvMode = Rules.mayPack(stranger, car)
+    MinidoracatVehicleManagerAPI = { canUse = function() return true, "UNCLAIMED" end }
+    local kuOk, kuMode = Rules.mayPack(stranger, car)
+    MinidoracatVehicleManagerAPI = nil
+    AVCS = { checkPermission = function() return { permissions = false } end }
+    local kcOk, kcMode = Rules.mayPack(stranger, car)
+    AVCS = nil
+    check(not kvOk and kvMode == "VM" and kuOk and kuMode == "KEYLESS" and not kcOk and kcMode == "AVCS",
+        "不生鑰匙的車型：Vehicle Manager 綁定給別人、AVCS 認領給別人的照舊擋；VM 沒綁定的照沙盒放行")
+    car.never = false
+    local kkOk, kkMode = Rules.mayPack(stranger, car)
+    check(not kkOk and kkMode == "KEY", "會生鑰匙的車型（牲畜拖車、馬拖車、一般車）：模式 1 照舊要鑰匙")
+    SandboxVars = nil
+end
+do -- 管理面板三顆 chip 的說明照沙盒說明的行號取（AdminPanel buildSettings：第 v+1 行），第 1 行畫在選項下方
+    local bad = {}
+    for _, lang in ipairs({ "AR", "CH", "CN", "DE", "EN", "ES", "ES_CL", "ES_MX", "FR", "JP", "KO", "PL", "PT", "PTBR", "RU", "TR" }) do
+        local h = assert(io.open(MEDIA .. "/shared/Translate/" .. lang .. "/Sandbox.json", "rb"))
+        local sb = M.Json.decode(h:read("*a"))
+        h:close()
+        local lines = {}
+        for para in string.gmatch(sb.Sandbox_MinidoracatPackThrow_PackPermission_tooltip .. "\n", "([^\n]*)\n") do
+            lines[#lines + 1] = para
+        end
+        if (lines[1] or "") == "" then bad[#bad + 1] = lang .. ":0" end
+        for v = 1, 3 do
+            local name = sb["Sandbox_MinidoracatPackThrow_PackPermission_option" .. v]
+            if string.sub(lines[v + 1] or "", 1, #name) ~= name then bad[#bad + 1] = lang .. ":" .. v end
+        end
+    end
+    check(#bad == 0, "16 種語言：「誰能收車」說明第 1 行不是空的、第 2–4 行各以三個選項的名稱開頭（" .. table.concat(bad, ",", 1, math.min(#bad, 12)) .. "）")
 end
 
 print("Play：身分只認 OnClientCommand 的連線（intent）")
@@ -3538,6 +3595,7 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
         function v:isKeysInIgnition() return false end
         function v:getCurrentKey() return nil end
         function v:getKeyId() return 7 end
+        function v:isIntersectingSquare(x, y, z) return z == 0 and x >= x1 and x <= x2 and y >= y1 and y <= y2 end
         for x = x1, x2 do for y = y1, y2 do sq(x, y).vehicle = v end end
         return v
     end
@@ -3618,6 +3676,14 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
         and Rules.vehicleWhyNot(stranger, truck3) == nil and Rules.captureWhyNot(stranger, cow2, true, Ball) == "SAFEHOUSE"
         and Rules.captureWhyNot(stranger, truck2, false, Steam) == "SAFEHOUSE",
         "安全屋：車身壓到安全屋的格子就擋（只壓到外框範圍不算）；丟出抓取同一條")
+    -- a neighbour over the same edge squares: getVehicleContainer() names only the first vehicle there
+    -- (IsoGridSquare.java:9837-9845); the body check asks the target itself (review of issue #3)
+    local edge = truck(505, 23, 34, 24, 38)
+    local shadow = truck(506, 23, 34, 25, 34)
+    check(sq(23, 34):getVehicleContainer() == shadow and Rules.vehicleWhyNot(stranger, edge) == "SAFEHOUSE"
+        and Rules.vehicleWhyNot(owner, edge) == nil,
+        "安全屋：鄰車壓著同一排邊界格（格子只回第一台車）時，車身伸進安全屋的那台照樣擋")
+    for x = 23, 25 do for y = 34, 38 do sq(x, y).vehicle = nil end end
 
     -- a pack action that holds a vehicle already removed: like the engine, a removed vehicle keeps answering getSquare
     -- (it is worked out from x/y/z, BaseVehicle.java:9818-9820) and only isRemovedFromWorld tells (:8083, :9846)
@@ -4467,6 +4533,18 @@ local function toastCases() -- 獨立函式：主程式的 local 已接近 200 �
     local aeOk, aeText = M.Notify.permission(newPlayer("owner", false), car)
     AVCS = nil
     check(aeOk == false and aeText == "IGUI_MinidoracatPackThrow_Why_NOT_ALLOWED", "AVCS 的判斷出錯：權限列只寫「你不能收這台車」")
+    -- 原版不生鑰匙的車型：權限列寫「這種車本來就沒有鑰匙，誰都能收」（PERM_TEXT 少 KEYLESS，選單會拼出 nil 而出錯）
+    SandboxVars = { MinidoracatPackThrow = { PackPermission = 1 } }
+    car.never = true
+    local klOk, klText = M.Notify.permission(newPlayer("passerby", false), car)
+    car.never = false
+    SandboxVars = nil
+    local enFile = assert(io.open(MEDIA .. "/shared/Translate/EN/IG_UI.json", "rb"))
+    local enUi = M.Json.decode(enFile:read("*a"))
+    enFile:close()
+    check(klOk == true and string.find(klText, "IGUI_MinidoracatPackThrow_PermKeyless", 1, true) == 1
+        and enUi["IGUI_MinidoracatPackThrow_PermKeyless"] ~= nil,
+        "不生鑰匙的車型：權限列寫「這種車本來就沒有鑰匙，誰都能收」，翻譯檔有這個鍵")
     -- 伺服器拒收，這邊的資料卻還看成可以收（AVCS／VM 還沒同步到）：對話框不拿放行那一句當原因
     local savedGet, savedPlayer = getVehicleById, getPlayer
     getVehicleById, getPlayer = function() return car end, function() return newPlayer("late", false) end
@@ -5095,6 +5173,28 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local direct = Info.rows(short, true)
     check(#ws.lines == #direct - 1 and count(ws, "more kinds") == 0 and count(ws, "Cargo Item ") == 2,
         "短清單（2 種貨物、沒有改裝）不受影響：全部列出、沒有「其餘 N 種」")
+    -- a burnt shell reads like vanilla's ISVehicleMenu.getVehicleDisplayName: "Burnt <unburnt name>" in this player's
+    -- language (unburnt key first, then its own); no key at all: the snapshot name, worded by Snapshot.displayName
+    local function vs(name) return { getName = function() return name end, getCarModelName = function() return nil end } end
+    local scripts = { ["Base.LuxuryCarBurnt"] = vs("LuxuryCarBurnt"), ["Base.AmbulanceBurnt"] = vs("AmbulanceBurnt"),
+        ["Base.ModVanBurnt"] = vs("ModVanBurnt"), ["Base.PickUpTruck"] = vs("PickUpTruck") }
+    local names = { IGUI_VehicleNameLuxuryCar = "Mercia Lang 4000", IGUI_VehicleNameLuxuryCarBurnt = "Burnt Lang key",
+        IGUI_VehicleNameAmbulanceBurnt = "Ambulance", IGUI_VehicleNamePickUpTruck = "Chevalier Pickup",
+        IGUI_VehicleNameBurntCar = "Burnt %1" }
+    getScriptManager = function() return { getVehicle = function(_, s) return scripts[s] end } end
+    local textNow, orNullNow = getText, getTextOrNull
+    getText = function(k, a) return (string.gsub(names[k] or k, "%%1", tostring(a))) end
+    getTextOrNull = function(k) return names[k] end
+    local burnt = { Info.carName("Base.LuxuryCarBurnt", "x"), Info.carName("Base.AmbulanceBurnt", "x"),
+        Info.carName("Base.ModVanBurnt", "Burnt ModVan (server)"), Info.carName("Base.PickUpTruck", "x") }
+    getText, getTextOrNull = textNow, orNullNow
+    check(burnt[1] == "Burnt Mercia Lang 4000" and burnt[2] == "Burnt Ambulance" and burnt[3] == "Burnt ModVan (server)"
+        and burnt[4] == "Chevalier Pickup", "燒燬車殼的名字跟原版一樣：「燒燬的 <沒燒的車名>」（" .. table.concat(burnt, "／") .. "）")
+    local trailer = M.Condition.of({ { id = "TrailerTrunk", i = "Base.TrailerTrunk", c = 100 },
+        { id = "TrailerAnimalFood", i = "Base.TrailerTrunk", c = 100 }, { id = "TrailerToolbox", i = "Mod.Toolbox", c = 100 } })
+    local bare = M.Condition.of({ { id = "TrailerTrunk", c = 0 }, { id = "TrailerToolbox", c = 0 } })
+    check(#trailer.mods == 1 and trailer.mods[1] == "Mod.Toolbox" and #bare.missing == 1 and bare.missing[1] == "TrailerTrunk",
+        "拖車原廠的車廂（TrailerTrunk、TrailerAnimalFood）不算改裝、拆掉了算缺件；別的 MOD 的 Trailer 開頭零件照舊算改裝")
     getTextManager, getCore, getText, getTextOrNull, getScriptManager = saved.tm, saved.core, saved.text, saved.orNull, saved.sm
     ISPanel, ISUI3DScene, UI.Window, UI.Button, Kit.FH = saved.panel, saved.scene, saved.win, saved.button, saved.fh
     M.Info, M.Preview, loaded["MinidoracatPackThrow/Info"] = saved.info, saved.preview, saved.infoLoaded
@@ -5152,7 +5252,8 @@ end)() end
 print("ThrowCursor：丟出後同一幀別的 MOD 再畫一次游標，提示框不留在畫面上（Workshop 留言 2026-10-25）")
 do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local saved = { cell = getCell, core = getCore, queue = ISTimedActionQueue, menu = ISWorldObjectContextMenu,
-        bo = ISBuildingObject, joy = JoypadState, act = ISThrowCapsuleAction }
+        bo = ISBuildingObject, joy = JoypadState, act = ISThrowCapsuleAction, info = M.Info }
+    M.Info = { carName = function(script) return script end } -- the Info section above unloads the real one
     local Cursor = M.ThrowCursor
     -- IsoCell.setDrag: deactivates the previous drag, found the way KahluaTableImpl.rawget finds it (the instance, then
     -- the metatable's own keys: IsoCell.java:2558-2568, KahluaTableImpl.java:98)
@@ -5207,7 +5308,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         "丟出後（游標已關、已排入丟出）同一幀別的 MOD 再畫一次游標：提示框不再出現（開著 " .. before .. "、關掉 " .. closed
         .. "、再畫一次後 " .. onScreen() .. "）")
     getCell, getCore, ISTimedActionQueue, ISWorldObjectContextMenu = saved.cell, saved.core, saved.queue, saved.menu
-    ISBuildingObject, JoypadState, ISThrowCapsuleAction = saved.bo, saved.joy, saved.act
+    ISBuildingObject, JoypadState, ISThrowCapsuleAction, M.Info = saved.bo, saved.joy, saved.act, saved.info
 end)() end
 
 print("ISThrowCapsuleAction:waitToStart：只等真的要轉身的角度；腰扭得過去的小角度馬上丟（使用者 2026-10-16 還是等一兩秒）")

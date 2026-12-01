@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "O dono compartilhou a permissão “%1” com você",
     "IGUI_MinidoracatPackThrow_PermKey": "Você tem a chave deste veículo",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Você precisa da chave deste veículo (no inventário ou na ignição)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "Este tipo de veículo não tem chave, então qualquer um pode guardá-lo",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Você é administrador",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Neste servidor, só administradores podem guardar veículos",
     "IGUI_MinidoracatPackThrow_PermAny": "Neste servidor, qualquer um pode guardar veículos",

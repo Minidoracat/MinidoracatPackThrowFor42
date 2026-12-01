@@ -87,7 +87,7 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [*] [b]Vehicles claimed in Minidoracat Vehicle Manager[/b]: only the owner and players the owner shared Tow with can pack (a share with everyone never includes Tow).
 [*] [b]Admins and claimed vehicles[/b]: must first turn on override in the Admin tab of the fleet window.
 [*] [b]Without permission[/b]: the option has a minus mark, the tooltip row says why, and clicking it shows a notification.
-[*] [b]Other vehicles[/b] (no Vehicle Manager, or not claimed): the sandbox option "Who can pack vehicles" decides. By default it is anyone carrying this vehicle's key (in the inventory or in the ignition); it can be changed to anyone or admins only.
+[*] [b]Other vehicles[/b] (no Vehicle Manager, or not claimed): the sandbox option "Who can pack vehicles" decides. By default it is anyone carrying this vehicle's key (in the inventory or in the ignition); it can be changed to anyone or admins only. By default, vehicles that never come with a key (plain trailers, burnt wrecks) need no key: anyone can pack them. Livestock and horse trailers still need their key.
 [*] [b]Admins[/b]: not limited by this sandbox option and can always pack these.
 [/list]
 [h3]Packing[/h3]
@@ -250,7 +250,7 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [h3]What can be captured[/h3]
 [list]
 [*] [b]Animals (with an empty Pal Sphere)[/b]: the same requirements as the menu: alive, out in the world, no rope, and "Allow catching animals" on. Tame or wild, young or grown; a wild animal that can be domesticated becomes tame when captured.
-[*] [b]Vehicles (with an empty capsule)[/b]: the same permission as packing from the menu (Tow shared in Vehicle Manager, or the sandbox option "Who can pack vehicles", by default the vehicle's key), and the engine off, nobody inside and no trailer.
+[*] [b]Vehicles (with an empty capsule)[/b]: the same permission as packing from the menu (see "Who can pack" above), and the engine off, nobody inside and no trailer.
 [*] [b]No walking up[/b]: it's just the throw, without the 10 seconds of catching.
 [*] [b]Best for wild animals[/b]: wild animals run from people they see, so catching from the menu means getting right next to them; a throw works from a distance.
 [/list]
@@ -377,7 +377,7 @@ The options are on the sandbox pages "Minidoracat Pack & Throw", "Minidoracat Pa
 [tr][th]Option[/th][th]Default[/th][th]Notes[/th][/tr]
 [tr][td]Return an empty capsule[/td][td]On[/td][td]After a capsule unpacks, an empty capsule of the same type goes back into the thrower's inventory. Every capsule tooltip says whether it comes back, in the warning colour when it doesn't[/td][/tr]
 [tr][td]Return an empty Pal Sphere[/td][td]On[/td][td]After a Pal Sphere releases its animal, an empty Pal Sphere of the same tier goes back into your inventory. Every Pal Sphere tooltip says whether it comes back, in the warning colour when it doesn't[/td][/tr]
-[tr][td]Who can pack vehicles[/td][td]Key holders[/td][td]The key in the inventory or in the ignition; can be set to "Anyone" or "Admins only"[/td][/tr]
+[tr][td]Who can pack vehicles[/td][td]Key holders[/td][td]The key in the inventory or in the ignition; vehicles that never come with a key (plain trailers, burnt wrecks) can be packed by anyone; can be set to "Anyone" or "Admins only"[/td][/tr]
 [tr][td]Zombie attraction radius of the capsule sound[/td][td]0 tiles (0–50)[/td][td]0 means the capsule's pop attracts no zombies[/td][/tr]
 [tr][td]Allow taking cargo out of capsules[/td][td]Off[/td][td]When on, players can take cargo out of a loaded capsule without unpacking the vehicle, but can't put anything in; a capsule packed in the last ~5 seconds or left unconfirmed by a crash stays locked[/td][/tr]
 [tr][td]Capsule weight includes cargo[/td][td]On[/td][td]When on, a capsule holding a vehicle also weighs that vehicle's cargo. Off: vehicles packed from then on keep their cargo in the capsule without its weight, so the capsule weighs only itself; that cargo comes out only when the vehicle is unpacked, even with "Allow taking cargo out of capsules" on. Each capsule keeps the setting it was packed with[/td][/tr]
@@ -585,7 +585,7 @@ Select the record, check on site, tick "I checked on site", then press:
 [h3]Can I pack someone else's vehicle?[/h3]
 [list]
 [*] A vehicle claimed in Vehicle Manager: only if the owner shared Tow with you (admins need override on).
-[*] Other vehicles depend on the server: by default you need the vehicle's key, and admins always can.
+[*] Other vehicles depend on the server: by default you need the vehicle's key (not for plain trailers and burnt wrecks, which never have one), and admins always can.
 [/list]
 [h3]I threw it and no vehicle appeared?[/h3]
 [list]

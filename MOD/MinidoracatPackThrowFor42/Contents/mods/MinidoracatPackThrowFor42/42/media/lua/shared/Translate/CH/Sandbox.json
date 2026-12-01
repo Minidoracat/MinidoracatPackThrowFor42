@@ -6,7 +6,7 @@
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere": "放出後歸還空帕魯球",
     "Sandbox_MinidoracatPackThrow_ReturnEmptySphere_tooltip": "開啟時，帕魯球放出動物後，玩家拿回一顆同等級的空帕魯球，可以再拿來抓動物。",
     "Sandbox_MinidoracatPackThrow_PackPermission": "誰能收車",
-    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "有安裝 Minidoracat Vehicle Manager 時，已綁定的車只有車主和被分享「拖曳」權限的人能收（管理員要先在車隊視窗開啟越權）；這個選項只管沒綁定的車。\n有安裝 Another Vehicle Claim System 時，它認領的車只有車主、AVCS 的管理員，以及 AVCS 設定允許的派系與安全屋成員能收；AVCS 允許之後，其他規則照舊。\n有車鑰匙的人：背包裡有這台車的鑰匙，或鑰匙插在點火孔上。\n任何人：誰都能收。\n只有管理員：一般玩家不能收車。\n管理員不受這個選項限制，一律可以收車。",
+    "Sandbox_MinidoracatPackThrow_PackPermission_tooltip": "有安裝 Minidoracat Vehicle Manager 時，已綁定的車只有車主和被分享「拖曳」權限的人能收（管理員要先在車隊視窗開啟越權）；這個選項只管沒綁定的車。有安裝 Another Vehicle Claim System 時，它認領的車只有車主、AVCS 的管理員，以及 AVCS 設定允許的派系與安全屋成員能收；AVCS 允許之後，其他規則照舊。\n有車鑰匙的人：背包裡有這台車的鑰匙，或鑰匙插在點火孔上。本來就沒有鑰匙的車（一般拖車、燒燬的車）誰都能收。\n任何人：誰都能收。\n只有管理員：一般玩家不能收車。\n管理員不受這個選項限制，一律可以收車。",
     "Sandbox_MinidoracatPackThrow_PackPermission_option1": "有車鑰匙的人",
     "Sandbox_MinidoracatPackThrow_PackPermission_option2": "任何人",
     "Sandbox_MinidoracatPackThrow_PackPermission_option3": "只有管理員",

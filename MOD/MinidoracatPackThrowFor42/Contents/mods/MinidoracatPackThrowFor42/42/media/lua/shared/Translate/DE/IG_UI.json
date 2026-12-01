@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "Der Besitzer hat „%1“ mit dir geteilt",
     "IGUI_MinidoracatPackThrow_PermKey": "Du hast den Schlüssel dieses Fahrzeugs",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Du brauchst den Schlüssel dieses Fahrzeugs (im Inventar oder in der Zündung)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "Diese Fahrzeugart hat keinen Schlüssel, daher kann jeder sie einpacken",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Du bist Admin",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Auf diesem Server können nur Admins Fahrzeuge einpacken",
     "IGUI_MinidoracatPackThrow_PermAny": "Auf diesem Server kann jeder Fahrzeuge einpacken",

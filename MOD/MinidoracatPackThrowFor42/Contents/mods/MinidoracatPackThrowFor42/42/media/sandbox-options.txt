@@ -12,7 +12,7 @@ option MinidoracatPackThrow.ReturnEmptyCapsule
 option MinidoracatPackThrow.ReturnEmptySphere
 {type = boolean, default = true, page = MinidoracatPackThrow, translation = MinidoracatPackThrow_ReturnEmptySphere,}
 
-/* 誰能收車（Vehicle Manager 沒綁定的車才看這個；綁定的車問它的 canUse(TOW)）：1 有這台車鑰匙的人（背包或點火孔）、2 任何人、3 只有管理員 */
+/* 誰能收車（AVCS 認領的車先要 AVCS 允許；Vehicle Manager 沒綁定的車才看這個，綁定的車問它的 canUse(TOW)）：1 有這台車鑰匙的人（背包或點火孔；車型 neverSpawnKey 的不看鑰匙）、2 任何人、3 只有管理員 */
 option MinidoracatPackThrow.PackPermission
 {type = enum, numValues = 3, default = 1, page = MinidoracatPackThrow, translation = MinidoracatPackThrow_PackPermission,}
 

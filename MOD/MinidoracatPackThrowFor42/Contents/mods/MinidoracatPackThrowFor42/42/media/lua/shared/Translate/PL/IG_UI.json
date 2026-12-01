@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "Właściciel udostępnił ci uprawnienie „%1”",
     "IGUI_MinidoracatPackThrow_PermKey": "Masz kluczyk do tego pojazdu",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "Potrzebujesz kluczyka do tego pojazdu (w ekwipunku lub w stacyjce)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "Ten rodzaj pojazdu nie ma kluczyka, więc każdy może go spakować",
     "IGUI_MinidoracatPackThrow_PermAdmin": "Jesteś administratorem",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Na tym serwerze tylko administratorzy mogą pakować pojazdy",
     "IGUI_MinidoracatPackThrow_PermAny": "Na tym serwerze każdy może pakować pojazdy",

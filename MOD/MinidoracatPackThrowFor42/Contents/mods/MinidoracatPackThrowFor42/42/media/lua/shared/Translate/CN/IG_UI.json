@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "车主把「%1」权限分享给你",
     "IGUI_MinidoracatPackThrow_PermKey": "你有这台车的钥匙",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "需要这台车的钥匙（放在背包或插在点火开关）",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "这种车本来就没有钥匙，谁都能收",
     "IGUI_MinidoracatPackThrow_PermAdmin": "你是管理员",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "这台服务器只有管理员能收车",
     "IGUI_MinidoracatPackThrow_PermAny": "这台服务器任何人都能收车",

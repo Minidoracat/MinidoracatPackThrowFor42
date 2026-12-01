@@ -10,7 +10,8 @@ M.Condition = Condition
 -- Vanilla parts that hold an item: a slot without one is missing. Parts not listed here and holding an item are
 -- extras from a vehicle mod (KI5 bull bars, armor): listed as modifications.
 local SLOT_PREFIX = { "Door", "EngineDoor", "TrunkDoor", "Window", "Windshield", "Tire", "Brake", "Suspension", "Seat",
-    "Battery", "GasTank", "Muffler", "Headlight", "TruckBed", "Radio" }
+    "Battery", "GasTank", "Muffler", "Headlight", "TruckBed", "Radio", "TrailerTrunk", "TrailerAnimalFood",
+    "TrailerAnimalEggs" }
 local FIXED = { Engine = true, GloveBox = true, Heater = true, PassengerCompartment = true, TrunkDoorOpened = true,
     TruckBedOpen = true, lightbar = true }
 local BODY_PREFIX = { "Door", "EngineDoor", "TrunkDoor", "Window", "Windshield" }

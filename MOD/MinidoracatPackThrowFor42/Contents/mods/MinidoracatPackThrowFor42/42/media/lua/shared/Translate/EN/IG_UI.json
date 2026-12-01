@@ -7,6 +7,7 @@
     "IGUI_MinidoracatPackThrow_PermShared": "The owner shared %1 with you",
     "IGUI_MinidoracatPackThrow_PermKey": "You have this vehicle's key",
     "IGUI_MinidoracatPackThrow_PermKeyNo": "You need this vehicle's key (in your inventory or in the ignition)",
+    "IGUI_MinidoracatPackThrow_PermKeyless": "This kind of vehicle has no key, so anyone can pack it",
     "IGUI_MinidoracatPackThrow_PermAdmin": "You are an admin",
     "IGUI_MinidoracatPackThrow_PermAdminNo": "Only admins can pack vehicles on this server",
     "IGUI_MinidoracatPackThrow_PermAny": "Anyone can pack vehicles on this server",

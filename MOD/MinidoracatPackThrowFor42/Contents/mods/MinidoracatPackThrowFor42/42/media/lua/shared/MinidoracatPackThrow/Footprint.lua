@@ -117,7 +117,7 @@ function Footprint.squares(box, z)
 end
 
 -- A box around a parked vehicle that holds its whole body whatever way it faces: its longest side, centred on it,
--- plus a square. The squares under the body are those of this box whose getVehicleContainer() is the vehicle.
+-- plus a square. The squares under the body are those of this box the vehicle intersects (vehicle:isIntersectingSquare).
 function Footprint.bodyBox(vehicle)
     local w, l = Footprint.size(vehicle:getScript())
     local r = math.ceil(math.max(w or 0, l or 0) / 2) + 1

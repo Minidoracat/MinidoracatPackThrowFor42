@@ -104,7 +104,7 @@ local function thingName(thing, isAnimal)
         return M.Info.animalName({ type = thing:getAnimalType(), breed = thing:getBreed():getName(),
             name = thing:getCustomName() })
     end
-    return Notify.vehicleName(thing:getScriptName())
+    return M.Info.carName(thing:getScriptName(), nil)
 end
 
 -- Capture: the animal or vehicle on or next to square (Footprint.target) and the reason it can't be taken (the same
@@ -122,7 +122,7 @@ function Cursor:judgeCapture(square)
             self.cells[1] = thing:getSquare()
         else
             for _, sq in ipairs(Footprint.squares(Footprint.bodyBox(thing), z)) do
-                if sq:getVehicleContainer() == thing then self.cells[#self.cells + 1] = sq end
+                if thing:isIntersectingSquare(sq:getX(), sq:getY(), sq:getZ()) then self.cells[#self.cells + 1] = sq end
             end
         end
     end
@@ -225,7 +225,7 @@ function Cursor:tooltipText()
         end
     elseif self.why == nil then
         local rec = self.rec or infos[self.capsuleId]
-        local name = rec.kind == "animal" and M.Info.animalName(rec.animal) or Notify.vehicleName(rec.script)
+        local name = rec.kind == "animal" and M.Info.animalName(rec.animal) or M.Info.carName(rec.script, nil)
         text = Notify.row(true, getText("IGUI_MinidoracatPackThrow_Fits", name))
     elseif self.why == "LOADING" then
         text = " " .. getText("IGUI_MinidoracatPackThrow_Loading") .. " <LINE> "

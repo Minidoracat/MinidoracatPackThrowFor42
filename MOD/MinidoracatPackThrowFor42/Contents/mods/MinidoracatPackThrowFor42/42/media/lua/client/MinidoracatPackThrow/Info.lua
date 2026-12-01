@@ -139,13 +139,21 @@ end)
 
 -- ---------------------------------------------------------------- wording
 
--- Same key rule as ISVehicleMenu.getVehicleDisplayName, in this player's language; the snapshot name (server
--- language) only when the vehicle script is gone.
+-- Display name of a vehicle script in this player's language, same rule as ISVehicleMenu.getVehicleDisplayName (a
+-- burnt shell: IGUI_VehicleNameBurntCar around the unburnt name). No name key: fallback (a capsule passes its snapshot
+-- name, in the server's language), else the script's own name; no script: fallback or the script string.
 function Info.carName(script, fallback)
     local sc = script and getScriptManager():getVehicle(script)
     if sc then
-        local text = getTextOrNull("IGUI_VehicleName" .. (sc:getCarModelName() or sc:getName()))
-        if text then return text end
+        local name = sc:getName()
+        local text = getTextOrNull("IGUI_VehicleName" .. (sc:getCarModelName() or name))
+        if string.find(name, "Burnt") then
+            text = getTextOrNull("IGUI_VehicleName" .. string.gsub(name, "Burnt", "")) or text
+            if text then return getText("IGUI_VehicleNameBurntCar", text) end
+        elseif text then
+            return text
+        end
+        fallback = fallback or name
     end
     return fallback or script or "?"
 end

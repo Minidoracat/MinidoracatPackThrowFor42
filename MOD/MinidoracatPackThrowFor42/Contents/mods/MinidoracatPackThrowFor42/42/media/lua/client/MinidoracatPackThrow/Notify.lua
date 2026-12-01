@@ -67,19 +67,6 @@ function Notify.dialog(title, text)
     if player then HaloTextHelper.addBadText(player, title) end
 end
 
--- Display name of a vehicle script in this client's language (same rule as ISVehicleMenu.getVehicleDisplayName).
-function Notify.vehicleName(scriptName)
-    local sc = scriptName and getScriptManager():getVehicle(scriptName)
-    if not sc then return scriptName or "?" end
-    local name = sc:getName()
-    local text = getTextOrNull("IGUI_VehicleName" .. (sc:getCarModelName() or name))
-    if string.find(name, "Burnt") then
-        local unburnt = getTextOrNull("IGUI_VehicleName" .. string.gsub(name, "Burnt", ""))
-        text = getText("IGUI_VehicleNameBurntCar", unburnt or text or name)
-    end
-    return text or name
-end
-
 -- Player-facing text for a reason code (cursor, dialogs, toasts). release: the code is about a landing spot (throw,
 -- press, admin restore, a sphere's release), worded by Why_<code>_RELEASE where there is one (SAFEHOUSE: packing says
 -- "in someone else's safehouse", landing "the spot is in someone else's safehouse"); vehicle: the target is a vehicle,
@@ -96,8 +83,8 @@ end
 -- locks, quarantine, paused faction shares, and an admin whose override is off (every override use is logged there).
 -- AVCS only ever refuses (PermAvcsNo; its check failing says just "you can't pack it"); a vehicle it lets through gets
 -- the text of the rule that passed it.
-local PERM_TEXT = { VM = "PermOwner", SHARED = "PermShared", KEY = "PermKey", ADMIN = "PermAdmin", ANY = "PermAny",
-    AVCS = "PermAvcs" }
+local PERM_TEXT = { VM = "PermOwner", SHARED = "PermShared", KEY = "PermKey", KEYLESS = "PermKeyless", ADMIN = "PermAdmin",
+    ANY = "PermAny", AVCS = "PermAvcs" }
 local VM_REASON = { RENT_LOCKED = true, QUARANTINED = true, FACTION_PAUSED = true, NOT_READY = true }
 function Notify.permission(player, vehicle)
     local may, mode, why = M.Rules.mayPack(player, vehicle)
@@ -182,7 +169,7 @@ end
 -- The Vehicle Manager claim on a car bought through Economy (server Trade.lua handOver): now this player's, dropped
 -- because they had no slot left (they claim it themselves after unpacking), or still the seller's.
 function Handlers.vmHandoff(args)
-    local name = Notify.vehicleName(args.script)
+    local name = M.Info.carName(args.script, nil)
     if args.result == "TRANSFERRED" then
         Notify.toast(name, getText("IGUI_MinidoracatPackThrow_VmTransferred"), nil, nil)
         return
@@ -196,7 +183,7 @@ end
 -- "...") and not at all before rev 19, and the French reason ran past the toast's edge (vcap-capture-fr-1013r).
 local function captured(args)
     if args.ok then
-        local name = args.kind == "animal" and M.Info.animalName(args.animal) or Notify.vehicleName(args.script)
+        local name = args.kind == "animal" and M.Info.animalName(args.animal) or M.Info.carName(args.script, nil)
         Notify.toast(getText("IGUI_MinidoracatPackThrow_Captured", name), getText("IGUI_MinidoracatPackThrow_CapturedHere"))
         return
     end
@@ -216,7 +203,7 @@ function Handlers.landed(args)
     local animal = args.kind == "animal" and "Animal" or ""
     local release = args.mode == "release" or args.why == "WRONG_ITEM"
     if args.ok then
-        local name = animal ~= "" and M.Info.animalName(args.animal) or Notify.vehicleName(args.script)
+        local name = animal ~= "" and M.Info.animalName(args.animal) or M.Info.carName(args.script, nil)
         local t = M.TYPE_BY_ID[tostring(args.type)]
         local back = args.returned and (release and t and getText("IGUI_MinidoracatPackThrow_SphereBack",
             M.Info.itemName(t.empty)) or getText("IGUI_MinidoracatPackThrow_EmptyBack")) or nil
