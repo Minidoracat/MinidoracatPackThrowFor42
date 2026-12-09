@@ -3585,6 +3585,7 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
         function v:getZ() return 0 end
         function v:getSquare() return sq(math.floor(self:getX()), math.floor(self:getY())) end -- kept once removed, like the engine
         function v:getCurrentSquare() return self.cur end
+        function v:getMovingSquare() return self.moving end
         function v:isRemovedFromWorld() return self.removed == true end
         function v:getScript() return pickup end
         function v:getMaxPassengers() return 0 end
@@ -3644,36 +3645,40 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     check(Rules.vehicleWhyNot(at("beside", 14, 30), truck1) == nil and Rules.vehicleWhyNot(above, truck1) == "TOO_FAR"
         and Rules.captureWhyNot(above, truck1, false, Steam) == "TOO_FAR",
         "別的樓層的車搆不到：站在正上方 4 樓也收不了地面的車（選單、動作、伺服器、丟出抓取同一條）")
-    -- the floor of a z off a whole number is its square's (Rules.vehicleFloor): a player on stairs (0.6) and a vehicle
-    -- clamped into its chunk (0.2 on a floor-0 square, BaseVehicle.java:3413-3432; none here: rounded down) both
-    -- stand on floor 0
+    -- a player on stairs (0.6) and a vehicle clamped into its chunk (0.2, BaseVehicle.java:3413-3432; no moving square
+    -- here: z rounded down) both stand on floor 0
     local onStairs = at("stairs", 14, 30)
     function onStairs:getZ() return 0.6 end
     function truck1:getZ() return 0.2 end
     local stairs = Rules.vehicleWhyNot(onStairs, truck1)
     check(stairs == nil, "樓層看取整：站在樓梯上（z 0.6）收得到同一層（z 0.2）的車")
-    -- on a server a physics packet leaves z in metres until the vehicle's next update (VehiclePhysicsPacket.java:
-    -- 147-160): 2.6 on floor 1 is floor 1 by its square, not 2; a whole z is the floor even when the square still says
-    -- 0 (a chunk just loaded, VehiclesDB2.java:507-509). The safehouse check gets the same floor.
-    local one, two = at("one", 14, 30), at("two", 14, 30)
+    -- the floor is the moving square's (Rules.vehicleFloor): on a server a physics packet leaves z in metres until the
+    -- vehicle's next update (VehiclePhysicsPacket.java:147-160), 2.6 on floor 1, or a whole 5 on floor 2. A vehicle in a
+    -- chunk just loaded has no moving square and a floor-0 current one (VehiclesDB2.java:503-511): its z (1) tells.
+    -- The safehouse check gets the same floor.
+    local one, two, five = at("one", 14, 30), at("two", 14, 30), at("five", 14, 30)
     function one:getZ() return 1 end
     function two:getZ() return 2 end
+    function five:getZ() return 5 end
     local savedSafe, safeZ = Rules.safehouseWhyNot, nil
     Rules.safehouseWhyNot = function(_, _, z) safeZ = z end
     function truck1:getZ() return 2.6 end
-    truck1.cur = { getZ = function() return 1 end }
+    truck1.moving = { getZ = function() return 1 end }
     local metres = Rules.vehicleWhyNot(one, truck1)
     local metresZ = safeZ
     local metresTwo, metresGround = Rules.vehicleWhyNot(two, truck1), Rules.vehicleWhyNot(at("ground", 14, 30), truck1)
+    function truck1:getZ() return 5 end
+    truck1.moving = { getZ = function() return 2 end }
+    local whole, wholeFive = Rules.vehicleWhyNot(two, truck1), Rules.vehicleWhyNot(five, truck1)
     function truck1:getZ() return 1 end
-    truck1.cur, safeZ = { getZ = function() return 0 end }, nil
+    truck1.moving, truck1.cur, safeZ = nil, { getZ = function() return 0 end }, nil
     local fresh = Rules.vehicleWhyNot(one, truck1)
     local freshZ = safeZ
     Rules.safehouseWhyNot, truck1.cur = savedSafe, nil
     function truck1:getZ() return 0 end
     check(metres == nil and metresZ == 1 and metresTwo == "TOO_FAR" and metresGround == "TOO_FAR"
-        and fresh == nil and freshZ == 1,
-        "伺服器上車的 z 是公尺（1 樓 2.6）時看所在格子：1 樓收得到、2 樓與地面搆不到，安全屋也查 1 樓；z 是整數時照 z（剛載入格子還是 0 樓）")
+        and whole == nil and wholeFive == "TOO_FAR" and fresh == nil and freshZ == 1,
+        "伺服器上車的 z 是公尺時看 moving square：1 樓（2.6）1 樓收得到、2 樓與地面搆不到，安全屋也查 1 樓；剛好整數（2 樓 5.0）照格子算 2 樓；剛載入沒有 moving square 照 z（current 格子還是 0 樓）")
     -- animals too, for the timed action, the server and a capture; the menu (anyFloor) lists what vanilla's right-click
     -- found, maybe an animal a floor below, and walks there first (review, 2026-10-27)
     local upstairs = at("upstairs", 12, 30)

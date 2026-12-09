@@ -73,18 +73,15 @@ function Rules.occupied(vehicle)
     return false
 end
 
--- A vehicle's floor. getZ() is the floor (BaseVehicle.update() sets it back, BaseVehicle.java:3402-3410), except on a
--- server from a physics packet, which sets it to the height in metres (VehiclePhysicsPacket.java:147-160; a car on
--- floor 1 reads 2.4-2.7, on floor 2 5.0-5.1), to the next update(): then its square tells (set in postupdate,
--- :3803-3806). Not the square every time: a vehicle in a chunk just loaded stands on a floor-0 square until postupdate
--- runs (VehiclesDB2.java:507-509). One clamped into its chunk reads 0.2 on a floor-0 square (:3413-3432); no square
--- (removed, IsoMovingObject.java:743): getZ() rounded down. Same as Vehicle Manager's CG.floor.
--- shortcut: a physics height that is a whole number reads as a floor; look at the engine's own sum if that ever bites
+-- A vehicle's floor: the floor of its moving square, written only in BaseVehicle.postupdate (BaseVehicle.java:
+-- 3803-3806). Not getZ(): on a server a physics packet sets it to the height in metres (VehiclePhysicsPacket.java:
+-- 147-160; a car on floor 1 reads 2.4-2.7, on floor 2 5.0-5.1) until the next update() puts the floor back (:3402-3410),
+-- and that height may be a whole number, or 31 from floor 13 up (setZ clamps, IsoMovingObject.java:529-535). Not the
+-- current square: a vehicle in a chunk just loaded stands on a floor-0 one (VehiclesDB2.java:503-511), its moving
+-- square still nil; then getZ() rounded down, its saved floor. Same as Vehicle Manager's CG.floor.
 function Rules.vehicleFloor(vehicle)
-    local z = vehicle:getZ()
-    if z == math.floor(z) then return z end
-    local sq = vehicle:getCurrentSquare()
-    return sq and sq:getZ() or math.floor(z)
+    local sq = vehicle:getMovingSquare()
+    return sq and sq:getZ() or math.floor(vehicle:getZ())
 end
 
 -- Why this vehicle cannot be packed by anyone right now, or nil (Pack.whyNot). Player rules are in packWhyNot.
