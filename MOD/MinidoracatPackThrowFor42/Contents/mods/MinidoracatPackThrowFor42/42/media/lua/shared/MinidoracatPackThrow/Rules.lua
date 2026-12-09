@@ -73,16 +73,31 @@ function Rules.occupied(vehicle)
     return false
 end
 
+-- A vehicle's floor. getZ() is the floor (BaseVehicle.update() sets it back, BaseVehicle.java:3402-3410), except on a
+-- server from a physics packet, which sets it to the height in metres (VehiclePhysicsPacket.java:147-160; a car on
+-- floor 1 reads 2.4-2.7, on floor 2 5.0-5.1), to the next update(): then its square tells (set in postupdate,
+-- :3803-3806). Not the square every time: a vehicle in a chunk just loaded stands on a floor-0 square until postupdate
+-- runs (VehiclesDB2.java:507-509). One clamped into its chunk reads 0.2 on a floor-0 square (:3413-3432); no square
+-- (removed, IsoMovingObject.java:743): getZ() rounded down. Same as Vehicle Manager's CG.floor.
+-- shortcut: a physics height that is a whole number reads as a floor; look at the engine's own sum if that ever bites
+function Rules.vehicleFloor(vehicle)
+    local z = vehicle:getZ()
+    if z == math.floor(z) then return z end
+    local sq = vehicle:getCurrentSquare()
+    return sq and sq:getZ() or math.floor(z)
+end
+
 -- Why this vehicle cannot be packed by anyone right now, or nil (Pack.whyNot). Player rules are in packWhyNot.
 -- range: tiles from the player to the vehicle (default M.PACK_RANGE; a capture: CAPTURE_REACH). Another floor is out
 -- of reach too: vanilla's right-click picks a vehicle by its outline on any floor (IsoObjectPicker.java:554-566), and a
--- car parked under the clicked one got packed (2026-10-27). A vehicle's floor is math.floor(getZ())
--- (BaseVehicle.java:3370-3390). A removed vehicle still answers getSquare (worked out from x/y/z, BaseVehicle.java:
--- 9818-9820); only isRemovedFromWorld tells (:8083, :9846). A timed action may hold a vehicle that is gone by then.
+-- car parked under the clicked one got packed (2026-10-27); the vehicle's floor is Rules.vehicleFloor. A removed
+-- vehicle still answers getSquare (worked out from x/y/z, BaseVehicle.java:9818-9820); only isRemovedFromWorld tells
+-- (:8083, :9846). A timed action may hold a vehicle that is gone by then.
 function Rules.vehicleWhyNot(player, vehicle, range)
     if not vehicle or vehicle:isRemovedFromWorld() or not vehicle:getSquare() then return "NO_VEHICLE" end
     local dx, dy, r = player:getX() - vehicle:getX(), player:getY() - vehicle:getY(), range or M.PACK_RANGE
-    if math.floor(vehicle:getZ()) ~= math.floor(player:getZ()) or dx * dx + dy * dy > r * r then return "TOO_FAR" end
+    local z = Rules.vehicleFloor(vehicle)
+    if z ~= math.floor(player:getZ()) or dx * dx + dy * dy > r * r then return "TOO_FAR" end
     if Rules.occupied(vehicle) then return "OCCUPIED" end
     if vehicle:getVehicleTowing() or vehicle:getVehicleTowedBy() then return "TOWING" end
     local animals = vehicle:getAnimals()
@@ -96,7 +111,7 @@ function Rules.vehicleWhyNot(player, vehicle, range)
             end
         end
     end
-    return Rules.safehouseWhyNot(player, M.Footprint.bodyBox(vehicle), math.floor(vehicle:getZ()), vehicle)
+    return Rules.safehouseWhyNot(player, M.Footprint.bodyBox(vehicle), z, vehicle)
 end
 
 -- Another Vehicle Claim System (AVCS, optional; issue #1): a vehicle claimed there also needs AVCS's own yes,
