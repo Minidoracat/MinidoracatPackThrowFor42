@@ -2026,7 +2026,7 @@ end)() end
 
 print("Trade：Economy 交易（檢查、交出時把貨物存進紀錄、交回時改回原編號）")
 do (function()
-    local refuse, noBuild, initHook = {}, {}, nil
+    local refuse, noBuild, plain, initHook = {}, {}, {}, nil
     local function keyRing(it)
         it.keys = {}
         function it:getKeys() return javaList(self.keys) end
@@ -2042,6 +2042,7 @@ do (function()
         end,
         rebuildItem = function(s)
             if noBuild[s.type] then return nil, "no script" end
+            if plain[s.type] then return newItem(s.type) end -- its mod changed it into a plain item
             local it = instanceItem(s.type)
             it.cond = s.cond
             if s.type == "Base.KeyRing" then keyRing(it) end
@@ -2191,13 +2192,22 @@ do (function()
     laser.id = sling.id
     gun2.parts, gun2.stuck = { sling, laser }, laser
     function gun2:getAllWeaponParts() return javaList(self.parts) end
-    for _, it in ipairs({ board, gun, gun2 }) do cap2.inv:AddItem(it) end
+    local bag2, can2 = instanceItem("Base.Bag_Schoolbag"), newItem("Base.TinnedBeans")
+    bag2.inv:AddItem(can2)
+    local ring2, key2 = keyRing(newItem("Base.KeyRing")), newItem("Base.Key1")
+    ring2:addKey(key2)
+    for _, it in ipairs({ board, gun, gun2, bag2, ring2 }) do cap2.inv:AddItem(it) end
     Store.write(cap2.id, { state = "PACKED", settled = true, script = "Base.PickUpTruck", name = "Truck", parts = {},
-        cargo = { [board.id] = "TruckBed", [gun.id] = "GloveBox", [gun2.id] = "TruckBed" },
-        manifest = { ["SkateboardMod.Skateboard"] = 1, ["Base.Pistol"] = 1, ["Base.Shotgun"] = 1 },
-        sealed = { board.id, gun.id, gun2.id }, history = { { t = 1, ev = "PACKED" } } })
+        cargo = { [board.id] = "TruckBed", [gun.id] = "GloveBox", [gun2.id] = "TruckBed", [bag2.id] = "TruckBed",
+            [ring2.id] = "GloveBox" },
+        manifest = { ["SkateboardMod.Skateboard"] = 1, ["Base.Pistol"] = 1, ["Base.Shotgun"] = 1,
+            ["Base.Bag_Schoolbag"] = 1, ["Base.KeyRing"] = 1 },
+        sealed = { board.id, gun.id, gun2.id, bag2.id, can2.id, ring2.id, key2.id }, history = { { t = 1, ev = "PACKED" } } })
     refuse["SkateboardMod.Deck"] = "favorite" -- a favourite part fitted on the board: Economy checks it as fitted
     local carriedOk = Trade.check(cap2, seller)
+    Trade.MAX_CARGO = 11 -- board + 2 fitted parts, pistol + sight, shotgun + 2 parts, bag + can, ring + key = 12
+    local carriedMany = select(2, Trade.check(cap2, seller))
+    Trade.MAX_CARGO = 300
     refuse["SkateboardMod.Deck"], refuse["Base.RedDot"] = nil, "favorite"
     local looseBad = select(2, Trade.check(cap2, seller))
     refuse["Base.RedDot"] = nil
@@ -2207,11 +2217,12 @@ do (function()
     local h2 = Store.read(cap2.id)
     local sealedSet = {}
     for _, sid in ipairs(h2.sealed) do sealedSet[sid] = true end
-    check(carriedOk == true and looseBad and looseBad.code == "CARGO" and looseBad.type == "Base.RedDot",
-        "帶件型別的零件只隨板子檢查（最愛的零件不擋）；原版槍的零件照舊一件件檢查")
+    check(carriedOk == true and looseBad and looseBad.code == "CARGO" and looseBad.type == "Base.RedDot"
+        and carriedMany and carriedMany.code == "TOO_MANY" and carriedMany.n == 12,
+        "帶件型別的零件只隨板子檢查（最愛的零件不擋）、照樣算進件數；原版槍的零件照舊一件件檢查")
     check(ext2 and #board.parts == 2 and not sealedSet[deck.id] and not sealedSet[wheels.id] and h2.cargo[deck.id] == nil
         and h2.manifest["SkateboardMod.Deck"] == nil and h2.manifest["SkateboardMod.Wheels"] == nil
-        and #h2.escrow.cargo == 5, "帶件型別（滑板）Economy 不拆：零件留在板上，不記進 sealed／cargo／manifest")
+        and #h2.escrow.cargo == 7, "帶件型別（滑板）Economy 不拆：零件留在板上，不記進 sealed／cargo／manifest")
     check(sealedSet[sight.id] and h2.cargo[sight.id] == "GloveBox" and h2.manifest["Base.RedDot"] == 1,
         "同一顆膠囊裡的原版槍照舊拆件、零件照記")
     check(#gun2.parts == 1 and h2.manifest["Base.Sling"] == 1 and h2.manifest["Base.Laser"] == nil
@@ -2225,10 +2236,37 @@ do (function()
     quiet = false
     noBuild["SkateboardMod.Skateboard"] = nil
     local h3 = Store.read(cap2.id)
+    local shortBag = short.inv:getItemWithIDRecursiv(bag2.id)
     check(shortOk == false and tostring(shortErr):find("cargo not rebuilt", 1, true) and h3.escrow.active == true
         and h3.built == h2.built and h3.escrow.last == nil and short.id == shortId
-        and short:getModData().MinidoracatPackThrowTrade == nil and short.inv.unqueued == true,
-        "有貨物重建不出來：拋錯不交付（Economy 保留信件），紀錄不動、仍在交易中，丟掉的那顆不改編號不蓋章、貨物移出更新清單")
+        and short:getModData().MinidoracatPackThrowTrade == nil and short.inv.unqueued == true
+        and shortBag and shortBag.inv.unqueued == true,
+        "有貨物重建不出來：拋錯不交付（Economy 保留信件），紀錄不動、仍在交易中，丟掉的那顆不改編號不蓋章、貨物（含袋內）移出更新清單")
+    -- the new capsule refuses a cargo item (its random id is one the item's ancestors hold): same refusal
+    local refusing = instanceItem(M.TYPES[1].loaded)
+    local addItem = refusing.inv.AddItem
+    function refusing.inv:AddItem(it) if it.type == "Base.Pistol" then return nil end return addItem(self, it) end
+    quiet = true
+    local refusedOk, refusedErr = pcall(Trade.rebuilt, ext2, refusing, buyer, { kind = "market", ref = "L-3" })
+    quiet = false
+    check(refusedOk == false and tostring(refusedErr):find("Base.Pistol:refused", 1, true)
+        and Store.read(cap2.id).escrow.last == nil, "容器拒收一件貨物也算漏件：拋錯不交付、紀錄不動")
+    plain["Base.Bag_Schoolbag"] = true
+    local flat = instanceItem(M.TYPES[1].loaded)
+    quiet = true
+    local flatOk, flatErr = pcall(Trade.rebuilt, ext2, flat, buyer, { kind = "market", ref = "L-3" })
+    quiet = false
+    plain["Base.Bag_Schoolbag"] = nil
+    check(flatOk == false and tostring(flatErr):find("Base.Bag_Schoolbag:not_a_container", 1, true) and flat.inv.unqueued,
+        "袋子重建成不是容器（內容放不回去）也算漏件：拋錯不交付、移出更新清單")
+    plain["Base.KeyRing"] = true
+    local noRing = instanceItem(M.TYPES[1].loaded)
+    quiet = true
+    local noRingOk, noRingErr = pcall(Trade.rebuilt, ext2, noRing, buyer, { kind = "market", ref = "L-3" })
+    quiet = false
+    plain["Base.KeyRing"] = nil
+    check(noRingOk == false and tostring(noRingErr):find("cargo not rebuilt: error:", 1, true) and noRing.inv.unqueued
+        and Store.read(cap2.id).escrow.last == nil, "鑰匙圈重建成別的東西、掛鑰匙時出錯：一樣當漏件拒交、移出更新清單、紀錄不動")
     local whole = instanceItem(M.TYPES[1].loaded)
     quiet = true
     local wholeOk = pcall(Trade.rebuilt, ext2, whole, buyer, { kind = "market", ref = "L-3" })
@@ -2484,7 +2522,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     dropWrites = true
     local okBuild = pcall(Trade.rebuilt, ext4, it4, buyer, { kind = "market", ref = "L-1" })
     dropWrites = false
-    local noStamp = { ok = okBuild, id = it4:getID() ~= cap.id, stamp = stampOf(it4) }
+    local noStamp = { ok = okBuild, id = it4:getID() ~= cap.id, stamp = stampOf(it4), unq = it4.inv.unqueued }
     local it5 = item()
     it5:getModData().MinidoracatPackThrowTrade = "old"
     Trade.rebuilt(ext4, it5, buyer, { kind = "market", ref = "L-1" })
@@ -2691,8 +2729,9 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         "同一人再上架又取消、手上還有舊章的副本：舊的只結束交易不轉，新的那顆才算（SAME_OWNER）；建造次數不因重新上架歸零")
     check(try.n == try.n0 and try.check.code == "VM_OWNER",
         "Economy 最後一次只是試買給 other：other 手上的副本（沒章、舊章）被看到、上架、展開都不轉")
-    check(noStamp.ok == false and noStamp.id and noStamp.stamp == nil and noStamp.stamped and noStamp.owner == "buyer",
-        "紀錄寫不進交付章：rebuilt 拋錯（Economy 不交付）、物品沒被改；下一次重建蓋掉物品原本的章，照常轉")
+    check(noStamp.ok == false and noStamp.id and noStamp.stamp == nil and noStamp.unq and noStamp.stamped
+        and noStamp.owner == "buyer",
+        "紀錄寫不進交付章：rebuilt 拋錯（Economy 不交付）、物品沒被改、貨物移出更新清單；下一次重建蓋掉物品原本的章，照常轉")
     check(ground.transfers == 0 and ground.escrow.active == nil and ground.escrow.vm == true and ground.after == 1
         and ground.owner == "buyer", "買家腳邊地上的那顆：交易結束、不轉；放進背包後 Guard 才轉，只轉一次")
     check(wait.vm == "buyer" and wait.nmsg == 1 and wait.msg.args.result == "KEPT" and wait.msg.args.why == "NOT_READY"

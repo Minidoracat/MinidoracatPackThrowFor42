@@ -310,8 +310,10 @@ local function refill(container, nodes, eco, lost, keyRing)
         local it, why = eco.rebuildItem(node.s)
         if it then
             it:setID(node.id)
-            if keyRing then keyRing:addKey(it) else container:AddItem(it) end
-            if node.c and node.k == "keys" then
+            -- AddItem refuses an item whose id an enclosing item holds (ItemContainer.java:413-422, 515-523)
+            if keyRing then keyRing:addKey(it) elseif container:AddItem(it) ~= it then
+                lost[#lost + 1] = tostring(node.s.type) .. ":refused"
+            elseif node.c and node.k == "keys" then
                 refill(nil, node.c, eco, lost, it)
             elseif node.c and instanceof(it, "InventoryContainer") then
                 refill(it:getInventory(), node.c, eco, lost)
@@ -404,10 +406,15 @@ function Trade.rebuilt(ext, item, player, ctx)
         error("record " .. tostring(id) .. " is not in a trade")
     end
     ctx = type(ctx) == "table" and ctx or {}
-    local box, lost = item:getInventory(), {}
-    refill(box, snap.escrow.cargo or {}, economy(), lost)
+    -- the capsule takes its own id before the cargo goes in: a new item's random id may be a cargo item's
+    local box, lost, tmp = item:getInventory(), {}, item:getID()
+    item:setID(id)
+    -- a cargo item that no longer fits its node (a key ring rebuilt as something else) raises: refused like a lost one
+    local ok, err = pcall(refill, box, snap.escrow.cargo or {}, economy(), lost)
+    if not ok then lost[#lost + 1] = "error:" .. tostring(err) end
     if #lost > 0 then
         unqueue(box)
+        item:setID(tmp)
         M.log("TRADE_LOST capsule=" .. id .. " to=" .. to .. " refused items=" .. table.concat(lost, ","))
         error("record " .. tostring(id) .. " cargo not rebuilt: " .. table.concat(lost, ","))
     end
@@ -416,9 +423,9 @@ function Trade.rebuilt(ext, item, player, ctx)
     snap.escrow.last = { kind = ctx.kind, ref = ctx.ref, to = to, t = getTimestampMs(), n = stamp }
     if not Store.write(id, snap, true) then
         unqueue(box)
+        item:setID(tmp)
         error("record " .. tostring(id) .. " not written")
     end
-    item:setID(id)
     item:getModData()[STAMP] = stamp
     if snap.light then M.Snapshot.storeCargo(item) end
 end
