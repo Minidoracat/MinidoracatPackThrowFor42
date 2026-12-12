@@ -2025,7 +2025,7 @@ end)() end
 
 print("Trade：Economy 交易（檢查、交出時把貨物存進紀錄、交回時改回原編號）")
 do (function()
-    local refuse, initHook = {}, nil
+    local refuse, noBuild, initHook = {}, {}, nil
     local function keyRing(it)
         it.keys = {}
         function it:getKeys() return javaList(self.keys) end
@@ -2039,12 +2039,14 @@ do (function()
             return { type = it.type, cond = it.cond, contents = opts and opts.contents }
         end,
         rebuildItem = function(s)
+            if noBuild[s.type] then return nil, "no script" end
             local it = instanceItem(s.type)
             it.cond = s.cond
             if s.type == "Base.KeyRing" then keyRing(it) end
             return it
         end,
         detachParts = function(w, container)
+            if w.carried then return 0 end -- Economy 8490c30: a type that comes with its parts keeps them on
             local n = #w.parts
             for _, p in ipairs(w.parts) do container:AddItem(p) end
             w.parts = {}
@@ -2168,6 +2170,44 @@ do (function()
     quiet = false
     local ab = Store.read(id)
     check(ab.escrow == nil and ab.history[#ab.history].ev == "ESCROW_ABORTED", "Economy 中途放棄：清掉交易標記，歷史記一筆")
+    -- a skateboard (third-party HandWeapon whose script fits Deck/Wheels on create): Economy carries its parts in the
+    -- board's snapshot and leaves them on; only the parts it really took off are cargo of their own
+    local cap2 = instanceItem(M.TYPES[1].loaded)
+    function cap2:getContentsWeight() return 3 end
+    function cap2:getScriptItem() return { getActualWeight = function() return 0.5 end } end
+    local board, deck, wheels = newItem("SkateboardMod.Skateboard"), newItem("SkateboardMod.Deck"), newItem("SkateboardMod.Wheels")
+    board.parts, board.carried = { deck, wheels }, true
+    function board:getAllWeaponParts() return javaList(self.parts) end
+    local gun, sight = newItem("Base.Pistol"), newItem("Base.RedDot")
+    gun.parts = { sight }
+    function gun:getAllWeaponParts() return javaList(self.parts) end
+    cap2.inv:AddItem(board)
+    cap2.inv:AddItem(gun)
+    Store.write(cap2.id, { state = "PACKED", settled = true, script = "Base.PickUpTruck", name = "Truck", parts = {},
+        cargo = { [board.id] = "TruckBed", [gun.id] = "GloveBox" },
+        manifest = { ["SkateboardMod.Skateboard"] = 1, ["Base.Pistol"] = 1 },
+        sealed = { board.id, gun.id }, history = { { t = 1, ev = "PACKED" } } })
+    quiet = true
+    local ext2 = Trade.escrow(cap2, seller, "market", "L-3")
+    quiet = false
+    local h2 = Store.read(cap2.id)
+    local sealedSet = {}
+    for _, sid in ipairs(h2.sealed) do sealedSet[sid] = true end
+    check(ext2 and #board.parts == 2 and not sealedSet[deck.id] and not sealedSet[wheels.id] and h2.cargo[deck.id] == nil
+        and h2.manifest["SkateboardMod.Deck"] == nil and h2.manifest["SkateboardMod.Wheels"] == nil
+        and #h2.escrow.cargo == 3, "帶件型別（滑板）Economy 不拆：零件留在板上，不記進 sealed／cargo／manifest")
+    check(sealedSet[sight.id] and h2.cargo[sight.id] == "GloveBox" and h2.manifest["Base.RedDot"] == 1,
+        "同一顆膠囊裡的原版槍照舊拆件、零件照記")
+    -- a cargo item Economy can no longer build (its mod gone while in escrow): no delivery, the trade stays open
+    noBuild["SkateboardMod.Skateboard"] = true
+    local short = instanceItem(M.TYPES[1].loaded)
+    quiet = true
+    local shortOk = pcall(Trade.rebuilt, ext2, short, buyer, { kind = "market", ref = "L-3" })
+    noBuild["SkateboardMod.Skateboard"] = nil
+    local wholeOk = pcall(Trade.rebuilt, ext2, instanceItem(M.TYPES[1].loaded), buyer, { kind = "market", ref = "L-3" })
+    quiet = false
+    check(shortOk == false and Store.read(cap2.id).escrow.active == true and wholeOk == true,
+        "有貨物重建不出來：拋錯不交付（Economy 保留信件）、仍在交易中；貨物建得出來後照常交付")
     local savedEv = Events.OnInitGlobalModData
     Events.OnInitGlobalModData = { Add = function(fn) initHook = fn end }
     require "MinidoracatPackThrow/Economy"

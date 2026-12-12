@@ -198,8 +198,9 @@ end
 
 -- true (plus whether a Vehicle Manager claim goes with it), or false plus the detail the seller's client words
 -- (Info.refusalText). Economy asks when it lists the seller's items and again right before it takes the capsule
--- (escrow). Cargo is tried with the same codec call the escrow makes; weapon parts count as items of their own (they
--- are taken off first). A capsule still marked as in a trade is out of it: its holder is offering it (Trade.landed).
+-- (escrow). Cargo is tried with the same codec call the escrow makes; weapon parts count as items of their own (taken
+-- off first, or carried in their weapon's snapshot). A capsule still marked as in a trade is out of it: its holder is
+-- offering it (Trade.landed).
 function Trade.check(item, player)
     local eco = economy()
     if not eco then return false, { code = "OTHER" } end
@@ -243,8 +244,10 @@ function Trade.check(item, player)
     return true, nil, vm
 end
 
--- Economy's snapshot carries a bare weapon (ECCodec detachParts): parts go into the weapon's container first, and the
--- record follows them (sealed; a top-level part goes back to the vehicle part its weapon came from).
+-- Parts Economy takes off a weapon (ECCodec detachParts) go into the weapon's container, and the record follows them
+-- (sealed; a top-level part goes back to the vehicle part its weapon came from). Economy leaves on the parts of a type
+-- that comes with them (its snapshot carries them, Economy 8490c30) and any part the container would not take: those
+-- are not cargo of their own.
 local function detachAll(container, top, eco, snap)
     local weapons, bags = {}, {}
     local items = container:getItems()
@@ -257,14 +260,18 @@ local function detachAll(container, top, eco, snap)
         local parts, list = weaponParts(w), {}
         for j = 0, parts:size() - 1 do list[#list + 1] = parts:get(j) end
         eco.detachParts(w, container)
+        local kept, still = {}, weaponParts(w)
+        for j = 0, (still and still:size() or 0) - 1 do kept[still:get(j):getID()] = true end
         for _, p in ipairs(list) do
-            snap.sealed = snap.sealed or {}
-            snap.sealed[#snap.sealed + 1] = p:getID()
-            if container == top then
-                snap.cargo = snap.cargo or {}
-                snap.cargo[p:getID()] = snap.cargo[w:getID()]
-                snap.manifest = snap.manifest or {}
-                snap.manifest[p:getFullType()] = (snap.manifest[p:getFullType()] or 0) + 1
+            if not kept[p:getID()] then
+                snap.sealed = snap.sealed or {}
+                snap.sealed[#snap.sealed + 1] = p:getID()
+                if container == top then
+                    snap.cargo = snap.cargo or {}
+                    snap.cargo[p:getID()] = snap.cargo[w:getID()]
+                    snap.manifest = snap.manifest or {}
+                    snap.manifest[p:getFullType()] = (snap.manifest[p:getFullType()] or 0) + 1
+                end
             end
         end
     end
@@ -364,8 +371,9 @@ end
 -- delivery and drop the extra item, so this only fills the item and stamps it with this delivery (escrow.last); the
 -- trade ends when the capsule shows up in the world (Trade.landed). The stamp is written to the record first: when
 -- that fails this raises, and Economy drops this delivery (ECCodec uniqueCall) and keeps the letter. It raises as well
--- for a record no longer packed in a trade (a copy unpacked, an admin restore): a buyer is not charged for an empty
--- capsule. snap.built counts builds per record, so a new escrow never reuses an older copy's stamp.
+-- for a record no longer packed in a trade (a copy unpacked, an admin restore), and when any cargo item cannot be
+-- rebuilt (its mod gone): nobody gets a capsule short of cargo, the letter waits until it can be built whole.
+-- snap.built counts builds per record, so a new escrow never reuses an older copy's stamp.
 function Trade.rebuilt(ext, item, player, ctx)
     local id = type(ext) == "table" and tonumber(ext.capsuleId)
     local snap = id and Store.read(id)
@@ -383,8 +391,11 @@ function Trade.rebuilt(ext, item, player, ctx)
     item:getModData()[STAMP] = stamp
     local lost = {}
     refill(item:getInventory(), snap.escrow.cargo or {}, economy(), lost)
+    if #lost > 0 then
+        M.log("TRADE_LOST capsule=" .. id .. " to=" .. to .. " refused items=" .. table.concat(lost, ","))
+        error("record " .. tostring(id) .. " cargo not rebuilt: " .. table.concat(lost, ","))
+    end
     if snap.light then M.Snapshot.storeCargo(item) end
-    if #lost > 0 then M.log("TRADE_LOST capsule=" .. id .. " to=" .. to .. " items=" .. table.concat(lost, ",")) end
 end
 
 -- Economy stopped after escrow returned (the capsule stayed with the seller).
