@@ -226,12 +226,18 @@ function Trade.check(item, player)
         if bad then return end
         local s, why = eco.snapshotItem(it, { contents = true })
         if not s then bad = { code = "CARGO", type = it:getFullType(), why = tostring(why) } end
+        return s
     end
     local walk
     local function visit(it)
-        try(it)
-        local parts = weaponParts(it)
-        for j = 0, (parts and parts:size() or 0) - 1 do try(parts:get(j)) end
+        local s, parts = try(it), weaponParts(it)
+        -- parts carried in the weapon's own snapshot (s.parts) were checked there, as parts on it (a favourite mark
+        -- cannot come off a fitted part); only parts Economy takes off are tried as items
+        if type(s) == "table" and type(s.parts) == "table" then
+            n = n + (parts and parts:size() or 0)
+        else
+            for j = 0, (parts and parts:size() or 0) - 1 do try(parts:get(j)) end
+        end
         local kids = inner(it)
         if kids then walk(kids) end
     end
@@ -246,8 +252,9 @@ end
 
 -- Parts Economy takes off a weapon (ECCodec detachParts) go into the weapon's container, and the record follows them
 -- (sealed; a top-level part goes back to the vehicle part its weapon came from). Economy leaves on the parts of a type
--- that comes with them (its snapshot carries them, Economy 8490c30) and any part the container would not take: those
--- are not cargo of their own.
+-- that comes with them (its snapshot carries them, Economy 8490c30), so only the parts that left the weapon are
+-- recorded. Told apart by object, not id: two parts may share an id (ItemContainer.AddItem refuses the second,
+-- ItemContainer.java:521-523, and Economy fits it back on).
 local function detachAll(container, top, eco, snap)
     local weapons, bags = {}, {}
     local items = container:getItems()
@@ -261,9 +268,9 @@ local function detachAll(container, top, eco, snap)
         for j = 0, parts:size() - 1 do list[#list + 1] = parts:get(j) end
         eco.detachParts(w, container)
         local kept, still = {}, weaponParts(w)
-        for j = 0, (still and still:size() or 0) - 1 do kept[still:get(j):getID()] = true end
+        for j = 0, (still and still:size() or 0) - 1 do kept[still:get(j)] = true end
         for _, p in ipairs(list) do
-            if not kept[p:getID()] then
+            if not kept[p] then
                 snap.sealed = snap.sealed or {}
                 snap.sealed[#snap.sealed + 1] = p:getID()
                 if container == top then
@@ -308,10 +315,23 @@ local function refill(container, nodes, eco, lost, keyRing)
                 refill(nil, node.c, eco, lost, it)
             elseif node.c and instanceof(it, "InventoryContainer") then
                 refill(it:getInventory(), node.c, eco, lost)
+            elseif node.c then
+                lost[#lost + 1] = tostring(node.s.type) .. ":not_a_container"
             end
         else
             lost[#lost + 1] = tostring(type(node.s) == "table" and node.s.type) .. ":" .. tostring(why)
         end
+    end
+end
+
+-- A build Economy will not hand over: AddItem queued every cargo item for the cell's updates
+-- (ItemContainer.java:538-541), and one that never finishes updating (an alarm set) would stay queued.
+local function unqueue(container)
+    container:removeItemsFromProcessItems()
+    local items = container:getItems()
+    for i = 0, items:size() - 1 do
+        local it = items:get(i)
+        if instanceof(it, "InventoryContainer") then unqueue(it:getInventory()) end
     end
 end
 
@@ -369,11 +389,12 @@ end
 -- Economy built a capsule from its snapshot to hand over (buyer, auction winner, the seller on a cancel or an expiry):
 -- the record's id and cargo go into it before Economy puts it anywhere. Economy may build more than once for one
 -- delivery and drop the extra item, so this only fills the item and stamps it with this delivery (escrow.last); the
--- trade ends when the capsule shows up in the world (Trade.landed). The stamp is written to the record first: when
--- that fails this raises, and Economy drops this delivery (ECCodec uniqueCall) and keeps the letter. It raises as well
--- for a record no longer packed in a trade (a copy unpacked, an admin restore), and when any cargo item cannot be
--- rebuilt (its mod gone): nobody gets a capsule short of cargo, the letter waits until it can be built whole.
--- snap.built counts builds per record, so a new escrow never reuses an older copy's stamp.
+-- trade ends when the capsule shows up in the world (Trade.landed). When this raises, Economy drops this build
+-- (ECCodec uniqueCall): a letter stays ready to claim again, a market buy stops before anyone pays. It raises for a
+-- record no longer packed in a trade (a copy unpacked, an admin restore), when any cargo item cannot be rebuilt (its
+-- mod gone: nobody gets a capsule short of cargo, user ruling 2026-12-13), and when the stamp cannot be written to the
+-- record; the cargo is rebuilt before the stamp, so a refused build leaves the record as it was. snap.built counts
+-- builds per record, so a new escrow never reuses an older copy's stamp.
 function Trade.rebuilt(ext, item, player, ctx)
     local id = type(ext) == "table" and tonumber(ext.capsuleId)
     local snap = id and Store.read(id)
@@ -383,18 +404,22 @@ function Trade.rebuilt(ext, item, player, ctx)
         error("record " .. tostring(id) .. " is not in a trade")
     end
     ctx = type(ctx) == "table" and ctx or {}
-    snap.built = (tonumber(snap.built) or 0) + 1
-    local stamp = snap.built .. ":" .. ZombRand(1000000) .. ":" .. ZombRand(1000000)
-    snap.escrow.last = { kind = ctx.kind, ref = ctx.ref, to = to, t = getTimestampMs(), n = stamp }
-    if not Store.write(id, snap, true) then error("record " .. tostring(id) .. " not written") end
-    item:setID(id)
-    item:getModData()[STAMP] = stamp
-    local lost = {}
-    refill(item:getInventory(), snap.escrow.cargo or {}, economy(), lost)
+    local box, lost = item:getInventory(), {}
+    refill(box, snap.escrow.cargo or {}, economy(), lost)
     if #lost > 0 then
+        unqueue(box)
         M.log("TRADE_LOST capsule=" .. id .. " to=" .. to .. " refused items=" .. table.concat(lost, ","))
         error("record " .. tostring(id) .. " cargo not rebuilt: " .. table.concat(lost, ","))
     end
+    snap.built = (tonumber(snap.built) or 0) + 1
+    local stamp = snap.built .. ":" .. ZombRand(1000000) .. ":" .. ZombRand(1000000)
+    snap.escrow.last = { kind = ctx.kind, ref = ctx.ref, to = to, t = getTimestampMs(), n = stamp }
+    if not Store.write(id, snap, true) then
+        unqueue(box)
+        error("record " .. tostring(id) .. " not written")
+    end
+    item:setID(id)
+    item:getModData()[STAMP] = stamp
     if snap.light then M.Snapshot.storeCargo(item) end
 end
 

@@ -56,6 +56,7 @@ local function newContainer(holder)
     local WEIGHT = { ["Base.WaterBottle"] = 1, ["Base.Bag_Schoolbag"] = 0.5, ["Base.Key1"] = 0 }
     local c = { list = {}, holder = holder }
     function c:getItems() return javaList(self.list) end
+    function c:removeItemsFromProcessItems() self.unqueued = true end
     function c:getContainingItem() return self.holder end
     function c:isEmpty() return #self.list == 0 end
     -- 42.22 拒收裝著這個容器的物品（ItemContainer.chainContainsContainingItem），回 nil、不放進去
@@ -2036,7 +2037,8 @@ do (function()
         API_MAJOR = 1, API_REVISION = 6, CAPABILITIES = { uniqueItemTypes = true, blockItemType = true },
         snapshotItem = function(it, opts)
             if refuse[it.type] then return nil, refuse[it.type] end
-            return { type = it.type, cond = it.cond, contents = opts and opts.contents }
+            -- Economy 8490c30: a type that comes with its parts carries them in its own snapshot (checked as fitted)
+            return { type = it.type, cond = it.cond, contents = opts and opts.contents, parts = it.carried and {} or nil }
         end,
         rebuildItem = function(s)
             if noBuild[s.type] then return nil, "no script" end
@@ -2046,11 +2048,14 @@ do (function()
             return it
         end,
         detachParts = function(w, container)
-            if w.carried then return 0 end -- Economy 8490c30: a type that comes with its parts keeps them on
-            local n = #w.parts
-            for _, p in ipairs(w.parts) do container:AddItem(p) end
-            w.parts = {}
-            return n
+            if w.carried then return 0, 0 end -- Economy 8490c30: a type that comes with its parts keeps them on
+            -- w.stuck: a part AddItem refuses (another item holds its id), which Economy fits back on
+            local n, failed, back = 0, 0, {}
+            for _, p in ipairs(w.parts) do
+                if p == w.stuck then back[#back + 1], failed = p, failed + 1 else container:AddItem(p); n = n + 1 end
+            end
+            w.parts = back
+            return n, failed
         end,
     }
     MinidoracatEconomy = { v1 = eco }
@@ -2181,33 +2186,56 @@ do (function()
     local gun, sight = newItem("Base.Pistol"), newItem("Base.RedDot")
     gun.parts = { sight }
     function gun:getAllWeaponParts() return javaList(self.parts) end
-    cap2.inv:AddItem(board)
-    cap2.inv:AddItem(gun)
+    -- two parts sharing an id: the first goes into the capsule, AddItem refuses the second and Economy fits it back on
+    local gun2, sling, laser = newItem("Base.Shotgun"), newItem("Base.Sling"), newItem("Base.Laser")
+    laser.id = sling.id
+    gun2.parts, gun2.stuck = { sling, laser }, laser
+    function gun2:getAllWeaponParts() return javaList(self.parts) end
+    for _, it in ipairs({ board, gun, gun2 }) do cap2.inv:AddItem(it) end
     Store.write(cap2.id, { state = "PACKED", settled = true, script = "Base.PickUpTruck", name = "Truck", parts = {},
-        cargo = { [board.id] = "TruckBed", [gun.id] = "GloveBox" },
-        manifest = { ["SkateboardMod.Skateboard"] = 1, ["Base.Pistol"] = 1 },
-        sealed = { board.id, gun.id }, history = { { t = 1, ev = "PACKED" } } })
+        cargo = { [board.id] = "TruckBed", [gun.id] = "GloveBox", [gun2.id] = "TruckBed" },
+        manifest = { ["SkateboardMod.Skateboard"] = 1, ["Base.Pistol"] = 1, ["Base.Shotgun"] = 1 },
+        sealed = { board.id, gun.id, gun2.id }, history = { { t = 1, ev = "PACKED" } } })
+    refuse["SkateboardMod.Deck"] = "favorite" -- a favourite part fitted on the board: Economy checks it as fitted
+    local carriedOk = Trade.check(cap2, seller)
+    refuse["SkateboardMod.Deck"], refuse["Base.RedDot"] = nil, "favorite"
+    local looseBad = select(2, Trade.check(cap2, seller))
+    refuse["Base.RedDot"] = nil
     quiet = true
     local ext2 = Trade.escrow(cap2, seller, "market", "L-3")
     quiet = false
     local h2 = Store.read(cap2.id)
     local sealedSet = {}
     for _, sid in ipairs(h2.sealed) do sealedSet[sid] = true end
+    check(carriedOk == true and looseBad and looseBad.code == "CARGO" and looseBad.type == "Base.RedDot",
+        "帶件型別的零件只隨板子檢查（最愛的零件不擋）；原版槍的零件照舊一件件檢查")
     check(ext2 and #board.parts == 2 and not sealedSet[deck.id] and not sealedSet[wheels.id] and h2.cargo[deck.id] == nil
         and h2.manifest["SkateboardMod.Deck"] == nil and h2.manifest["SkateboardMod.Wheels"] == nil
-        and #h2.escrow.cargo == 3, "帶件型別（滑板）Economy 不拆：零件留在板上，不記進 sealed／cargo／manifest")
+        and #h2.escrow.cargo == 5, "帶件型別（滑板）Economy 不拆：零件留在板上，不記進 sealed／cargo／manifest")
     check(sealedSet[sight.id] and h2.cargo[sight.id] == "GloveBox" and h2.manifest["Base.RedDot"] == 1,
         "同一顆膠囊裡的原版槍照舊拆件、零件照記")
-    -- a cargo item Economy can no longer build (its mod gone while in escrow): no delivery, the trade stays open
+    check(#gun2.parts == 1 and h2.manifest["Base.Sling"] == 1 and h2.manifest["Base.Laser"] == nil
+        and h2.cargo[sling.id] == "TruckBed", "兩個零件同編號、一個被退回槍上：拆下的那個照記，退回的不記（看物件不看編號）")
+    -- a cargo item Economy can no longer build (its mod gone while in escrow): no delivery, the record untouched
     noBuild["SkateboardMod.Skateboard"] = true
     local short = instanceItem(M.TYPES[1].loaded)
+    local shortId = short.id
     quiet = true
-    local shortOk = pcall(Trade.rebuilt, ext2, short, buyer, { kind = "market", ref = "L-3" })
-    noBuild["SkateboardMod.Skateboard"] = nil
-    local wholeOk = pcall(Trade.rebuilt, ext2, instanceItem(M.TYPES[1].loaded), buyer, { kind = "market", ref = "L-3" })
+    local shortOk, shortErr = pcall(Trade.rebuilt, ext2, short, buyer, { kind = "market", ref = "L-3" })
     quiet = false
-    check(shortOk == false and Store.read(cap2.id).escrow.active == true and wholeOk == true,
-        "有貨物重建不出來：拋錯不交付（Economy 保留信件）、仍在交易中；貨物建得出來後照常交付")
+    noBuild["SkateboardMod.Skateboard"] = nil
+    local h3 = Store.read(cap2.id)
+    check(shortOk == false and tostring(shortErr):find("cargo not rebuilt", 1, true) and h3.escrow.active == true
+        and h3.built == h2.built and h3.escrow.last == nil and short.id == shortId
+        and short:getModData().MinidoracatPackThrowTrade == nil and short.inv.unqueued == true,
+        "有貨物重建不出來：拋錯不交付（Economy 保留信件），紀錄不動、仍在交易中，丟掉的那顆不改編號不蓋章、貨物移出更新清單")
+    local whole = instanceItem(M.TYPES[1].loaded)
+    quiet = true
+    local wholeOk = pcall(Trade.rebuilt, ext2, whole, buyer, { kind = "market", ref = "L-3" })
+    quiet = false
+    check(wholeOk and whole.id == cap2.id and whole.inv:getItemWithIDRecursiv(board.id)
+        and whole.inv:getItemWithIDRecursiv(sight.id) and whole.inv:getItemWithIDRecursiv(sling.id)
+        and Store.read(cap2.id).escrow.last.ref == "L-3", "貨物建得出來後照常交付：原編號、整批貨物、記交付章")
     local savedEv = Events.OnInitGlobalModData
     Events.OnInitGlobalModData = { Add = function(fn) initHook = fn end }
     require "MinidoracatPackThrow/Economy"
