@@ -354,7 +354,8 @@ With the sandbox option "Allow taking cargo out of capsules" on:
 [*] [b]Not sold[/b]: when the seller cancels or an auction ends without a winner, the capsule comes back unchanged.
 [*] [b]One capsule per listing[/b]: every capsule holds a different vehicle, so each one is its own listing; buy requests can't take them and the shop doesn't buy them.
 [*] [b]When listing is refused[/b]: in the first seconds after packing, while a record is unconfirmed after a crash, or when the cargo holds something the Economy Center can't carry (for example written paper, mixed liquids, a radio with a disc inside, or more than 300 cargo items). The item picker says why; unpack, take that item out and pack again.
-[*] [b]Weapon attachments[/b]: attachments come off when the capsule is listed and stay in the weapon's container, so the buyer gets the weapon and its attachments separately.
+[*] [b]Weapon attachments[/b]: attachments come off when the capsule is listed and stay in the weapon's container, so the buyer gets the weapon and its attachments separately. Items that come with their own parts (such as skateboards from the skateboard mod) keep them with a recent Minidoracat Economy.
+[*] [b]When cargo can't be rebuilt[/b]: if something in the cargo can no longer be rebuilt during the trade (for example its mod was removed), that delivery doesn't go through, so nobody gets a capsule with something missing; a capsule in the mailbox stays there to claim once it can be rebuilt in full.
 [/list]
 [h3]Pal Spheres holding an animal[/h3]
 [list]
