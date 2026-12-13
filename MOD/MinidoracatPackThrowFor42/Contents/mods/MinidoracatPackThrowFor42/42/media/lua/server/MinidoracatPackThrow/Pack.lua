@@ -114,6 +114,7 @@ function Pack.packAnimal(player, animal, opts)
     local capsule = instanceItem(t.loaded)
     if not capsule then return { ok = false, why = "NO_ITEM" } end
     local capsuleId = capsule:getID()
+    if not Store.gen(Store.bucketOf(capsuleId)) then return { ok = false, why = "CORRUPT" } end
     local sq = animal:getSquare()
     local x, y, z = sq:getX(), sq:getY(), sq:getZ()
     animal:setWild(false)

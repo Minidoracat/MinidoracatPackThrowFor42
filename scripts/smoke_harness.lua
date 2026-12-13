@@ -241,6 +241,8 @@ function getOnlinePlayers() return javaList({}) end
 
 -- 假檔案系統：照 getFileWriter 的副檔名白名單（LuaManager.java:1035），且可植入「靜默丟寫」與「寫壞」
 local files, dropWrites, corruptWrites = {}, false, false
+-- compat-4222: Stable 後移除舊版存在查詢，保留雙根測試的舊檔。
+function cacheFileExists(path) return files[path] ~= nil end
 local WHITELIST = { ini = true, cfg = true, txt = true, log = true, json = true }
 function getFileWriter(path, _, append)
     if path:find("%.%.") or not WHITELIST[path:match("%.(%w+)$") or ""] then return nil end
@@ -289,7 +291,7 @@ local Json, Store, Guard, Admin = M.Json, M.Store, M.Guard, M.Admin
 local failures = 0
 local function check(ok, label)
     if ok then print("  PASS  " .. label)
-    else failures = failures + 1; print("  FAIL  " .. label) end
+    else failures = failures + 1; realPrint("  FAIL  " .. label) end
 end
 
 -- 逐值比對（型別也要一樣：數字 key 不能變字串）；回傳第一個不同的路徑
@@ -396,6 +398,8 @@ check(r and diff(snap, r) == nil, "read 讀回與寫入相同")
 check(select(2, Store.read(43)) == "NO_SNAPSHOT", "沒有檔案回 NO_SNAPSHOT")
 files[Store.path(44, "a")] = "MVC1 1\n44 {broken\nEND 1 1" -- 桶檔完整，只有這一筆壞掉
 check(select(2, Store.read(44)) == "CORRUPT", "壞掉的一筆回 CORRUPT")
+files[Store.path(44, "a")] = nil
+Store._resetForTests()
 Store.write(45, { state = "PACKED", settled = true, history = {} })
 check(Store.claim(45, player) ~= nil and Store.marked(45) and Store.release(45, Store.read(45), player, "x") == true
     and not Store.marked(45), "claim 在 ModData 標記展開，生車失敗退回 PACKED 時拿掉標記")
@@ -1528,6 +1532,159 @@ require "MinidoracatPackThrow/Query"
 require "MinidoracatPackThrow/AdminCommands"
 require "MinidoracatPackThrow/Loot"
 local Index, Query, AdminCommands, Loot = M.Index, M.Query, M.AdminCommands, M.Loot
+
+do
+    (function()
+        print("Store / Index：42.22.2 舊根 → RC4 逐檔回讀，索引不是刪除憑據")
+        local old, new, unreadable, interrupt = files, {}, nil, nil
+        local function boot()
+            Store._resetForTests()
+            Index._resetForTests()
+        end
+        local function packed(note)
+            return { state = "PACKED", settled = true, note = note, history = { { t = 123, ev = "PACKED" } } }
+        end
+        local a, b, idx = Store.path(5, "a"), Store.path(5, "b"), Index.file()
+        old[Store.path(6, "a")] = ""
+        check(select(2, Store.write(6, packed("bad"))) == "CORRUPT" and old[Store.path(6, "a")] == "",
+            "孤立零長檔不當空桶")
+        Store.write(5, packed("legacy"))
+        Store.write(261, packed("other"))
+        Index.flush(nowMs)
+        local originalA, originalB, originalIndex = old[a], old[b], old[idx]
+        local prefix = "C:/test/mod_storage/minidoracatpackthrowfor42/"
+        function getMyDocumentFolder() return "C:/test" end
+        function fileExists(path) return path:sub(1, #prefix) == prefix and rawget(new, path:sub(#prefix + 1)) ~= nil end
+        local view = setmetatable(new, { __index = old })
+        local disk = {
+            reader = function(_, path)
+                if path == unreadable then return nil end
+                local r = getFileReader(path, false)
+                if r and path == interrupt then
+                    local read, first = r.readLine, true
+                    r.readLine = function()
+                        if first then first = false; return read() end
+                        return -- Java exception, not EOF
+                    end
+                end
+                return r
+            end,
+            writer = function(_, path) return getFileWriter(path, true, false) end,
+            exists = function(_, path) return view[path] ~= nil end,
+        }
+        function getModStorage() return disk end
+        files = view
+        boot()
+        check(Store.read(5).note == "legacy" and Index.page({}, 1).total == 2 and next(new) == nil,
+            "升級純讀兩筆舊紀錄，不建新檔")
+        Store.write(5, packed("new"))
+        check(rawget(new, a) and not rawget(new, b) and Store.gen(5) == 3 and old[a] == originalA,
+            "新 A3 與舊 B2 並存，舊 A1 原樣")
+        boot()
+        check(Index.page({}, 1).total == 2 and Store.read(5).note == "new" and Store.read(261).note == "other",
+            "重開從新 A3 重建落後的舊索引，同桶另一顆與歷史都還在")
+        Store.write(261, packed("next"))
+        Index.flush(nowMs)
+        local savedA, savedB = new[a], new[b]
+        local stale = Json.decode(new[idx])
+        stale.rows[5].state, stale.rows[5].lt = "VOID", 123
+        new[idx] = Json.encode(stale)
+        boot()
+        Store.mark(5)
+        Index.prune(40 * 86400000, 30, 1)
+        check(Store.marked(5) and Index.page({ q = "5" }, 1).rows[1].state == "PACKED"
+            and Store.gen(5) == 4 and (Store.read(5) or {}).note == "new", "同代錯索引不刪收起中的車、標記不丟，面板修正")
+        Store.unmark(5)
+        dropWrites = true
+        Index.flush(nowMs)
+        dropWrites = false
+        Index.flush(nowMs + Index.FLUSH_MS)
+        check(Json.decode(new[idx]).rows[5].state == "PACKED", "索引靜默丟寫保留 dirty，下一個間隔補寫")
+        local function blocked(label)
+            boot()
+            local aa, bb = rawget(new, a), rawget(new, b)
+            local _, why = Store.write(517, packed("refuse"))
+            check(why == "CORRUPT" and not Store.records(5) and aa == rawget(new, a) and bb == rawget(new, b), label)
+        end
+        unreadable = b
+        blocked("存在但開不了，即使另一份可讀也不覆寫")
+        unreadable = nil
+        interrupt = b
+        blocked("最新完整 B4 讀到一半回零值，不可誤認為截尾、從 A3 覆寫")
+        interrupt = nil
+        new[b] = ""
+        blocked("零長新檔遮住舊檔")
+        new[b] = savedB .. "\n\n"
+        blocked("完整尾碼後多空行不退回上一代")
+        new[b] = savedB:gsub("END 4 2", "END 4 ?")
+        blocked("尾碼毀損不是當機截尾")
+        new[b] = savedB .. "\n517 {}"
+        blocked("完整尾碼後又多一筆不退回上一代")
+        new[b] = savedB:gsub("\n261 [^\n]+", '\n261 {"state":"PACKED","history":1}')
+        blocked("歷史不是表，隔離問題桶")
+        new[b] = savedB:gsub("\n261 [^\n]+", '\n261 {"state":"PACKED","history":{"#1":1}}')
+        blocked("歷史事件不是表，隔離問題桶")
+        local other = packed("expired")
+        other.state = "VOID"
+        Store.write(25, other)
+        Index.prune(40 * 86400000, 30, 256)
+        check(Store.gen(25) == 2 and not Store.read(25), "壞歷史不影響另一桶清理")
+        local absent = Store.path(27, "a")
+        new[absent] = "MVC1 3\nEND 3 0"
+        boot()
+        check(select(2, Store.write(27, packed("bad"))) == "CORRUPT", "孤立高代數、前一份不見時拒寫")
+        new[absent] = nil
+        new[b] = savedB:gsub("MVC1 4", "MVC1 3"):gsub("END 4", "END 3")
+        blocked("同代不同內容不可選邊")
+        new[b] = savedB:gsub("MVC1 4", "MVC1 8"):gsub("END 4", "END 8")
+        blocked("非相鄰代數拒寫")
+        new[a], new[b], new[idx] = originalA, nil, originalIndex
+        boot()
+        check(Store.headGen(5) == nil and Index.page({}, 1).total == 0, "索引代數吻合也要攔私有 A1 落後舊 B2")
+        blocked("可見的私有 A1 落後於舊 B2，不用 B2 蓋掉 A")
+        new[a] = ""
+        boot()
+        check(Store.headGen(5) == nil and Index.page({}, 1).total == 0, "舊側代數符合，但另一側零長：面板不可列舊索引")
+        new[a], new[b] = "MVC1 4294967297\nEND 4294967297 0", "MVC1 4294967296\nEND 4294967296 0"
+        boot()
+        check(Store.gen(5) == 4294967297, "大代數照樣區分奇偶")
+        new[a], new[b] = savedA, savedB
+        boot()
+        check(Store.gen(5) == 4, "快取前完整")
+        interrupt = b
+        local _, readWhy = Store.read(5)
+        interrupt = nil
+        check(readWhy == "CORRUPT" and not Store.gen(5), "已快取的現行桶之後讀取中斷，停止後續寫入")
+        local invalid = Json.decode(originalIndex)
+        invalid.rows[5].who, invalid.rows[261].st = {}, "bad"
+        new[idx] = Json.encode(invalid)
+        new[a], new[b] = nil, nil
+        boot()
+        check(Index.page({ q = "other" }, 1).total == 0 and Index.page({}, 1).total == 2, "索引搜尋與時間欄位壞掉，可從紀錄重建")
+        new[a], new[b] = savedA, savedB:gsub("261 {", "261 {broken")
+        blocked("尾碼完整但其中一筆 JSON 壞掉，不回退或覆寫")
+        new[a], new[b] = savedA, savedB:gsub("\n261 ", "\n5 ")
+        blocked("重複編號不覆寫")
+        new[b], new[idx] = savedB, ""
+        boot()
+        check(Index.page({}, 1).total == 2 and Store.read(261).note == "next", "新索引零長從雙新桶重建，不吃被遮蔽的舊索引")
+        unreadable = a
+        check(select(2, Store.write(5, packed("unclear"))) == "WRITE_FAILED"
+            and select(2, Store.write(5, packed("retry"))) == "CORRUPT", "寫後讀失敗：不連續覆寫結果不明的副本")
+        unreadable = nil
+        new[a], new[b], new[idx] = savedA, savedB, nil
+        boot()
+        Store.drop({ 5, 261 })
+        for pass = 1, 2 do
+            boot()
+            check(Store.gen(5) == 5 and select(2, Store.read(261)) == "NO_SNAPSHOT" and Index.page({}, 1).total == 0,
+                "合法空桶不復活舊資料，重開 " .. pass)
+        end
+        check(old[a] == originalA and old[b] == originalB and old[idx] == originalIndex, "舊根未改動")
+        files, getModStorage, getMyDocumentFolder, fileExists = {}, nil, nil, nil
+        boot()
+    end)()
+end
 
 print("Index：分頁 50 筆、搜尋編號與玩家、狀態篩選（含當機前未確認）")
 -- 65 筆：60 筆 PACKED（玩家 p0..p5 輪流收）、2 筆 UNPACKED（ann 展開）、1 筆 RESTORED、1 筆 VOID、1 筆 uncertain
@@ -3426,6 +3583,16 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         onRemove = function() return ground[1] and Store.read(ground[1]:getID()) end })
     quiet = true
     local dead = Pack.packAnimal(packer, live({ dead = true, square = spot }), { capsule = empty, typeId = "SphereBasic" })
+    local wild = live({ wild = true, square = spot })
+    local broken = Store.path(Store.bucketOf(nextItemId + 1), "a")
+    local saved = files[broken]
+    files[broken] = ""
+    Store._resetForTests()
+    local refused = Pack.packAnimal(packer, wild, { capsule = empty, typeId = "SphereBasic" })
+    files[broken] = saved
+    Store._resetForTests()
+    check(refused.why == "CORRUPT" and #wild.log == 0 and #ground == 0 and packer.inv:getCountTypeRecurse(Ball.empty) == 1,
+        "桶損毀時在馴化前拒絕，不消耗球")
     dropWrites = true
     local lost = live({ square = spot })
     local failed = Pack.packAnimal(packer, lost, { capsule = empty, typeId = "SphereBasic" })
@@ -5437,7 +5604,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     cell:setDrag(nil)
     cur:create(15, 20, 0)
     local closed = onScreen()
-    -- a second OnDoTileBuilding2 handler gets the same table in the same frame (IsoCell.java:2612) and draws it again
+    -- A second keyboard building handler (42.23: OnDoTileBuilding_Keyboard) draws the same drag again this frame.
     cur:render(15, 20, 0, {})
     check(before == 1 and closed == 0 and queued == 1 and onScreen() == 0,
         "丟出後（游標已關、已排入丟出）同一幀別的 MOD 再畫一次游標：提示框不再出現（開著 " .. before .. "、關掉 " .. closed

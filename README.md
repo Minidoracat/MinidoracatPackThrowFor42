@@ -43,7 +43,14 @@ Project Zomboid Build 42 MOD。2026-10-16 首發（`42.21.0-0.1.0`），Steam Wo
 
 ## 給服主
 
-- 伺服器紀錄存在 `Zomboid/Lua/MinidoracatPackThrow/<世界>/`（不在世界存檔裡，每個伺服器／單人存檔一個資料夾，最多 513 個檔）；收起中的車和動物只能靠它補回，請和世界存檔一起備份、一起還原。已結束的紀錄預設保留 30 天（沙盒「結束紀錄保留天數」，1–90）。
+**收起中的車和動物只能靠紀錄補回。** 紀錄不在世界存檔裡。已結束的紀錄預設保留 30 天（沙盒「結束紀錄保留天數」，1–90）；收起中與當機前未確認的紀錄不會自動刪除。
+
+1. 正常關服或退出單人遊戲。以實際資料目錄（預設 `Zomboid`，指定 `-cachedir` 時以指定位置為準）為起點，找出該世界的資料夾：多人 `MP_<伺服器名>`、單人 `SP_<模式>_<存檔>`。特殊字元可能換成 `_`，請核對實際名稱。
+   - 42.22：`Lua/MinidoracatPackThrow/`
+   - 42.23 起新寫入：`mod_storage/minidoracatpackthrowfor42/MinidoracatPackThrow/`
+2. **兩處都要查。** 例如伺服器叫 `coop`，把兩處現有的 `MP_coop/` 分開照原路徑封存，連同同一時間點的世界、伺服器設定及相關交易、車權資料一起備份到遊戲目錄外。保留所有桶檔的 a、b 兩份及索引，記下不存在的目錄。升級後同名檔優先讀新位置；未改寫的檔仍可能只在舊位置，讀取不會搬檔。
+3. 還原前先另存現況。在乾淨的隔離目錄按原位置還原整套備份，不合併、不覆蓋殘檔、不刪新檔讓舊資料重現。重開後用管理面板比對編號、狀態和歷史，再重開一次確認。若報損毀、同代內容衝突或舊位置反而較新，先停用並核對備份，不要自行挑一份。退回舊版請用升級前整套備份，先核對升級後的收放和交易。
+
 - 用 Minidoracat Cleaner 時，把七種裝了車的膠囊 `MinidoracatPackThrow.LoadedCapsuleCartoon`、`LoadedCapsuleReal`、`LoadedCapsuleDust`、`LoadedCapsuleSteam`、`LoadedCapsuleSciFi`、`LoadedCapsuleMagic`、`LoadedCapsuleShock`，以及四個裝了動物的帕魯球 `MinidoracatPackThrow.LoadedSphereBasic`、`LoadedSphereMega`、`LoadedSphereGiga`、`LoadedSphereLegend` 加進「物品保護清單」（ProtectList），地上裝了東西的膠囊與帕魯球就不會被清掉。
 - 物品 ID：空膠囊 `MinidoracatPackThrow.Capsule<款式>`（上架、發放用）、裝了車的膠囊 `MinidoracatPackThrow.LoadedCapsule<款式>`、空帕魯球 `MinidoracatPackThrow.Sphere<等級>`、裝了動物的帕魯球 `MinidoracatPackThrow.LoadedSphere<等級>`（裝了東西的都不能用求購單收、不能賣給商店）；款式是 `Cartoon`、`Real`、`Dust`、`Steam`、`SciFi`、`Magic`、`Shock`，等級是 `Basic`、`Mega`、`Giga`、`Legend`。
 

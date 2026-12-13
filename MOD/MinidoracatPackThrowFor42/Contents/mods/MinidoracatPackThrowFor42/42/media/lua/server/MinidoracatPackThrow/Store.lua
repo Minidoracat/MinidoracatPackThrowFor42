@@ -4,16 +4,16 @@
 -- Every change that touched vehicles.db is marked `settled` SETTLE_MS later. A record without it that is not
 -- pending in this server run was cut short by a crash: "uncertain", unpack refuses it until an admin resolves it.
 --
--- Files: Zomboid/Lua/MinidoracatPackThrow/<world>/ (Store.dir): "MP_<server>" or "SP_<mode>_<save>". Zomboid/Lua
--- is one folder for every save and server on the machine (LuaManager.getLuaCacheDir, LuaManager.java:1265-1271).
--- Lua can create and overwrite files there but never delete them, so records live in BUCKETS fixed bucket files
+-- MinidoracatPackThrow/<world>/ (Store.dir) is relative to the mod's storage (42.22: Lua). Each filename resolves
+-- separately: an upgraded world can have one side in each root. Never delete a file to expose an older record.
+-- Records live in BUCKETS fixed bucket files
 -- (capsule id mod BUCKETS) and dropping a record means writing its bucket without it. Each bucket has two copies,
 -- b<NNN>a.txt and b<NNN>b.txt, written in turn:
 --   MVC1 <gen>
 --   <capsuleId> <record json>          one line per record
 --   END <gen> <record count>
--- A write goes to the older copy with gen + 1 and is read back; a reader takes the newest complete copy, so a write
--- cut short by a crash only loses itself. Server Lua runs on one thread: no two events write a bucket at once.
+-- A write replaces the older side and is read back. Only a recognizable interrupted successor can fall back;
+-- ambiguous or unreadable pairs stay untouched. Server Lua runs on one thread.
 --
 -- Global ModData (saved with the world, so it goes back with a world rollback; the files do not) keeps `ended`
 -- marks for unpacks: a stale record without its mark is newer than the world save (Guard.stale).
@@ -37,6 +37,7 @@ local status = {}  -- capsuleId -> { state, settled, sealed, seen } or false (no
 local warned = {}  -- capsuleId -> true once its uncertain record was logged in this server run
 local buckets = {} -- bucket -> { gen, side } once looked at ({ corrupt = true } when no copy is complete)
 local dir          -- resolved on first use: the world name is known once the game loaded
+local storage, privateRoot
 
 local function clean(s)
     s = string.gsub(tostring(s or ""), "[^%w%-_]", "_")
@@ -49,6 +50,18 @@ function Store.dir()
         local world = getWorld():getWorld()
         local name = isServer() and ("MP_" .. clean(world)) or ("SP_" .. clean(getCore():getGameMode()) .. "_" .. clean(world))
         dir = Store.ROOT .. name .. "/"
+        if getModStorage ~= nil then
+            storage = getModStorage()
+            privateRoot = getMyDocumentFolder() .. "/mod_storage/" .. string.lower(M.MOD_ID) .. "/"
+        -- compat-4222: Stable 後刪 else 與版本判斷，保留 getModStorage 和逐檔舊資料回讀。
+        else
+            privateRoot = nil
+            storage = {
+                reader = function(_, path) return getFileReader(path, false) end,
+                writer = function(_, path) return getFileWriter(path, true, false) end,
+                exists = function(_, path) return cacheFileExists(path) end,
+            }
+        end
     end
     return dir
 end
@@ -66,70 +79,147 @@ function Store.path(b, side)
     return Store.dir() .. "b" .. n .. side .. ".txt"
 end
 
-local function readText(path)
-    local r = getFileReader(path, false)
-    if not r then return nil end
+-- Kahlua returns one nil at EOF but no values on a Java read error, even inside pcall.
+local function checkedLine(...)
+    if select("#", ...) ~= 1 then return false end
+    return (...)
+end
+
+local function linesOf(r, headOnly)
+    if headOnly then return checkedLine(r:readLine()) or false end -- empty file is not a missing file
     local lines = {}
-    local line = r:readLine()
-    while line do
+    while true do
+        local line = checkedLine(r:readLine())
+        if line == false then return false end
+        if not line then return lines end
         lines[#lines + 1] = line
-        line = r:readLine()
     end
-    r:close()
-    return table.concat(lines, "\n")
 end
 
--- A complete copy { gen, lines = { "<id> <json>", ... } }; nil when the file is missing, false when it is there but
--- incomplete (no header, footer, or a footer that does not match).
-local function readCopy(b, side)
-    local r = getFileReader(Store.path(b, side), false)
-    if not r then return nil end
-    local head = r:readLine()
-    local lines, last = {}, nil
-    local line = r:readLine()
-    while line do
-        if last then lines[#lines + 1] = last end
-        last = line
-        line = r:readLine()
+-- nil means confirmed absent. Both engines can also return a nil reader for an existing file.
+local function readFile(path, headOnly)
+    local r = storage:reader(path)
+    if not r then
+        if storage:exists(path) == false then return nil end
+        return false
     end
-    r:close()
-    local gen = head and tonumber(string.match(head, "^MVC1 (%d+)$"))
-    local fgen, n = nil, nil
-    if last then fgen, n = string.match(last, "^END (%d+) (%d+)$") end
-    if not gen or tonumber(fgen) ~= gen or tonumber(n) ~= #lines then return false end
-    return { gen = gen, lines = lines }
+    local ok, result = pcall(linesOf, r, headOnly)
+    local closed = pcall(function() r:close() end)
+    if not ok or not closed then return false end
+    return result
 end
 
--- The bucket's current copy { gen, side } (side nil: nothing written yet), or nil plus "CORRUPT" when both copies are
--- there and neither is complete: its records are left as they are for an admin. A lone incomplete copy is an
--- unfinished first write. After the first look only this server writes the files, so the answer is kept.
+function Store.readText(path)
+    local lines = readFile(path, false)
+    return lines and table.concat(lines, "\n")
+end
+
+-- PrintWriter can fail silently, so pcall alone never confirms a commit.
+function Store.writeText(path, text)
+    local w = storage:writer(path)
+    if not w then return false end
+    local ok = pcall(function() w:write(text) end)
+    local closed = pcall(function() w:close() end)
+    local actual = Store.readText(path)
+    return ok and closed and actual == text, not ok or not closed or actual == false
+end
+
+local function generation(head)
+    local g = head and tonumber(string.match(head, "^MVC1 (%d+)$"))
+    if g and g > 0 and g < 1e14 then return g end -- Kahlua prints larger numbers in scientific notation
+end
+
+-- A header without a footer is recoverable only alongside its complete predecessor.
+local function readCopy(b, side, headOnly)
+    local lines = readFile(Store.path(b, side), headOnly)
+    if not lines then return lines end
+    local gen = generation(headOnly and lines or lines[1])
+    -- Kahlua's % casts the quotient to a Java int.
+    if not gen or (gen - math.floor(gen / 2) * 2 == 1) ~= (side == "a") then return false end
+    if headOnly then return { gen = gen, side = side } end
+    local tail = lines[#lines]
+    local fgen, n = string.match(tail, "^END (%d+) (%d+)$")
+    if not fgen then
+        -- An earlier footer or a malformed tail is not evidence of an interrupted write.
+        for j = 2, #lines do
+            if not string.match(lines[j], "^%-?%d+ {") then return false end
+        end
+        return { gen = gen, side = side }
+    end
+    if tonumber(fgen) ~= gen or tonumber(n) ~= #lines - 2 then return false end
+    lines[#lines] = nil
+    table.remove(lines, 1)
+    return { gen = gen, side = side, lines = lines }
+end
+
+local function decode(b, lines)
+    local out = {}
+    for _, line in ipairs(lines) do
+        local key, text = string.match(line, "^(%-?%d+) (.*)$")
+        local id = tonumber(key)
+        if not id or tostring(id) ~= key or Store.bucketOf(id) ~= b or out[id] then return nil end
+        local snap = Json.decode(text)
+        if type(snap) ~= "table" or type(snap.state) ~= "string" then return nil end
+        local h = snap.history
+        if h ~= nil then
+            if type(h) ~= "table" then return nil end
+            local count = 0
+            for k, event in pairs(h) do
+                if type(k) ~= "number" or k < 1 or k > #h or k ~= math.floor(k) or type(event) ~= "table" then return nil end
+                count = count + 1
+            end
+            if count ~= #h then return nil end
+        end
+        out[id] = snap
+    end
+    return out
+end
+
+local function block(b)
+    buckets[b] = { corrupt = true }
+    M.log("bucket " .. b .. ": cannot establish a safe copy; check both storage roots before restarting")
+    return nil, "CORRUPT"
+end
+
+-- The index fast path and a full read must reject the same header conflicts.
+local function latest(b, headOnly)
+    local a, c = readCopy(b, "a", headOnly), readCopy(b, "b", headOnly)
+    if a == false or c == false then return false end
+    if not a or not c then
+        local single = a or c
+        if single and single.gen ~= 1 then return false end
+        return single
+    end
+    if a.gen < c.gen then a, c = c, a end
+    if a.gen ~= c.gen + 1 then return false end
+    -- A private write cannot precede the other, still-legacy side in an uninterrupted upgrade.
+    if privateRoot and fileExists(privateRoot .. Store.path(b, c.side))
+        and not fileExists(privateRoot .. Store.path(b, a.side)) then return false end
+    if headOnly then return a end
+    if not c.lines then return false end
+    return a.lines and a or c
+end
+
 local function state(b)
     local bk = buckets[b]
     if bk then
         if bk.corrupt then return nil, "CORRUPT" end
         return bk
     end
-    local a, c = readCopy(b, "a"), readCopy(b, "b")
-    if a and (not c or a.gen > c.gen) then
-        bk = { gen = a.gen, side = "a" }
-    elseif c then
-        bk = { gen = c.gen, side = "b" }
-    elseif a == false and c == false then
-        M.log("bucket " .. b .. ": neither copy is complete, its records stay untouched until an admin fixes the files")
-        buckets[b] = { corrupt = true }
-        return nil, "CORRUPT"
-    else
-        if a == false or c == false then M.log("bucket " .. b .. ": ignored an unfinished first write") end
-        bk = { gen = 0 }
-    end
+    local a = latest(b, false)
+    if a == false then return block(b) end
+    -- Validate once, before any record in the bucket can be replaced or removed.
+    local records = a and a.lines and decode(b, a.lines)
+    if a and not records then return block(b) end
+    bk = a and { gen = a.gen, side = a.side } or { gen = 0 }
     buckets[b] = bk
-    return bk
+    return bk, nil, records
 end
 
 local function currentLines(b, bk)
     if not bk.side then return {} end
-    local copy = readCopy(b, bk.side)
-    if not copy or copy.gen ~= bk.gen then return nil end -- changed behind the server's back
+    local copy = readCopy(b, bk.side, false)
+    if not copy or not copy.lines or copy.gen ~= bk.gen then return block(b) end
     return copy.lines
 end
 
@@ -149,6 +239,7 @@ local function rewrite(b, changes)
     local lines = currentLines(b, bk)
     if not lines then return nil, "CORRUPT" end
     local gen = bk.gen + 1
+    if gen >= 1e14 then return block(b) end
     local out, done = { "MVC1 " .. gen }, {}
     for _, line in ipairs(lines) do
         local id = tonumber(string.match(line, "^(%-?%d+) "))
@@ -167,13 +258,9 @@ local function rewrite(b, changes)
     local text = table.concat(out, "\n")
     local side = bk.side == "a" and "b" or "a"
     local file = Store.path(b, side)
-    local w = getFileWriter(file, true, false)
-    if not w then return nil, "WRITE_FAILED" end
-    local ok = pcall(function()
-        w:write(text)
-        w:close()
-    end)
-    if not ok or readText(file) ~= text then return nil, "WRITE_FAILED" end
+    local ok, unknown = Store.writeText(file, text)
+    if unknown then block(b) end
+    if not ok then return nil, "WRITE_FAILED" end
     bk.gen, bk.side = gen, side
     return true
 end
@@ -295,30 +382,20 @@ end
 -- Highest generation in the headers of bucket b's copies (first lines only). Completeness is checked when the bucket
 -- is read; the index only uses this to see which buckets changed since its last flush.
 function Store.headGen(b)
-    local g = 0
-    for _, side in ipairs({ "a", "b" }) do
-        local r = getFileReader(Store.path(b, side), false)
-        if r then
-            local head = r:readLine()
-            r:close()
-            g = math.max(g, tonumber(head and string.match(head, "^MVC1 (%d+)$")) or 0)
-        end
-    end
-    return g
+    local copy = latest(b, true)
+    if copy == false then return nil end
+    return copy and copy.gen or 0
 end
 
 -- Every record in bucket b, decoded: { [capsuleId] = snap }, and the bucket's generation; or nil plus "CORRUPT".
 function Store.records(b)
-    local bk, why = state(b)
+    local bk, why, records = state(b)
     if not bk then return nil, why end
+    if records then return records, bk.gen end
     local lines = currentLines(b, bk)
     if not lines then return nil, "CORRUPT" end
-    local out = {}
-    for _, line in ipairs(lines) do
-        local id, text = string.match(line, "^(%-?%d+) (.*)$")
-        local snap = text and Json.decode(text)
-        if type(snap) == "table" then out[tonumber(id)] = snap end
-    end
+    local out = decode(b, lines)
+    if not out then return block(b) end
     return out, bk.gen
 end
 

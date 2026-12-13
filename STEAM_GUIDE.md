@@ -520,9 +520,9 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3820790323
 [list]
 [*] [b]搭配 Minidoracat Cleaner[/b]：在它的沙盒「物品保護清單」加上七種裝了車的膠囊：[b]MinidoracatPackThrow.LoadedCapsuleCartoon[/b]、LoadedCapsuleReal、LoadedCapsuleDust、LoadedCapsuleSteam、LoadedCapsuleSciFi、LoadedCapsuleMagic、LoadedCapsuleShock，以及四個裝了動物的帕魯球：[b]MinidoracatPackThrow.LoadedSphereBasic[/b]、LoadedSphereMega、LoadedSphereGiga、LoadedSphereLegend（都加上 MinidoracatPackThrow. 前綴），地上裝了東西的膠囊與帕魯球就不會被清掉。
 [*] [b]其他清地上物品的 MOD[/b]：也請把這十一種物品排除。
-[*] [b]列入備份[/b]：每顆膠囊的紀錄與車況存在伺服器的 [b]Zomboid/Lua/MinidoracatPackThrow/[/b] 資料夾（每個世界一個子資料夾，單人是 SP_<模式>_<存檔>），不在世界存檔裡。
-[*] [b]資料夾被刪掉[/b]：收起中的車都補不回。
-[*] [b]一起備份、一起還原[/b]：和世界存檔一起；只還原世界存檔的話，已經展開過的膠囊要由管理員逐筆確認。
+[*] [b]只備份世界存檔不夠[/b]：沒有紀錄，收起中的車和動物都補不回。正常關服或退出遊戲後，從資料目錄（預設 Zomboid）找兩處：42.22 的 [b]Lua/MinidoracatPackThrow/[/b] 和 42.23 起寫入的 [b]mod_storage/minidoracatpackthrowfor42/MinidoracatPackThrow/[/b]。升級後同名檔優先讀新位置，但未改寫的檔可能仍只在舊位置。
+[*] [b]一起備份[/b]：多人找 MP_<伺服器名>（例如 MP_coop），單人找 SP_<模式>_<存檔>，以實際資料夾名稱為準。兩處有的都要整個備份，保留原路徑，連同世界、設定和相關交易資料一起保存。
+[*] [b]一起還原[/b]：先另存現況，再到空白目錄還原同一時間點的整套備份。不要合併兩處或刪新檔，否則舊紀錄可能重新出現。重開兩次，核對管理面板的編號、狀態和歷史；不符就先停服確認。退回舊版要用升級前的整套備份。
 [/list]
 === ⚠️ 已知限制
 [list]
@@ -566,8 +566,8 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3820790323
 [/list]
 [h3]紀錄會一直變多嗎？[/h3]
 [list]
-[*] 不會。已經結束的紀錄預設 30 天後自動刪掉（沙盒可設 1–90 天）；收起中的紀錄才會一直留著。
-[*] 檔案數量固定，每個世界最多 513 個檔。
+[*] 已經結束的紀錄預設 30 天後自動刪掉（沙盒可設 1–90 天）；收起中與當機前未確認的紀錄都會保留。
+[*] 每個世界在每個位置最多有 513 個紀錄及索引檔。升級後兩處都可能有檔案。
 [/list]
 [h3]能把裝了車的膠囊賣給別人嗎？[/h3]
 [list]

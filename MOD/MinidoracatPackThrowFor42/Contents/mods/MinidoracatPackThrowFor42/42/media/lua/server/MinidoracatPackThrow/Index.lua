@@ -106,48 +106,49 @@ function Index.put(capsuleId, snap, written)
     dirty = true
 end
 
-local function readText(path)
-    local r = getFileReader(path, false)
-    if not r then return nil end
-    local lines, line = {}, r:readLine()
-    while line do
-        lines[#lines + 1] = line
-        line = r:readLine()
-    end
-    r:close()
-    return table.concat(lines, "\n")
-end
-
 -- Rows of bucket b from its records (the bucket moved on since index.json was written, or there is no index).
 -- Stale rows are collected first and removed after the traversal.
 local function reload(b)
     local recs, gen = Store.records(b)
-    if not recs then return false end
     local stale = {}
     for id in pairs(rows) do
-        if Store.bucketOf(id) == b and recs[id] == nil then stale[#stale + 1] = id end
+        if Store.bucketOf(id) == b and (not recs or not recs[id]) then stale[#stale + 1] = id end
     end
     for _, id in ipairs(stale) do rows[id], enc[id] = nil, nil end
+    if not recs then
+        gens[b], order = nil, nil -- never present stale rows as verified, or skip this bucket after repair
+        return false
+    end
     for id, snap in pairs(recs) do rows[id], enc[id] = Index.row(id, snap), nil end
     gens[b] = gen
-    return true
+    return recs
 end
 
 -- Reads index.json, then compares each bucket's generation (file headers) with the one the rows were built from and
 -- reads the buckets that differ. A missing or broken index therefore rebuilds itself from every bucket.
 function Index.load()
     if rows then return end
-    local text = readText(Index.file())
+    local text = Store.readText(Index.file())
     local data = text and Json.decode(text)
     rows, gens, enc = {}, {}, {}
     if type(data) == "table" and type(data.rows) == "table" and type(data.gens) == "table" then
         for id, row in pairs(data.rows) do
-            if type(id) == "number" and type(row) == "table" then rows[id] = row end
+            if type(id) == "number" and type(row) == "table" and row.id == id
+                and type(row.t) == "number" and type(row.lt) == "number" and type(row.state) == "string"
+                and (row.st == nil or type(row.st) == "number") and (row.who == nil or type(row.who) == "string") then
+                rows[id] = row
+            else
+                rows, dirty = {}, true
+                break
+            end
         end
-        for b, g in pairs(data.gens) do
-            if type(b) == "number" and type(g) == "number" then gens[b] = g end
+        if not dirty then
+            for b, g in pairs(data.gens) do
+                if type(b) == "number" and type(g) == "number" then gens[b] = g end
+            end
         end
-    elseif text then
+    elseif text ~= nil then
+        dirty = true
         M.log("index unreadable, rebuilding from the record buckets")
     end
     local reloaded = 0
@@ -187,8 +188,7 @@ function Index.flush(now)
     end
     lastFlush = now
     local gtext = Json.encode(gens)
-    local w = gtext and getFileWriter(Index.file(), true, false)
-    if not w then return end
+    if not gtext then return end
     local parts, sep = { '{"v":2,"gens":', gtext, ',"rows":{' }, ""
     for id in pairs(rows) do
         parts[#parts + 1] = sep
@@ -196,10 +196,20 @@ function Index.flush(now)
         sep = ","
     end
     parts[#parts + 1] = "}}"
-    w:write(table.concat(parts))
-    w:close()
+    if not Store.writeText(Index.file(), table.concat(parts)) then
+        if badRow ~= "file" then M.log("index write failed; retrying after the flush interval") end
+        badRow = "file"
+        return
+    end
     dirty, badRow = false, nil
 end
+
+local function expired(row, cutoff)
+    return row and type(row.lt) == "number" and row.lt ~= 0 and row.lt < cutoff
+        and (row.state == "VOID" or ((row.state == "UNPACKED" or row.state == "RESTORED") and row.settled == true))
+end
+
+local skipped = {} -- failed buckets wait until the next retention pass, not the very next tick
 
 -- Closed records (unpacked and settled, restored, void) whose last event is older than `days`: dropped, at most
 -- maxBuckets buckets per call so a long backlog is spread over ticks. Packed and uncertain records always stay:
@@ -209,27 +219,38 @@ function Index.prune(now, days, maxBuckets)
     local cutoff = now - days * 86400000
     local byBucket, count, more = {}, 0, false
     for id, row in pairs(rows) do
-        local closed = row.state ~= "PACKED" and not Index.uncertain(row)
-        if closed and (row.lt or 0) < cutoff then
-            local b = Store.bucketOf(id)
-            if byBucket[b] then
-                byBucket[b][#byBucket[b] + 1] = id
-            elseif count < maxBuckets then
-                byBucket[b], count = { id }, count + 1
+        local b = Store.bucketOf(id)
+        if not byBucket[b] and not skipped[b] and expired(row, cutoff) then
+            if count < maxBuckets then
+                byBucket[b], count = true, count + 1
             else
                 more = true
             end
         end
     end
     local dropped = 0
-    for b, ids in pairs(byBucket) do
-        local gone = Store.drop(ids)
-        for _, id in ipairs(gone) do rows[id], enc[id] = nil, nil end
-        gens[b] = Store.gen(b)
-        dropped = dropped + #gone
+    for b in pairs(byBucket) do
+        -- Matching generation numbers do not prove the index and the records came from the same backup.
+        local recs = reload(b)
+        if recs then
+            order, dirty = nil, true
+            local candidates = {}
+            for id in pairs(recs) do
+                if expired(rows[id], cutoff) then candidates[#candidates + 1] = id end
+            end
+            if #candidates > 0 then
+                local gone = Store.drop(candidates)
+                if #gone == 0 then skipped[b] = true end
+                for _, id in ipairs(gone) do rows[id], enc[id] = nil, nil end
+                gens[b] = Store.gen(b)
+                dropped = dropped + #gone
+            end
+        else
+            skipped[b] = true
+        end
     end
+    if not more then skipped = {} end
     if dropped > 0 then
-        order, dirty = nil, true
         local line = M.LOG_PREFIX .. "PRUNED " .. dropped .. " closed record(s) older than " .. days .. " days"
         writeLog("PackThrow", line)
         print(line)
@@ -312,6 +333,7 @@ end
 
 -- Test hook: forget everything in memory (the next call loads index.json again).
 function Index._resetForTests()
+    skipped = {}
     rows, gens, enc, order, dirty, lastFlush, badRow = nil, nil, nil, nil, false, nil, nil
 end
 

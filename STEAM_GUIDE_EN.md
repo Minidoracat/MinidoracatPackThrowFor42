@@ -519,9 +519,9 @@ Select the record, check on site, tick "I checked on site", then press:
 [list]
 [*] [b]With Minidoracat Cleaner[/b]: add the seven loaded capsules holding vehicles and the four loaded Pal Spheres holding animals to its "Protected item list" sandbox option so they are never cleaned up from the ground: [b]MinidoracatPackThrow.LoadedCapsuleCartoon[/b], LoadedCapsuleReal, LoadedCapsuleDust, LoadedCapsuleSteam, LoadedCapsuleSciFi, LoadedCapsuleMagic, LoadedCapsuleShock, and [b]MinidoracatPackThrow.LoadedSphereBasic[/b], LoadedSphereMega, LoadedSphereGiga and LoadedSphereLegend (each with the MinidoracatPackThrow. prefix).
 [*] [b]Other ground-cleanup mods[/b]: please exclude these eleven items there too.
-[*] [b]Back it up[/b]: every capsule's record and vehicle data live in the server's [b]Zomboid/Lua/MinidoracatPackThrow/[/b] folder (one subfolder per world; SP_<mode>_<save> in single player), not in the world save.
-[*] [b]If that folder is deleted[/b]: packed vehicles can't be restored.
-[*] [b]Back up and restore together[/b]: with the world save; if only the world save is restored, an admin has to check the already-unpacked capsules one by one.
+[*] [b]The world save alone isn't enough.[/b] Without the records, packed vehicles and animals can't be restored. Stop the server or exit the game. Under your data directory (Zomboid by default), check both [b]Lua/MinidoracatPackThrow/[/b] (42.22) and [b]mod_storage/minidoracatpackthrowfor42/MinidoracatPackThrow/[/b] (new writes from 42.23 on). The new location takes precedence for each filename, but unchanged files may still exist only in the old location.
+[*] [b]Back up together.[/b] Look for MP_<server> (e.g. MP_coop) or SP_<mode>_<save> in single player. Check the actual folder names. Copy each existing world folder in full, keeping the two paths separate, along with the world save, settings and related trade data.
+[*] [b]Restore together.[/b] Archive the current data first. Restore one complete backup to an empty location, preserving its layout. Don't merge folders or delete new files: older records may reappear. Restart twice and check IDs, states and history in the admin panel. Stop and investigate any mismatch. To downgrade, use the complete pre-upgrade backup.
 [/list]
 === ⚠️ Known limitations
 [list]
@@ -565,8 +565,8 @@ Select the record, check on site, tick "I checked on site", then press:
 [/list]
 [h3]Do the records keep growing?[/h3]
 [list]
-[*] No. Closed records are deleted after 30 days by default (sandbox option, 1–90 days); only packed records stay for good.
-[*] The number of files is fixed at 513 per world at most.
+[*] Closed records are deleted after 30 days by default (sandbox option, 1–90 days). Packed records and records awaiting confirmation after a crash are kept.
+[*] Each location holds up to 513 record and index files per world. After an upgrade, both locations may contain files.
 [/list]
 [h3]Can I sell a loaded capsule to someone?[/h3]
 [list]

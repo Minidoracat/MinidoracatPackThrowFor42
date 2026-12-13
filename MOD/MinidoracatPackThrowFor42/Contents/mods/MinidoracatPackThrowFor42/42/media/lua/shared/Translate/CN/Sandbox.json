@@ -17,7 +17,7 @@
     "Sandbox_MinidoracatPackThrow_CargoWeight": "胶囊重量包含货物",
     "Sandbox_MinidoracatPackThrow_CargoWeight_tooltip": "开启时，装了车的胶囊连车上货物的重量一起算。\n关掉后，之后收的车照样把货物收进胶囊，但货物不算重量，胶囊只有本身的重量；这些货物要展开车才拿得到，「可以从胶囊拿出货物」开着也一样。\n每颗胶囊按收车当时的设置：改这个选项不会改变已经收好的胶囊。",
     "Sandbox_MinidoracatPackThrow_RecordRetentionDays": "结束纪录保留天数",
-    "Sandbox_MinidoracatPackThrow_RecordRetentionDays_tooltip": "1 到 90 天。已展开、已补回、已作废的胶囊纪录，最后一笔事件超过这个天数就删除；收起中与宕机前未确认的纪录一律保留，补回时要用。\n纪录存在服务器的 Zomboid/Lua/MinidoracatPackThrow/，每个世界一个文件夹，请和世界存档一起备份。",
+    "Sandbox_MinidoracatPackThrow_RecordRetentionDays_tooltip": "1 到 90 天。已展开、已补回、已作废的胶囊纪录，最后一笔事件超过这个天数就删除；收起中与宕机前未确认的纪录一律保留，补回时要用。\n停服或退出单人游戏后，请将这个世界在以下两处的文件夹（如有）和世界存档一起备份、一起还原。\n42.22: Zomboid/Lua/MinidoracatPackThrow/\n42.23+: Zomboid/mod_storage/minidoracatpackthrowfor42/MinidoracatPackThrow/",
     "Sandbox_MinidoracatPackThrow_LootEnabled": "空胶囊与空帕鲁球出现在战利品",
     "Sandbox_MinidoracatPackThrow_LootEnabled_tooltip": "总开关：关闭时，下面七个地点都不会生成空胶囊或空帕鲁球。\n只影响之后第一次打开的容器，已经翻过的容器不会重新生成。",
     "Sandbox_MinidoracatPackThrow_LootMechanic": "修车厂",
