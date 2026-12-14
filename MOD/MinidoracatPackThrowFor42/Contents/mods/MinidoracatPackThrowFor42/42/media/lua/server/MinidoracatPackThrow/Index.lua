@@ -143,6 +143,7 @@ function Index.load()
     local text = Store.readText(Index.file())
     local data = text and Json.decode(text)
     rows, gens, enc = {}, {}, {}
+    local bad = {} -- buckets whose stored generation is unusable: read again even when they look empty
     if type(data) == "table" and type(data.rows) == "table" and type(data.gens) == "table" then
         for id, row in pairs(data.rows) do
             if type(id) == "number" and type(row) == "table" and row.id == id
@@ -159,6 +160,8 @@ function Index.load()
                 -- A generation is a whole number below 1e14 (negative: a blocked bucket); anything else is no evidence.
                 if type(b) == "number" and type(g) == "number" and g == math.floor(g) and math.abs(g) < 1e14 then
                     gens[b] = g
+                elseif type(b) == "number" then
+                    bad[b] = true
                 end
             end
         end
@@ -168,7 +171,7 @@ function Index.load()
     end
     local reloaded = 0
     for b = 0, Store.BUCKETS - 1 do
-        if Store.headGen(b) ~= (gens[b] or 0) and reload(b) then reloaded = reloaded + 1 end
+        if (bad[b] or Store.headGen(b) ~= (gens[b] or 0)) and reload(b) then reloaded = reloaded + 1 end
     end
     if reloaded > 0 then
         dirty = true

@@ -1813,7 +1813,9 @@ do
         flush(); unreadable = nil; boot()
         check(Json.decode(P[Index.file()]).gens[9] == -1 and Index.page({}, 1).total == 1 and Store.read(9), "暫時性讀取失敗：重開後列自動回來")
         flush()
-        check(Json.decode(P[Index.file()]).gens[9] == 1, "恢復後索引寫回 gens 1 與舊列")
+        local back9 = Json.decode(P[Index.file()])
+        check(back9.gens[9] == 1 and back9.rows[9] and back9.rows[9].id == 9 and back9.rows[9].state == "PACKED",
+            "恢復後索引寫回 gens 1 與舊列")
         P[Store.path(9, "a")] = "MVC1 1\n9 {broken\nEND 1 1"; boot()
         check(why(Store.read(9)) == "CORRUPT" and Index.page({}, 1).total == 0, "先封桶（頭代數相符）後首次載入索引：不列舊列")
         wipe(); Store.write(9, rec("VOID")); Store.write(265, rec("PACKED", true)); flush(); boot(); Index.page({}, 1)
@@ -1855,6 +1857,12 @@ do
         local fake = Json.decode(P[Index.file()]); fake.gens[5] = 2.5; P[Index.file()] = Json.encode(fake)
         P[b] = noEND(P[b]); boot()
         check(Store.read(5) and Store.read(5).note == "v1" and Store.gen(5) == 1, "索引代數 2.5 不算證據：照退回 A1")
+        wipe(); Store.write(5, rec("PACKED", true)); flush()
+        fake = Json.decode(P[Index.file()]); fake.gens[5] = 2.5; P[Index.file()] = Json.encode(fake)
+        P[a], P[b] = nil, nil; boot()
+        check(Index.page({}, 1).total == 0, "索引代數 2.5、桶檔都不在：照樣重讀，不留舊列")
+        flush()
+        check(Json.decode(P[Index.file()]).rows[5] == nil, "flush 後也不寫回舊列")
         wipe(); Store.write(5, rec("PACKED", true)); Store.write(5, rec("PACKED", true)); P[b] = ""; boot()
         check(Store.headGen(5) == nil, "零長側的 headGen 回 nil（索引會整桶重讀）")
 

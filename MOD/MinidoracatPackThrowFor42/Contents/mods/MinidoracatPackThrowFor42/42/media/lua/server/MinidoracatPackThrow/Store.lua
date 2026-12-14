@@ -175,7 +175,10 @@ local function block(b, ...)
     local why = ... -- optional reason; Kahlua does not pad missing parameters with nil
     buckets[b] = { corrupt = true }
     M.log("bucket " .. b .. ": " .. (why or "cannot establish a safe copy; check both storage roots before restarting"))
-    if Store.onBlock then pcall(Store.onBlock, b) end
+    if Store.onBlock then
+        local ok, err = pcall(Store.onBlock, b)
+        if not ok then M.log("bucket " .. b .. ": index update after blocking failed: " .. tostring(err)) end
+    end
     return nil, "CORRUPT"
 end
 
