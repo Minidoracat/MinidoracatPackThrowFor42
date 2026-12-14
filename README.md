@@ -49,7 +49,7 @@ Project Zomboid Build 42 MOD。2026-10-16 首發（`42.21.0-0.1.0`），Steam Wo
    - 42.22：`Lua/MinidoracatPackThrow/`
    - 42.23 起新寫入：`mod_storage/minidoracatpackthrowfor42/MinidoracatPackThrow/`
 2. **兩處都要查。** 例如伺服器叫 `coop`，把兩處現有的 `MP_coop/` 分開照原路徑封存，連同同一時間點的世界、伺服器設定及相關交易、車權資料一起備份到遊戲目錄外。保留所有桶檔的 a、b 兩份及索引，記下不存在的目錄。升級後同名檔優先讀新位置；未改寫的檔仍可能只在舊位置，讀取不會搬檔。
-3. 還原前先另存現況。在乾淨的隔離目錄按原位置還原整套備份，不合併、不覆蓋殘檔、不刪新檔讓舊資料重現。重開後用管理面板比對編號、狀態和歷史，再重開一次確認。若報損毀、同代內容衝突或舊位置反而較新，先停用並核對備份，不要自行挑一份。退回舊版請用升級前整套備份，先核對升級後的收放和交易。
+3. 還原前先另存現況。在乾淨的隔離目錄按原位置還原整套備份，不合併、不覆蓋殘檔、不刪新檔讓舊資料重現。重開後用管理面板比對編號、狀態和歷史，再重開一次確認。若報損毀、同代內容衝突或舊位置反而較新，先停用並核對備份，不要自行挑一份。log 若寫著 `index.json recorded a newer generation`：那一組最新的紀錄檔在確認寫入後才壞掉或不見，補回那份檔；確定要接受較舊那份時，在新舊兩處都刪掉 `index.json` 再重開（索引會從紀錄重建）。退回舊版請用升級前整套備份，先核對升級後的收放和交易。
 
 - 用 Minidoracat Cleaner 時，把七種裝了車的膠囊 `MinidoracatPackThrow.LoadedCapsuleCartoon`、`LoadedCapsuleReal`、`LoadedCapsuleDust`、`LoadedCapsuleSteam`、`LoadedCapsuleSciFi`、`LoadedCapsuleMagic`、`LoadedCapsuleShock`，以及四個裝了動物的帕魯球 `MinidoracatPackThrow.LoadedSphereBasic`、`LoadedSphereMega`、`LoadedSphereGiga`、`LoadedSphereLegend` 加進「物品保護清單」（ProtectList），地上裝了東西的膠囊與帕魯球就不會被清掉。
 - 物品 ID：空膠囊 `MinidoracatPackThrow.Capsule<款式>`（上架、發放用）、裝了車的膠囊 `MinidoracatPackThrow.LoadedCapsule<款式>`、空帕魯球 `MinidoracatPackThrow.Sphere<等級>`、裝了動物的帕魯球 `MinidoracatPackThrow.LoadedSphere<等級>`（裝了東西的都不能用求購單收、不能賣給商店）；款式是 `Cartoon`、`Real`、`Dust`、`Steam`、`SciFi`、`Magic`、`Shock`，等級是 `Basic`、`Mega`、`Giga`、`Legend`。

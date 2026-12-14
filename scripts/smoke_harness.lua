@@ -245,6 +245,7 @@ local WHITELIST = { ini = true, cfg = true, txt = true, log = true, json = true 
 function getFileWriter(path, _, append)
     if path:find("%.%.") or not WHITELIST[path:match("%.(%w+)$") or ""] then return nil end
     local buf = append and files[path] or ""
+    if not append then files[path] = "" end -- FileOutputStream truncates on open (ModStorage.java:180)
     return {
         write = function(_, s) buf = buf .. s end,
         close = function()
@@ -259,6 +260,7 @@ function getFileReader(path, _)
     local lines, i = {}, 0
     for line in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
     if text:sub(-1) == "\n" then lines[#lines] = nil end
+    if text == "" then lines = {} end -- BufferedReader: an empty file's first readLine is null
     return {
         readLine = function() i = i + 1; return lines[i] end,
         close = function() end,
@@ -1559,9 +1561,9 @@ do
             return { state = "PACKED", settled = true, note = note, history = { { t = 123, ev = "PACKED" } } }
         end
         local a, b, idx = Store.path(5, "a"), Store.path(5, "b"), Index.file()
-        old[Store.path(6, "a")] = ""
-        check(select(2, Store.write(6, packed("bad"))) == "CORRUPT" and old[Store.path(6, "a")] == "",
-            "孤立零長檔不當空桶")
+        old[Store.path(6, "a")] = "garbage"
+        check(select(2, Store.write(6, packed("bad"))) == "CORRUPT" and old[Store.path(6, "a")] == "garbage",
+            "孤立的不明內容不當空桶")
         Store.write(5, packed("legacy"))
         Store.write(261, packed("other"))
         Index.flush(nowMs)
@@ -1626,7 +1628,7 @@ do
         blocked("最新完整 B4 讀到一半回零值，不可誤認為截尾、從 A3 覆寫")
         interrupt = nil
         new[b] = ""
-        blocked("零長新檔遮住舊檔")
+        blocked("已提交的 B4 變零長（索引記 4）")
         new[b] = savedB .. "\n\n"
         blocked("完整尾碼後多空行不退回上一代")
         new[b] = savedB:gsub("END 4 2", "END 4 ?")
@@ -1657,7 +1659,8 @@ do
         blocked("可見的私有 A1 落後於舊 B2，不用 B2 蓋掉 A")
         new[a] = ""
         boot()
-        check(Store.headGen(5) == nil and Index.page({}, 1).total == 0, "舊側代數符合，但另一側零長：面板不可列舊索引")
+        check(Store.headGen(5) == nil and Index.page({}, 1).total == 2 and Store.gen(5) == 2 and rawget(new, a) == "",
+            "私有零長 a＋舊 B2（索引 2）：退回 B2、不動檔")
         new[a], new[b] = "MVC1 4294967297\nEND 4294967297 0", "MVC1 4294967296\nEND 4294967296 0"
         boot()
         check(Store.gen(5) == 4294967297, "大代數照樣區分奇偶")
@@ -1694,6 +1697,127 @@ do
                 "合法空桶不復活舊資料，重開 " .. pass)
         end
         check(old[a] == originalA and old[b] == originalB and old[idx] == originalIndex, "舊根未改動")
+        files = {}
+        fakeModStorage.install()
+        boot()
+    end)();
+    (function()
+        print("Store / Index：沒寫完的那份只在索引沒記過更新的代數時才退回（零長、失尾、孤立首寫、封桶與面板）")
+        local P, L, failWrites, unreadable = {}, {}, false, nil -- private root, legacy (Lua/) root
+        local function see(p) if P[p] ~= nil then return P[p] end return L[p] end
+        local disk = {
+            reader = function(_, p)
+                local t = see(p)
+                if not t or p == unreadable then return nil end
+                local lines, i = {}, 0
+                if t ~= "" then for l in (t .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end end
+                return { readLine = function() i = i + 1; return lines[i] end, close = function() end }
+            end,
+            writer = function(_, p)
+                P[p] = ""
+                local buf = ""
+                return { write = function(_, s) buf = buf .. s end, close = function() if not failWrites then P[p] = buf end end }
+            end,
+            exists = function(_, p) return see(p) ~= nil end,
+        }
+        function getModStorage() return disk end
+        local pp, lp = fakeModStorage.PREFIX, "C:/test/Lua/"
+        function fileExists(path)
+            if path:sub(1, #pp) == pp then return P[path:sub(#pp + 1)] ~= nil end
+            if path:sub(1, #lp) == lp then return L[path:sub(#lp + 1)] ~= nil end
+            return false
+        end
+        local function boot() Store._resetForTests(); Index._resetForTests() end
+        local function wipe() P, L = {}, {}; boot() end
+        local DAY, T = 86400000, 0
+        local function flush() T = T + 10000; Index.flush(T) end
+        local function rec(state, settled, note) return { state = state, settled = settled, note = note, history = { { t = 123, ev = state } } } end
+        local function noEND(s) return (s:gsub("\nEND [^\n]*$", "")) end
+        local function why(...) return (select(2, ...)) end
+        local a, b = Store.path(5, "a"), Store.path(5, "b")
+
+        -- the committed successor loses its footer; the index kept the proof
+        wipe()
+        local idx = Index.file()
+        Store.write(5, rec("UNPACKED", true)); Store.write(261, rec("VOID"))
+        local sus = rec("UNPACKED", nil); sus.history[2] = { t = 124, ev = "SUSPECT" }
+        Store.write(5, sus); flush()
+        local fullA, fullB, fullIdx = P[a], P[b], P[idx]
+        P[a] = noEND(fullA)
+        local cutA = P[a]
+        boot(); Index.prune(40 * DAY, 30, 256)
+        check(why(Store.read(5)) == "CORRUPT" and P[a] == cutA and P[b] == fullB, "已提交 A3 失尾＋索引記 3：封桶，清理不刪、兩側位元組不變")
+        check(Index.page({}, 1).total == 0, "封桶的列不出現在面板")
+        flush(); boot()
+        check(why(Store.write(517, rec("PACKED", true))) == "CORRUPT" and P[a] == cutA and Json.decode(P[idx]).gens[5] == -3,
+            "flush＋重開後仍封（索引留 -3），寫入不覆寫")
+        P[a] = fullA; boot()
+        check(Store.read(5) and #Store.read(5).history == 2 and Index.page({}, 1).total == 2 and Store.gen(5) == 3,
+            "補回完整 A3：重開自動解封、列回來")
+        P[a] = cutA; boot(); Store.read(5); flush(); P[idx] = nil; boot()
+        check(Store.read(5) and #Store.read(5).history == 1 and Store.gen(5) == 2, "刪 index.json＝接受較舊那份：退回 B2")
+        P[a], P[b], P[idx] = cutA, fullB, fullIdx; boot()
+        check(why(Store.write(517, rec("PACKED", true))) == "CORRUPT" and P[a] == cutA, "開服第一個動作就是寫入：照樣先看索引、不覆寫")
+
+        -- a write that really was interrupted: the index never recorded it
+        wipe(); Store.write(5, rec("PACKED", true, "v1")); Store.write(5, rec("PACKED", true, "v2")); flush()
+        P[a] = 'MVC1 3\n5 {"state":"PACK'; boot()
+        check(Store.read(5).note == "v2" and Store.gen(5) == 2 and Store.write(5, rec("PACKED", true, "v3")) and Store.gen(5) == 3,
+            "真的寫到一半（索引停在 2）：退回 B2，下一寫蓋掉")
+
+        -- disk full: opening truncated the side, nothing landed
+        local a6 = Store.path(6, "a")
+        wipe(); Store.write(6, rec("PACKED", true, "v1")); Store.write(6, rec("PACKED", true, "v2")); flush()
+        failWrites = true
+        local w = why(Store.write(6, rec("PACKED", true, "v3")))
+        failWrites = false
+        check(w == "WRITE_FAILED" and P[a6] == "" and Store.write(6, rec("PACKED", true, "v3")) and Store.gen(6) == 3,
+            "磁碟滿：當輪 WRITE_FAILED、留下零長，同場重試成功")
+        P[a6] = ""; boot()
+        check(Store.read(6) and Store.read(6).note == "v2" and Store.gen(6) == 2 and Index.page({}, 1).total == 1, "零長＋完整 B2（索引 2）：重開退回 B2")
+        check(Store.write(6, rec("PACKED", true, "v4")) and Store.gen(6) == 3 and P[a6]:find("^MVC1 3\n"), "下一寫落在零長那側")
+        flush(); P[a6] = ""; boot()
+        check(why(Store.read(6)) == "CORRUPT" and P[a6] == "" and Index.page({}, 1).total == 0, "已提交的 A3 變零長＋索引記 3：封桶")
+
+        -- orphans
+        wipe(); failWrites = true; Store.write(8, rec("PACKED", true)); failWrites = false; boot()
+        check(P[Store.path(8, "a")] == "" and Store.write(8, rec("PACKED", true)) and Store.gen(8) == 1, "新桶第一次寫入丟失（零長 a）：重開當空桶")
+        wipe(); P[Store.path(7, "a")] = 'MVC1 1\n7 {"state":"PACKED"'; boot()
+        check(Store.write(7, rec("PACKED", true)) and Store.gen(7) == 1, "孤立截尾 gen 1：當空桶")
+        wipe(); P[Store.path(7, "b")] = ""; boot()
+        check(why(Store.write(7, rec("PACKED", true))) == "CORRUPT" and P[Store.path(7, "b")] == "", "只有零長 b：不是首寫，拒寫")
+        wipe(); P[Store.path(7, "a")] = ""; P[Store.path(7, "b")] = ""; boot()
+        check(why(Store.write(7, rec("PACKED", true))) == "CORRUPT", "兩側都零長：拒寫")
+        wipe(); Store.write(7, rec("PACKED", true)); flush(); P[Store.path(7, "a")] = ""; boot()
+        check(why(Store.read(7)) == "CORRUPT", "孤立零長 a 但索引記過 gen 1：不當空桶")
+
+        -- two roots
+        wipe(); Store.write(7, rec("PACKED", true, "v1")); Store.write(7, rec("PACKED", true, "v2")); flush()
+        L, P = P, {}
+        local LA, LB = L[Store.path(7, "a")], L[Store.path(7, "b")]
+        boot(); failWrites = true; Store.write(7, rec("PACKED", true, "v3")); failWrites = false; boot()
+        check(P[Store.path(7, "a")] == "" and Store.read(7).note == "v2" and Store.gen(7) == 2, "升級後第一次私有寫入丟失（私有零長 a＋舊根 B2）：退回 B2")
+        check(Store.write(7, rec("PACKED", true, "v3")) and Store.gen(7) == 3 and L[Store.path(7, "a")] == LA and L[Store.path(7, "b")] == LB,
+            "下一寫成私有 A3，舊根位元組不變")
+        P = { [Store.path(7, "a")] = 'MVC1 3\n7 {"state":"PACK' }; boot()
+        check(Store.read(7).note == "v2" and Store.gen(7) == 2, "私有 A3 無 END＋舊根 B2：退回 B2")
+        P = {}; L[Store.path(7, "b")] = nil; L[Index.file()] = nil; P[Store.path(7, "a")] = ""; boot()
+        check(why(Store.write(7, rec("PACKED", true))) == "CORRUPT" and P[Store.path(7, "a")] == "", "私有零長 a 遮住舊根 A1、沒有 b、沒有索引：不當空桶")
+
+        -- blocked buckets and the admin panel
+        wipe(); Store.write(9, rec("PACKED", true)); flush(); boot(); Index.page({}, 1)
+        unreadable = Store.path(9, "a")
+        check(why(Store.read(9)) == "CORRUPT" and Index.page({}, 1).total == 0, "索引載入後才封桶：面板列同步消失")
+        flush(); unreadable = nil; boot()
+        check(Json.decode(P[Index.file()]).gens[9] == -1 and Index.page({}, 1).total == 1 and Store.read(9), "暫時性讀取失敗：重開後列自動回來")
+        P[Store.path(9, "a")] = "MVC1 1\n9 {broken\nEND 1 1"; boot()
+        check(why(Store.read(9)) == "CORRUPT" and Index.page({}, 1).total == 0, "先封桶（頭代數相符）後首次載入索引：不列舊列")
+        wipe(); Store.write(9, rec("VOID")); Store.write(265, rec("PACKED", true)); flush(); boot(); Index.page({}, 1)
+        unreadable = Store.path(9, "a"); Index.prune(40 * DAY, 30, 256); unreadable = nil
+        check(Index.page({}, 1).total == 0 and why(Store.read(265)) == "CORRUPT", "清理的改寫結果不明：封桶且面板不留未驗證的列")
+        wipe(); Store.write(5, rec("PACKED", true)); Store.write(5, rec("PACKED", true)); P[b] = ""; boot()
+        check(Store.headGen(5) == nil, "零長側的 headGen 回 nil（索引會整桶重讀）")
+
         files = {}
         fakeModStorage.install()
         boot()
@@ -1877,7 +2001,7 @@ do -- 桶檔、保留天數、最後看到：主程式的 local 已接近 200 �
         Store.write(id, { state = "PACKED", settled = true, note = "v2", history = {} })
         local side2 = headOf("a") == g1 + 1 and "a" or "b"
         files[Store.path(b, side2)] = files[Store.path(b, side2)]:gsub("\nEND [^\n]*$", "") -- 寫到一半當機：沒有結尾
-        Store._resetForTests()
+        Store._resetForTests(); M.Index._resetForTests() -- the index of this run saw v2 confirmed
         local back = Store.read(id)
         local genBack = Store.gen(b)
         Store.write(id, { state = "PACKED", settled = true, note = "v3\nEND 1 1", history = {} }) -- 換行要逸出：一筆一行
@@ -3600,7 +3724,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     local wild = live({ wild = true, square = spot })
     local broken = Store.path(Store.bucketOf(nextItemId + 1), "a")
     local saved = files[broken]
-    files[broken] = ""
+    files[broken] = "garbage"
     Store._resetForTests()
     local refused = Pack.packAnimal(packer, wild, { capsule = empty, typeId = "SphereBasic" })
     files[broken] = saved

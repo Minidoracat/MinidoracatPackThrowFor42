@@ -12,8 +12,10 @@
 --   MVC1 <gen>
 --   <capsuleId> <record json>          one line per record
 --   END <gen> <record count>
--- A write replaces the older side and is read back. Only a recognizable interrupted successor can fall back;
--- ambiguous or unreadable pairs stay untouched. Server Lua runs on one thread.
+-- A write replaces the older side and is read back. Opening a file truncates it, so an interrupted write leaves an
+-- empty side or one without its footer: the complete other side is used instead, unless the index recorded a newer
+-- generation for the bucket (Store.committed: that write was confirmed, the file was damaged later). Ambiguous or
+-- unreadable pairs stay untouched. Server Lua runs on one thread.
 --
 -- Global ModData (saved with the world, so it goes back with a world rollback; the files do not) keeps `ended`
 -- marks for unpacks: a stale record without its mark is newer than the world save (Guard.stale).
@@ -35,9 +37,9 @@ Store.MODDATA = "MinidoracatPackThrow"
 local pending = {} -- capsuleId -> ms when it settles; this server run only
 local status = {}  -- capsuleId -> { state, settled, sealed, seen } or false (no readable record); kept fresh
 local warned = {}  -- capsuleId -> true once its uncertain record was logged in this server run
-local buckets = {} -- bucket -> { gen, side } once looked at ({ corrupt = true } when no copy is complete)
+local buckets = {} -- bucket -> { gen, side } once looked at ({ corrupt = true } when no safe copy is known)
 local dir          -- resolved on first use: the world name is known once the game loaded
-local storage, privateRoot
+local storage, privateRoot, legacyRoot
 
 local function clean(s)
     s = string.gsub(tostring(s or ""), "[^%w%-_]", "_")
@@ -49,9 +51,10 @@ function Store.dir()
     if not dir then
         local world = getWorld():getWorld()
         local name = isServer() and ("MP_" .. clean(world)) or ("SP_" .. clean(getCore():getGameMode()) .. "_" .. clean(world))
-        dir = Store.ROOT .. name .. "/"
         storage = getModStorage()
         privateRoot = getMyDocumentFolder() .. "/mod_storage/" .. string.lower(M.MOD_ID) .. "/"
+        legacyRoot = getMyDocumentFolder() .. "/Lua/"
+        dir = Store.ROOT .. name .. "/"
     end
     return dir
 end
@@ -99,12 +102,14 @@ local function readFile(path, headOnly)
     return result
 end
 
+-- Whole file as one string; nil when it does not exist, false when it could not be read.
 function Store.readText(path)
     local lines = readFile(path, false)
     return lines and table.concat(lines, "\n")
 end
 
--- PrintWriter can fail silently, so pcall alone never confirms a commit.
+-- PrintWriter can fail silently, so pcall alone never confirms a commit. Returns ok, and whether the file may now
+-- hold something else (an error, or it could not be read back).
 function Store.writeText(path, text)
     local w = storage:writer(path)
     if not w then return false end
@@ -123,6 +128,7 @@ end
 local function readCopy(b, side, headOnly)
     local lines = readFile(Store.path(b, side), headOnly)
     if not lines then return lines end
+    if not headOnly and #lines == 0 then return { side = side } end -- empty: a write that never landed
     local gen = generation(headOnly and lines or lines[1])
     -- Kahlua's % casts the quotient to a Java int.
     if not gen or (gen - math.floor(gen / 2) * 2 == 1) ~= (side == "a") then return false end
@@ -165,11 +171,18 @@ local function decode(b, lines)
     return out
 end
 
-local function block(b)
+local function block(b, ...)
+    local why = ... -- optional reason; Kahlua does not pad missing parameters with nil
     buckets[b] = { corrupt = true }
-    M.log("bucket " .. b .. ": cannot establish a safe copy; check both storage roots before restarting")
+    M.log("bucket " .. b .. ": " .. (why or "cannot establish a safe copy; check both storage roots before restarting"))
+    if Store.onBlock then pcall(Store.onBlock, b) end
     return nil, "CORRUPT"
 end
+
+-- Highest generation the index saw confirmed for bucket b (0: no evidence). Only ever used to refuse a fall-back.
+local function committed(b) return Store.committed and Store.committed(b) or 0 end
+local NEWER = "index.json recorded a newer generation than the newest complete copy; restore the missing file, "
+    .. "or delete index.json (in both storage roots) to accept the older one"
 
 -- The index fast path and a full read must reject the same header conflicts.
 local function latest(b, headOnly)
@@ -177,9 +190,18 @@ local function latest(b, headOnly)
     if a == false or c == false then return false end
     if not a or not c then
         local single = a or c
-        if single and single.gen ~= 1 then return false end
-        return single
+        if not single then return nil end
+        if not single.gen then single.gen = single.side == "a" and 1 or 0 end
+        if single.gen ~= 1 then return false end
+        if headOnly or single.lines then return single end
+        -- an unfinished first write: an empty bucket, unless it hides a legacy file or the index saw it confirmed
+        local p = Store.path(b, "a")
+        if fileExists(privateRoot .. p) and fileExists(legacyRoot .. p) then return false end
+        if committed(b) > 0 then return false, NEWER end
+        return nil
     end
+    if not a.gen and not c.gen then return false end
+    if not a.gen then a.gen = c.gen + 1 elseif not c.gen then c.gen = a.gen + 1 end
     if a.gen < c.gen then a, c = c, a end
     if a.gen ~= c.gen + 1 then return false end
     -- A private write cannot precede the other, still-legacy side in an uninterrupted upgrade.
@@ -187,7 +209,9 @@ local function latest(b, headOnly)
         and not fileExists(privateRoot .. Store.path(b, a.side)) then return false end
     if headOnly then return a end
     if not c.lines then return false end
-    return a.lines and a or c
+    if a.lines then return a end
+    if committed(b) > c.gen then return false, NEWER end
+    return c
 end
 
 local function state(b)
@@ -196,8 +220,8 @@ local function state(b)
         if bk.corrupt then return nil, "CORRUPT" end
         return bk
     end
-    local a = latest(b, false)
-    if a == false then return block(b) end
+    local a, why = latest(b, false)
+    if a == false then return block(b, why) end
     -- Validate once, before any record in the bucket can be replaced or removed.
     local records = a and a.lines and decode(b, a.lines)
     if a and not records then return block(b) end
@@ -222,7 +246,7 @@ local function find(lines, capsuleId)
 end
 
 -- Writes bucket b with `changes` (capsuleId -> record json, or false to drop it) into the older copy and reads it
--- back. Returns true, or nil plus "CORRUPT" / "WRITE_FAILED" (getFileWriter swallows I/O errors).
+-- back. Returns true, or nil plus "CORRUPT" / "WRITE_FAILED" (the writer swallows I/O errors).
 local function rewrite(b, changes)
     local bk, why = state(b)
     if not bk then return nil, why end
@@ -369,9 +393,11 @@ function Store.gen(b)
     return bk and bk.gen
 end
 
--- Highest generation in the headers of bucket b's copies (first lines only). Completeness is checked when the bucket
--- is read; the index only uses this to see which buckets changed since its last flush.
+-- Highest generation in the headers of bucket b's copies (first lines only); nil when the headers conflict, a side is
+-- empty or unreadable, or the bucket is blocked. Completeness is checked when the bucket is read; the index only uses
+-- this to see which buckets changed since its last flush (nil always means "read it again").
 function Store.headGen(b)
+    if buckets[b] and buckets[b].corrupt then return nil end
     local copy = latest(b, true)
     if copy == false then return nil end
     return copy and copy.gen or 0

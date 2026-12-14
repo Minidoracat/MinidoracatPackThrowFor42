@@ -4,8 +4,8 @@
 [b]English summary[/b]
 [list]
 [*] Now supports Build 42.23.0 and requires 42.23.0 or later, in single player and multiplayer. Vehicles and animals packed on 42.22 still load after the update, with no files to move.
-[*] If a record is incomplete after an upgrade or a restore, packing and unpacking for that group of records pauses so an admin can check the backup, instead of overwriting the original data.
-[*] Cleaning up expired records double-checks first, so vehicles and animals still inside capsules or spheres are never removed.
+[*] If the server cannot tell which copy of a record is right after an upgrade or a restore, that group of records pauses until an admin checks the backup, instead of being overwritten.
+[*] Cleaning up expired records reads the records again first, so it does not remove vehicles and animals still inside capsules or spheres.
 [*] Server owners: after 42.23, records can be in two folders; stop the server and back them up and restore them together with the world save (see the guide).
 [/list]
 

@@ -3,7 +3,9 @@
 -- sends more than one page (sendServerCommand caps a packet at ~1 MB).
 -- The rows follow every Store read and write (Store.listeners). index.json also keeps each bucket's generation: on
 -- load only buckets whose files moved on since the last flush are read again (a crash between a record write and
--- the next flush). The index is derived data: a missing or broken file is rebuilt from every bucket.
+-- the next flush). The index is derived data: a missing or broken file is rebuilt from every bucket. Its generations
+-- are only recorded after a confirmed write, so Store refuses to fall back below one (Store.committed); deleting
+-- index.json removes that evidence and is the admin's way to accept an older copy.
 -- Retention (Index.prune): closed records older than the sandbox RecordRetentionDays leave their buckets.
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
@@ -116,7 +118,12 @@ local function reload(b)
     end
     for _, id in ipairs(stale) do rows[id], enc[id] = nil, nil end
     if not recs then
-        gens[b], order = nil, nil -- never present stale rows as verified, or skip this bucket after repair
+        -- Never present stale rows as verified. A negative generation keeps the proof of a confirmed write
+        -- (Store.committed) and never matches a header, so the bucket is read again on every load until it is repaired.
+        local g = gens[b]
+        g = g and g ~= 0 and -math.abs(g) or nil
+        if #stale > 0 or gens[b] ~= g then dirty = true end
+        gens[b], order = g, nil
         return false
     end
     for id, snap in pairs(recs) do rows[id], enc[id] = Index.row(id, snap), nil end
@@ -242,7 +249,7 @@ function Index.prune(now, days, maxBuckets)
                 local gone = Store.drop(candidates)
                 if #gone == 0 then skipped[b] = true end
                 for _, id in ipairs(gone) do rows[id], enc[id] = nil, nil end
-                gens[b] = Store.gen(b)
+                gens[b] = Store.gen(b) or gens[b]
                 dropped = dropped + #gone
             end
         else
@@ -338,6 +345,9 @@ function Index._resetForTests()
 end
 
 Store.listeners[#Store.listeners + 1] = Index.put
+-- Not wrapped in pcall: an error must fail the operation, not read as "no evidence".
+Store.committed = function(b) Index.load(); return math.abs(gens[b] or 0) end
+Store.onBlock = function(b) if rows then reload(b) end end
 Events.OnTickEvenPaused.Add(function() Index.flush(getTimestampMs()) end)
 
 return Index
