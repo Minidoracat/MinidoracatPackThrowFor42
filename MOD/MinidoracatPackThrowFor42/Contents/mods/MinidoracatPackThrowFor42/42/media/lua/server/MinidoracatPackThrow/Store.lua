@@ -182,7 +182,9 @@ end
 -- Highest generation the index saw confirmed for bucket b (0: no evidence). Only ever used to refuse a fall-back.
 local function committed(b) return Store.committed and Store.committed(b) or 0 end
 local NEWER = "index.json recorded a newer generation than the newest complete copy; restore the missing file, "
-    .. "or delete index.json (in both storage roots) to accept the older one"
+    .. "or delete index.json (in both storage roots; every bucket of this world loses this check) to accept the older one"
+local ORPHAN = "index.json recorded a write to this bucket but its only copy is incomplete; restore the missing file, "
+    .. "or delete index.json (in both storage roots; every bucket of this world loses this check) to start it empty"
 
 -- The index fast path and a full read must reject the same header conflicts.
 local function latest(b, headOnly)
@@ -197,7 +199,7 @@ local function latest(b, headOnly)
         -- an unfinished first write: an empty bucket, unless it hides a legacy file or the index saw it confirmed
         local p = Store.path(b, "a")
         if fileExists(privateRoot .. p) and fileExists(legacyRoot .. p) then return false end
-        if committed(b) > 0 then return false, NEWER end
+        if committed(b) > 0 then return false, ORPHAN end
         return nil
     end
     if not a.gen and not c.gen then return false end
@@ -221,6 +223,7 @@ local function state(b)
         return bk
     end
     local a, why = latest(b, false)
+    if buckets[b] then return state(b) end -- the index load behind Store.committed read (and maybe blocked) it already
     if a == false then return block(b, why) end
     -- Validate once, before any record in the bucket can be replaced or removed.
     local records = a and a.lines and decode(b, a.lines)

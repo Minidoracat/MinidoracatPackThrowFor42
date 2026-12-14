@@ -94,10 +94,15 @@ end
 -- Stores the row of a record just read or written (Store listener) and, after a write, the bucket's new generation.
 -- Loads first: a write that lands before anyone opened the panel must not leave index.json with the old state.
 function Index.put(capsuleId, snap, written)
+    local b = Store.bucketOf(capsuleId)
+    local confirmed = written and Store.gen(b)
     Index.load()
+    if not Store.gen(b) then -- blocked while the index loaded: no row, but keep the proof of this write
+        if confirmed then gens[b], dirty = -confirmed, true end
+        return
+    end
     if written then
-        local b = Store.bucketOf(capsuleId)
-        gens[b] = Store.gen(b)
+        gens[b] = confirmed
         dirty = true
     end
     local row = Index.row(capsuleId, snap)
@@ -151,7 +156,10 @@ function Index.load()
         end
         if not dirty then
             for b, g in pairs(data.gens) do
-                if type(b) == "number" and type(g) == "number" then gens[b] = g end
+                -- A generation is a whole number below 1e14 (negative: a blocked bucket); anything else is no evidence.
+                if type(b) == "number" and type(g) == "number" and g == math.floor(g) and math.abs(g) < 1e14 then
+                    gens[b] = g
+                end
             end
         end
     elseif text ~= nil then

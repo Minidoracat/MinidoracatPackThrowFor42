@@ -1704,10 +1704,12 @@ do
     (function()
         print("Store / Index：沒寫完的那份只在索引沒記過更新的代數時才退回（零長、失尾、孤立首寫、封桶與面板）")
         local P, L, failWrites, unreadable = {}, {}, false, nil -- private root, legacy (Lua/) root
+        local failNext = {} -- path -> true: the next open of that file fails once (exists stays true)
         local function see(p) if P[p] ~= nil then return P[p] end return L[p] end
         local disk = {
             reader = function(_, p)
                 local t = see(p)
+                if failNext[p] then failNext[p] = nil; return nil end
                 if not t or p == unreadable then return nil end
                 local lines, i = {}, 0
                 if t ~= "" then for l in (t .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end end
@@ -1810,11 +1812,49 @@ do
         check(why(Store.read(9)) == "CORRUPT" and Index.page({}, 1).total == 0, "索引載入後才封桶：面板列同步消失")
         flush(); unreadable = nil; boot()
         check(Json.decode(P[Index.file()]).gens[9] == -1 and Index.page({}, 1).total == 1 and Store.read(9), "暫時性讀取失敗：重開後列自動回來")
+        flush()
+        check(Json.decode(P[Index.file()]).gens[9] == 1, "恢復後索引寫回 gens 1 與舊列")
         P[Store.path(9, "a")] = "MVC1 1\n9 {broken\nEND 1 1"; boot()
         check(why(Store.read(9)) == "CORRUPT" and Index.page({}, 1).total == 0, "先封桶（頭代數相符）後首次載入索引：不列舊列")
         wipe(); Store.write(9, rec("VOID")); Store.write(265, rec("PACKED", true)); flush(); boot(); Index.page({}, 1)
+        check(Store.gen(9) == 2, "清理前桶 9 已讀成 B2")
         unreadable = Store.path(9, "a"); Index.prune(40 * DAY, 30, 256); unreadable = nil
-        check(Index.page({}, 1).total == 0 and why(Store.read(265)) == "CORRUPT", "清理的改寫結果不明：封桶且面板不留未驗證的列")
+        flush()
+        check(P[Store.path(9, "a")]:find("^MVC1 3\n") and Index.page({}, 1).total == 0 and why(Store.read(265)) == "CORRUPT"
+            and Json.decode(P[Index.file()]).gens[9] == -2, "清理改寫 A3 後讀不回：封桶、面板不留列、索引留 -2")
+
+        -- the first index load happens inside a Store call and re-reads the same bucket
+        local realHead = Store.headGen
+        local function failAfterHead(bucket, path)
+            Store.headGen = function(x)
+                local r = realHead(x)
+                if x == bucket and path then failNext[path], path = true, nil end
+                return r
+            end
+        end
+        wipe(); Store.write(5, rec("PACKED", true)); Store.write(261, rec("PACKED", true)); flush()
+        P[a] = ""; boot(); failAfterHead(5, b)
+        local w517 = why(Store.write(517, rec("PACKED", true)))
+        Store.headGen = realHead
+        check(w517 == "CORRUPT" and P[a] == "" and Index.page({}, 1).total == 0, "首寫時索引載入重讀同桶失敗：外層不解封、不寫 A3")
+        flush()
+        check(Json.decode(P[Index.file()]).gens[5] == -2, "同場封桶後索引留 -2")
+        boot()
+        check(Store.read(5) and Store.gen(5) == 2 and Index.page({}, 1).total == 2, "讀取恢復後重開：退回 B2、列回來")
+        wipe(); Store.write(5, rec("PACKED", true)); Store.write(261, rec("PACKED", true)); flush(); boot(); failAfterHead(5, a)
+        local ok517 = Store.write(517, rec("PACKED", true))
+        Store.headGen = realHead
+        check(ok517 and Index.page({}, 1).total == 0, "寫入通知載入索引時同桶被封：不補回列")
+        flush()
+        check(Json.decode(P[Index.file()]).gens[5] == -3, "寫入通知期間封桶：索引留這次確認寫入的 -3")
+        boot()
+        check(Store.read(517) and Store.gen(5) == 3 and Index.page({}, 1).total == 3, "重開後 A3 讀得到、三列回來")
+
+        -- a generation in index.json that cannot be a real one is no evidence
+        wipe(); Store.write(5, rec("PACKED", true, "v1")); Store.write(5, rec("PACKED", true, "v2")); flush()
+        local fake = Json.decode(P[Index.file()]); fake.gens[5] = 2.5; P[Index.file()] = Json.encode(fake)
+        P[b] = noEND(P[b]); boot()
+        check(Store.read(5) and Store.read(5).note == "v1" and Store.gen(5) == 1, "索引代數 2.5 不算證據：照退回 A1")
         wipe(); Store.write(5, rec("PACKED", true)); Store.write(5, rec("PACKED", true)); P[b] = ""; boot()
         check(Store.headGen(5) == nil, "零長側的 headGen 回 nil（索引會整桶重讀）")
 
