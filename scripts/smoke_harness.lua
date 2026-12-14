@@ -241,8 +241,6 @@ function getOnlinePlayers() return javaList({}) end
 
 -- 假檔案系統：照 getFileWriter 的副檔名白名單（LuaManager.java:1035），且可植入「靜默丟寫」與「寫壞」
 local files, dropWrites, corruptWrites = {}, false, false
--- compat-4222: Stable 後移除舊版存在查詢，保留雙根測試的舊檔。
-function cacheFileExists(path) return files[path] ~= nil end
 local WHITELIST = { ini = true, cfg = true, txt = true, log = true, json = true }
 function getFileWriter(path, _, append)
     if path:find("%.%.") or not WHITELIST[path:match("%.(%w+)$") or ""] then return nil end
@@ -266,6 +264,20 @@ function getFileReader(path, _)
         close = function() end,
     }
 end
+-- 42.23 的 ModStorage（相對檔名）；預設只有私有根，雙根情境另換一份（全域：主程式區塊的 local 已到 200 上限）
+fakeModStorage = { PREFIX = "C:/test/mod_storage/minidoracatpackthrowfor42/" }
+fakeModStorage.disk = {
+    reader = function(_, path) return getFileReader(path, false) end,
+    writer = function(_, path) return getFileWriter(path, true, false) end,
+    exists = function(_, path) return files[path] ~= nil end,
+}
+function fakeModStorage.install()
+    local prefix = fakeModStorage.PREFIX
+    function getModStorage() return fakeModStorage.disk end
+    function getMyDocumentFolder() return "C:/test" end
+    function fileExists(path) return path:sub(1, #prefix) == prefix and files[path:sub(#prefix + 1)] ~= nil end
+end
+fakeModStorage.install()
 
 -- ===== 載入受測程式碼 =====
 local loaded = {}
@@ -1535,8 +1547,10 @@ local Index, Query, AdminCommands, Loot = M.Index, M.Query, M.AdminCommands, M.L
 
 do
     (function()
-        print("Store / Index：42.22.2 舊根 → RC4 逐檔回讀，索引不是刪除憑據")
+        print("Store / Index：42.22.2 舊根 → 42.23 逐檔回讀，索引不是刪除憑據")
         local old, new, unreadable, interrupt = files, {}, nil, nil
+        -- 升級前：只有 42.22 寫在舊根的檔，私有根什麼都沒有
+        function fileExists() return false end
         local function boot()
             Store._resetForTests()
             Index._resetForTests()
@@ -1552,8 +1566,7 @@ do
         Store.write(261, packed("other"))
         Index.flush(nowMs)
         local originalA, originalB, originalIndex = old[a], old[b], old[idx]
-        local prefix = "C:/test/mod_storage/minidoracatpackthrowfor42/"
-        function getMyDocumentFolder() return "C:/test" end
+        local prefix = fakeModStorage.PREFIX
         function fileExists(path) return path:sub(1, #prefix) == prefix and rawget(new, path:sub(#prefix + 1)) ~= nil end
         local view = setmetatable(new, { __index = old })
         local disk = {
@@ -1681,7 +1694,8 @@ do
                 "合法空桶不復活舊資料，重開 " .. pass)
         end
         check(old[a] == originalA and old[b] == originalB and old[idx] == originalIndex, "舊根未改動")
-        files, getModStorage, getMyDocumentFolder, fileExists = {}, nil, nil, nil
+        files = {}
+        fakeModStorage.install()
         boot()
     end)()
 end

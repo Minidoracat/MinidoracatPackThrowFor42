@@ -4,8 +4,8 @@
 -- Every change that touched vehicles.db is marked `settled` SETTLE_MS later. A record without it that is not
 -- pending in this server run was cut short by a crash: "uncertain", unpack refuses it until an admin resolves it.
 --
--- MinidoracatPackThrow/<world>/ (Store.dir) is relative to the mod's storage (42.22: Lua). Each filename resolves
--- separately: an upgraded world can have one side in each root. Never delete a file to expose an older record.
+-- MinidoracatPackThrow/<world>/ (Store.dir) is relative to the mod's storage; files 42.22 wrote under Lua/ are still
+-- read per filename, so an upgraded world can have one side in each root. Never delete a file to expose an older record.
 -- Records live in BUCKETS fixed bucket files
 -- (capsule id mod BUCKETS) and dropping a record means writing its bucket without it. Each bucket has two copies,
 -- b<NNN>a.txt and b<NNN>b.txt, written in turn:
@@ -50,18 +50,8 @@ function Store.dir()
         local world = getWorld():getWorld()
         local name = isServer() and ("MP_" .. clean(world)) or ("SP_" .. clean(getCore():getGameMode()) .. "_" .. clean(world))
         dir = Store.ROOT .. name .. "/"
-        if getModStorage ~= nil then
-            storage = getModStorage()
-            privateRoot = getMyDocumentFolder() .. "/mod_storage/" .. string.lower(M.MOD_ID) .. "/"
-        -- compat-4222: Stable 後刪 else 與版本判斷，保留 getModStorage 和逐檔舊資料回讀。
-        else
-            privateRoot = nil
-            storage = {
-                reader = function(_, path) return getFileReader(path, false) end,
-                writer = function(_, path) return getFileWriter(path, true, false) end,
-                exists = function(_, path) return cacheFileExists(path) end,
-            }
-        end
+        storage = getModStorage()
+        privateRoot = getMyDocumentFolder() .. "/mod_storage/" .. string.lower(M.MOD_ID) .. "/"
     end
     return dir
 end
@@ -96,7 +86,7 @@ local function linesOf(r, headOnly)
     end
 end
 
--- nil means confirmed absent. Both engines can also return a nil reader for an existing file.
+-- nil means confirmed absent. The reader can also be nil for an existing file.
 local function readFile(path, headOnly)
     local r = storage:reader(path)
     if not r then
@@ -193,7 +183,7 @@ local function latest(b, headOnly)
     if a.gen < c.gen then a, c = c, a end
     if a.gen ~= c.gen + 1 then return false end
     -- A private write cannot precede the other, still-legacy side in an uninterrupted upgrade.
-    if privateRoot and fileExists(privateRoot .. Store.path(b, c.side))
+    if fileExists(privateRoot .. Store.path(b, c.side))
         and not fileExists(privateRoot .. Store.path(b, a.side)) then return false end
     if headOnly then return a end
     if not c.lines then return false end
