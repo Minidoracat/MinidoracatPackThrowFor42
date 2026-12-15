@@ -211,7 +211,7 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [list]
 [*] [b]When[/b]: heavy cargo can make a capsule too heavy to pick up, and so too heavy to throw (not a capsule packed after the server turned "Capsule weight includes cargo" off).
 [*] [b]How[/b]: right-click the capsule on the ground (in the world or the loot window) and choose "Press the Button". Your character walks to the capsule and the same landing cursor appears; left-click to press, right-click to cancel.
-[*] [b]Where the vehicle appears[/b]: within about 3 tiles of the capsule.
+[*] [b]Where the vehicle appears[/b]: normally within 3 tiles of the capsule. Only vehicles whose outline always covers every spot you could stand on get more room: half the outline's length plus 1 tile, up to 8 tiles. Beyond 3 tiles, keep the line from the capsule to the target clear of walls, windows and closed doors. Your character steps outside the outline before pressing. If there's no path, the capsule stays put.
 [*] [b]Cargo[/b]: goes back into the vehicle as usual.
 [/list]
 [h3]When there is no room[/h3]
@@ -480,7 +480,7 @@ Records that are unconfirmed after a crash need "I checked on site" ticked first
 [h3]Restore rules[/h3]
 [list]
 [*] [b]The cargo doesn't come back[/b]: the cargo lived inside the capsule and is gone with it. The record lists the cargo types and counts; whether to hand anything out is up to the admin, and you can leave a note (for example "replaced the water bottles").
-[*] [b]Never an extra vehicle[/b]: restoring makes the original capsule void at the same time, so it can't be unpacked even if it turns up later.
+[*] [b]Still have the original capsule? Try "Press the Button" first[/b]: once an admin confirms a vehicle restore, the original capsule stops working and any cargo left inside becomes inaccessible. No confirmation, no vehicle restore.
 [*] [b]Refused if the vehicle exists[/b]: if the server can find the recorded vehicle in the world, the restore is refused.
 [*] [b]Not while trading[/b]: a capsule that is listed or up for auction in the Economy Center can't be restored; the seller cancels the listing first, or the auction ends. A sold capsule still waiting for Vehicle Manager to move its claim to the buyer can be restored; the vehicle comes back claimed by the seller.
 [*] [b]Someone else's safehouse[/b]: a restore onto a spot in someone else's safehouse is refused ("The chosen spot is in someone else's safehouse. Pick another one."); admins with the vanilla safehouse permission are exempt.
@@ -532,7 +532,7 @@ Select the record, check on site, tick "I checked on site", then press:
 [*] [b]Throw to capture[/b]: a target that moves more than a square away from where you aimed between release and landing is missed; an empty capsule only takes vehicles and an empty Pal Sphere only animals, so with both at the spot each takes its own.
 [*] [b]Animal timers[/b]: time stands still in a Pal Sphere; after release the milking and petting intervals, the eggs laid that day and breeding cooldowns start over, and a wild animal's herd is not kept.
 [*] [b]Animal coat (multiplayer)[/b]: vanilla lets each player's game pick the pattern, so after release different players may see different patterns.
-[*] [b]Where it unpacks or appears[/b]: vehicles not indoors; a thrown capsule must land within about 8 tiles and in sight, and a pressed one puts the vehicle within about 3 tiles of the capsule. A released animal appears next to you (the square you face first, indoors is fine), and not while you are in a vehicle.
+[*] [b]Where it unpacks or appears[/b]: vehicles can't unpack indoors. A thrown capsule must land within about 8 tiles and in sight. Pressing the button normally places the vehicle within 3 tiles of the capsule, up to 8 for oversized vehicles. A released animal appears next to you (the square you face first, indoors is fine), and not while you are in a vehicle.
 [*] [b]Vehicle mod removed[/b]: capsules holding its vehicles can't unpack (the tooltip says the server doesn't have this vehicle type); they work again once the vehicle mod is back.
 [*] [b]Economy Center[/b]: loaded capsules can only be listed or auctioned: buy requests can't take them and the shop doesn't buy them, and a capsule whose cargo holds something the Economy Center can't carry has to be unpacked first. A vehicle claimed in Vehicle Manager can only be listed by its owner, and the claim moves to the buyer. A recent Minidoracat Economy is needed; older versions refuse loaded capsules.
 [*] [b]Capsule and Pal Sphere name[/b]: "Type: vehicle" or "Tier: animal" appears once the inventory or loot window lists it; Economy Center lists title it with the item's own name (for example "Steam Capsule (Loaded)" or "Mega Sphere (Loaded)") and put the vehicle or animal on the next line.

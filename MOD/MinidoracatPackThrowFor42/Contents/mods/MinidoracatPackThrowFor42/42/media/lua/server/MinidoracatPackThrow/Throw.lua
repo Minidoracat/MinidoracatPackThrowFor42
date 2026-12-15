@@ -10,6 +10,7 @@ if isClient() then return end
 require "MinidoracatPackThrow/Core"
 require "MinidoracatPackThrow/Rules"
 require "MinidoracatPackThrow/Footprint"
+require "MinidoracatPackThrow/Press"
 require "MinidoracatPackThrow/Store"
 require "MinidoracatPackThrow/Unpack"
 require "MinidoracatPackThrow/Pack"
@@ -61,8 +62,7 @@ local function dropAt(player, capsule, sq)
 end
 
 -- SAFEHOUSE when the ground the record needs at (x, y, z) (the vehicle's body facing dir, the animal's square) touches
--- a safehouse this player may not, else nil. Throw and press ask before they schedule a landing (the capsule stays
--- put) and the landing asks again. No record, or no such vehicle type: nil (the landing refuses those anyway).
+-- a safehouse this player may not, else nil. Press.check covers the ground capsule as well as the vehicle.
 function Throw.safehouse(player, snap, x, y, z, dir)
     if type(snap) ~= "table" then return nil end
     local box
@@ -70,7 +70,7 @@ function Throw.safehouse(player, snap, x, y, z, dir)
         box = select(2, Footprint.animalClear(x, y, z))
     else
         local sc = getScriptManager():getVehicle(snap.script)
-        box = sc and select(2, Footprint.clear(sc, x, y, z, dir))
+        box = sc and select(2, Footprint.clear(sc, x, y, z, dir, nil))
     end
     return box and Rules.safehouseWhyNot(player, box, z) or nil
 end
@@ -127,7 +127,11 @@ function Throw.land(p)
     local capsule = Unpack.findCapsule(player, p.capsuleId)
     -- thrown and released ones must still be on the player (the bag may have left, or Guard put it back among a
     -- capsule's cargo, while it flew); only a pressed one lies on the ground
-    if capsule and p.mode ~= "press" and not M.carries(player, capsule) then capsule = nil end
+    if p.mode == "press" then
+        if not p.ground or M.Press.ground(capsule) ~= p.ground or capsule:getWorldItem() ~= p.world then capsule = nil end
+    elseif capsule and not M.carries(player, capsule) then
+        capsule = nil
+    end
     local t = capsule and M.typeOf(capsule) -- read now: a good unpack removes the capsule
     local sq = getCell():getGridSquare(p.x, p.y, p.z)
     if not capsule then
@@ -136,13 +140,22 @@ function Throw.land(p)
         local snap = Store.read(p.capsuleId)
         local usable = snap and snap.state == "PACKED" and not Store.uncertain(p.capsuleId, snap)
         local reason
-        if usable then reason = Throw.safehouse(player, snap, p.x, p.y, p.z, p.dir) end
-        if reason then
-            res = { ok = false, why = reason }
-        elseif usable and snap.kind == "animal" then
-            reason = Footprint.animalClear(p.x, p.y, p.z)
+        if usable and p.mode == "press" then
+            local box
+            reason, box = M.Press.check(player, p.ground, snap, p.x, p.y, p.z, false)
+            -- Only a blocked landing should tell the player to pick a different spot.
+            if reason and (not box or reason == "SAFEHOUSE" or reason == "CAPSULE_SAFEHOUSE" or reason == "PRESS_STAND") then
+                res = { ok = false, why = reason }
+            end
         elseif usable then
-            reason = Footprint.clear(getScriptManager():getVehicle(snap.script), p.x, p.y, p.z, p.dir)
+            reason = Throw.safehouse(player, snap, p.x, p.y, p.z, p.dir)
+            if reason then
+                res = { ok = false, why = reason }
+            elseif snap.kind == "animal" then
+                reason = Footprint.animalClear(p.x, p.y, p.z)
+            else
+                reason = Footprint.clear(getScriptManager():getVehicle(snap.script), p.x, p.y, p.z, p.dir, nil)
+            end
         end
         if res then
             -- in someone else's safehouse: a thrown capsule falls at the thrower's feet (or stays on them: dropAt), a

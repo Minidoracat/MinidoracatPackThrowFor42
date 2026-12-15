@@ -7,6 +7,7 @@
 -- again (Footprint.lua, Rules.lua), so this is only what the player sees.
 require "MinidoracatPackThrow/Rules"
 require "MinidoracatPackThrow/Footprint"
+require "MinidoracatPackThrow/Press"
 require "MinidoracatPackThrow/Notify"
 require "TimedActions/ISThrowCapsuleAction"
 require "TimedActions/ISPressCapsuleAction"
@@ -85,14 +86,8 @@ function Cursor.openRestore(player, rec, home, onDone)
     return cursor
 end
 
--- Where the capsule starts from: the thrower, or the pressed capsule's square.
+-- A throw or a restore faces away from the player. Press.check uses the ground item instead.
 function Cursor:origin()
-    if self.mode == "press" then
-        local wo = self.item:getWorldItem()
-        local sq = wo and wo:getSquare()
-        if not sq then return nil end
-        return sq:getX() + 0.5, sq:getY() + 0.5, sq:getZ(), Rules.PRESS_RANGE, false
-    end
     local c = self.character
     if self.mode == "restore" then return c:getX(), c:getY(), c:getZ() end
     return c:getX(), c:getY(), c:getZ(), Rules.THROW_RANGE, true
@@ -141,9 +136,13 @@ function Cursor:judge(square)
     local rec = self.rec or infos[self.capsuleId]
     if rec == nil then return "LOADING" end
     if rec == false then return "NO_SNAPSHOT" end
-    local ox, oy, oz, range, sight = self:origin()
-    if not ox then return "NO_CAPSULE" end
     local x, y, z = square:getX(), square:getY(), square:getZ()
+    if self.mode == "press" then
+        local why
+        why, self.box, self.dir = M.Press.check(self.character, M.Press.ground(self.item), rec, x, y, z, true)
+        return why
+    end
+    local ox, oy, oz, range, sight = self:origin()
     self.dir = Footprint.dirOf(x - ox, y - oy)
     local clear, box
     if rec.kind == "animal" then
@@ -151,7 +150,7 @@ function Cursor:judge(square)
     else
         local sc = getScriptManager():getVehicle(rec.script)
         if not sc then return "SCRIPT_MISSING" end
-        clear, box = Footprint.clear(sc, x, y, z, self.dir)
+        clear, box = Footprint.clear(sc, x, y, z, self.dir, nil)
     end
     self.box = box
     return (range and Footprint.reach(ox, oy, oz, x, y, z, range, sight))
@@ -289,20 +288,45 @@ function Cursor:create(x, y, z)
     Cursor.queue(self.character, self.item, self.mode, x, y, z, self.target)
 end
 
+local function pressFailed(why)
+    Notify.dialog(getText("IGUI_MinidoracatPackThrow_UnpackFailed"), Notify.reason(why, true, nil))
+end
+
+local pressSeq = 0
+-- Only a successful walk queues the press. The capsule, player or landing area may have changed on the way.
+local function queuePress(player, item, x, y, z)
+    local id, ground = item:getID(), M.Press.ground(item)
+    if not ground then return pressFailed("NO_CAPSULE") end
+    local world, t = item:getWorldItem(), M.typeOf(item)
+    local function start()
+        if item:getWorldItem() ~= world or world:getSquare() ~= ground then return pressFailed("NO_CAPSULE") end
+        if not (t and t.sphere) then
+            local why = M.Press.check(player, ground, infos[id], x, y, z, false)
+            if why then return pressFailed(why) end
+        end
+        pressSeq = pressSeq + 1
+        local action = ISPressCapsuleAction:new(player, id, x, y, z, pressSeq)
+        action.item, action.world, action.ground = item, world, ground
+        sendIntent(player, "press", id, { gx = ground:getX(), gy = ground:getY(), gz = ground:getZ(), seq = pressSeq })
+        ISTimedActionQueue.add(action)
+        return action
+    end
+    if t and t.sphere then return start() end -- server rejects a wrong item
+    local why, _, _, stand = M.Press.check(player, ground, infos[id], x, y, z, true)
+    if why then return pressFailed(why) end
+    if player:getCurrentSquare() == stand then return start() end
+    local walk = ISWalkToTimedAction:new(player, stand)
+    walk:setOnComplete(start)
+    ISTimedActionQueue.add(walk)
+    return walk
+end
+
 -- Queues the throw, the capture or the press (also used by E2E scenarios). The intent tells the server who really
 -- asked; a capture's intent also names its target ({ thing, animal }: what the cursor judged): the animal's online id
 -- or the vehicle id (SP: the action keeps the object, complete() runs on this very action).
 function Cursor.queue(player, item, mode, x, y, z, target)
     local id = item:getID()
-    if mode == "press" then
-        local wo = item:getWorldItem()
-        if wo and wo:getSquare() then luautils.walkAdj(player, wo:getSquare(), true) end -- normally already beside it
-        sendIntent(player, "press", id)
-        local action = ISPressCapsuleAction:new(player, id, x, y, z)
-        action.item = item
-        ISTimedActionQueue.add(action)
-        return action
-    end
+    if mode == "press" then return queuePress(player, item, x, y, z) end
     local capture
     if mode == "capture" and target then
         local kind = target.animal and "animal" or "vehicle"

@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Nimm zuerst das Seil ab",
     "IGUI_MinidoracatPackThrow_Why_WATER": "Wasser",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "im Safehouse eines anderen",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "die Kapsel liegt im Safehouse eines anderen",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "neben der Kapsel muss ein Feld außerhalb des Fahrzeugumrisses frei sein",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "die Stelle liegt im Safehouse eines anderen",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "dort ist kein Tier und kein Fahrzeug",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Fangen: %1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Eine leere %1 ist wieder in deinem Inventar.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Das Tier wurde nicht freigelassen",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Kapseln und Pal-Sphären in einer Tasche funktionieren jetzt direkt aus der Tasche: werfen, fangen und freilassen."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Wähle bei einer Kapsel am Boden Knopf drücken. Deine Figur macht Platz für große Anhänger samt Ladung."
 }

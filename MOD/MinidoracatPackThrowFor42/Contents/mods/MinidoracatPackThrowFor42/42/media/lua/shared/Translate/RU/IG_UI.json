@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Сначала снимите верёвку",
     "IGUI_MinidoracatPackThrow_Why_WATER": "вода",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "в чужом убежище",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "капсула в чужом убежище",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "оставьте рядом с капсулой свободную клетку за пределами контура машины",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "это место в чужом убежище",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "там нет ни животного, ни транспорта",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Поймать: %1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Пустая %1 вернулась в ваш инвентарь.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Животное не выпущено",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Капсулы и Пал-сферы в сумке теперь работают прямо из сумки: бросок, поимка и выпуск."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Выберите «Нажать кнопку» у капсулы на земле. Персонаж отойдёт в сторону, чтобы освободить место для большого прицепа с грузом."
 }

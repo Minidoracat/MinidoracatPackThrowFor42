@@ -33,11 +33,13 @@ function Footprint.box(x, y, dir, w, l)
     return { x1 = math.floor(x - ax), y1 = math.floor(y - ay), x2 = math.ceil(x + ax) - 1, y2 = math.ceil(y + ay) - 1 }
 end
 
-local function squareWhy(sq)
+local function squareWhy(sq, leaving)
     if not sq then return "UNLOADED" end
     if sq:getVehicleContainer() then return "VEHICLE" end
     local movers = sq:getMovingObjects()
-    if movers and movers:size() > 0 then return "PERSON" end
+    if movers and movers:size() > 0 and not (leaving and movers:size() == 1 and movers:get(0) == leaving) then
+        return "PERSON"
+    end
     if not sq:isFree(false) then
         if sq:HasTree() then return "TREE" end
         if not sq:has(IsoFlagType.solidfloor) then return "NO_FLOOR" end
@@ -48,11 +50,11 @@ end
 
 -- First reason the box is not clear, or nil. getSquare(x, y, z) -> IsoGridSquare or nil.
 -- Walls, fences, doors and windows between two squares of the box block too.
-function Footprint.blocked(getSquare, box, z)
+function Footprint.blocked(getSquare, box, z, leaving)
     for x = box.x1, box.x2 do
         for y = box.y1, box.y2 do
             local sq = getSquare(x, y, z)
-            local why = squareWhy(sq)
+            local why = squareWhy(sq, leaving)
             if why then return why, x, y end
             local east = x < box.x2 and getSquare(x + 1, y, z)
             local south = y < box.y2 and getSquare(x, y + 1, z)
@@ -65,7 +67,7 @@ end
 local function cellSquare(x, y, z) return getCell():getGridSquare(x, y, z) end
 
 -- Can a capsule sent from point (ox, oy, oz) land on square (x, y, z)? Reason or nil: TOO_FAR (range in tiles, same
--- floor only), NO_SIGHT (sight = the sender must see the square: throws do, a pressed capsule does not).
+-- floor only), NO_SIGHT (sight = the sender must see the square).
 function Footprint.reach(ox, oy, oz, x, y, z, range, sight)
     local dx, dy = x - ox, y - oy
     if math.floor(oz) ~= z or dx * dx + dy * dy > range * range then return "TOO_FAR" end
@@ -78,13 +80,13 @@ end
 
 -- Is the ground at (x, y, z) clear for the vehicle of `script` facing dir? Reason or nil (INDOORS, see squareWhy,
 -- WALL), then the box. Vehicles need the centre square outside (vehicle zones aside, IsoChunk.java:1254-1256).
-function Footprint.clear(script, x, y, z, dir)
+function Footprint.clear(script, x, y, z, dir, leaving)
     local w, l = Footprint.size(script)
     if not w then return "NO_SCRIPT" end
     local box = Footprint.box(x, y, dir, w, l)
     local centre = cellSquare(x, y, z)
     if centre and not centre:isOutside() then return "INDOORS", box end
-    return Footprint.blocked(cellSquare, box, z), box
+    return Footprint.blocked(cellSquare, box, z, leaving), box
 end
 
 -- The one square an animal lands on: loaded, not water (IsoAnimal.new skips its init there), not under a vehicle and

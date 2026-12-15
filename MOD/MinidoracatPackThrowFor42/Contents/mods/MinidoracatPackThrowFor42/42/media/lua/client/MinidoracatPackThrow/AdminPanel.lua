@@ -611,20 +611,43 @@ function Win:act(cmd, args)
     Panel.send(cmd, args)
 end
 
+-- The restore still targets the record the cursor was opened on (args.id): replies land and the detail refreshes
+-- while the cursor or the dialog is open.
+function Win:sameRecord(args)
+    local d, id = self.detail, tonumber(args.id)
+    return not self.busy and d ~= nil and d.ok == true and tonumber(d.id) == id and self.pickedId == id
+end
+
 -- args: the square and facing picked with the restore cursor (pickRestore); the dialog names that square.
+-- A vehicle restore is sent only from the dialog's confirm (issue #4: the old capsule and the cargo left in it are lost
+-- for good). Only an animal can skip confirmation when the UI library has no dialog.
 function Win:confirmRestore(args)
+    if not self:sameRecord(args) then return self:setMsg(U("RestoreStale", nil, nil, nil), "errorText") end
     local d = self.detail
-    if not d then return end
-    if not (Kit.CAPS.dialog and UI.Dialog) then return self:act("adminRestore", args) end
     local animal = d.kind == "animal"
+    local hasDialog = Kit.CAPS.dialog and UI.Dialog
+    if animal and not hasDialog then return self:act("adminRestore", args) end
     local title = U(animal and "RestoreAnimal" or "Restore")
-    self.dialog = UI.Dialog.show({ title = title, text = U(animal and "RestoreAnimalConfirm" or "RestoreConfirm",
-        Info.thingName(d), tostring(args.x), tostring(args.y)), theme = theme, confirmText = title,
-        cancelText = U("Cancel"),
-        onResult = function(ok)
-            self.dialog = nil
-            if ok then self:act("adminRestore", args) end
-        end })
+    local dlg, shown, res
+    if hasDialog then
+        local ask = U(animal and "RestoreAnimalConfirm" or "RestoreConfirm", Info.thingName(d), tostring(args.x),
+            tostring(args.y))
+        shown, res = pcall(UI.Dialog.show, { title = title, text = ask, theme = theme, confirmText = title,
+            cancelText = U("Cancel"),
+            onResult = function(ok)
+                if not dlg or self.dialog ~= dlg then return end
+                self.dialog = nil
+                if ok ~= true then return end
+                if not self:sameRecord(args) then return self:setMsg(U("RestoreStale", nil, nil, nil), "errorText") end
+                self:act("adminRestore", args)
+            end })
+    end
+    if not (shown and res) then
+        if hasDialog then M.log("restore dialog did not open: " .. tostring(res)) end
+        return self:setMsg(U("RestoreNoDialog", nil, nil, nil), "errorText")
+    end
+    dlg = res
+    self.dialog = dlg
 end
 
 -- "Restore vehicle": the panel steps aside while the admin places the vehicle with the ground cursor (green where it

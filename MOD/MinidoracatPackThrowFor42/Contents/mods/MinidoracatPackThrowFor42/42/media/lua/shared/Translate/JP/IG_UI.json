@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "先にロープを外してください",
     "IGUI_MinidoracatPackThrow_Why_WATER": "水の上です",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "他人のセーフハウスの中です",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "カプセルが他人のセーフハウス内にあります",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "カプセルのそばで、車両の枠の外に立てる場所を確保してください",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "その場所は他人のセーフハウスの中です",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "そこに動物も車両もいません",
     "IGUI_MinidoracatPackThrow_CaptureFits": "捕獲：%1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空の%1がインベントリに戻りました。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "動物を出せませんでした",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "投げて収納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "バッグの中のカプセルとパルスフィアが、メインインベントリに移さなくても使えるようになりました（投げる・捕獲・出す）。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "地面のカプセルで「ボタンを押す」を選ぶと、キャラクターが場所を空け、大型トレーラーを積み荷ごと展開できます。"
 }

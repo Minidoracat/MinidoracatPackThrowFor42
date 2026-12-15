@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Quita primero la cuerda",
     "IGUI_MinidoracatPackThrow_Why_WATER": "agua",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "en el refugio de otra persona",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "la cápsula está en el refugio de otra persona",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "deja espacio para estar junto a la cápsula, fuera del contorno del vehículo",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "el lugar está en el refugio de otra persona",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "ahí no hay ningún animal ni vehículo",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capturar: %1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Las cápsulas y Esferas Pal guardadas en una bolsa ahora se usan directamente desde ella: lanzar, capturar y liberar."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Elige Pulsar el botón en una cápsula en el suelo. Tu personaje se apartará para dejar sitio al remolque grande y su carga."
 }

@@ -2,7 +2,7 @@ require "TimedActions/ISBaseTimedAction"
 require "MinidoracatPackThrow/Core"
 
 -- Press the button of a loaded capsule lying on the ground (one too heavy to pick up): its vehicle appears at
--- (x, y, z), within Rules.PRESS_RANGE of the capsule. Passes the capsule by id: an item on the ground has no
+-- (x, y, z), within the range checked by Press.check. Passes the capsule by id: an item on the ground has no
 -- container the network can name. The client sends a "press" intent when it queues this; complete() runs on the
 -- server (SP: locally) and finds the capsule again (MinidoracatPackThrow.Play.press).
 ISPressCapsuleAction = ISBaseTimedAction:derive("ISPressCapsuleAction")
@@ -10,7 +10,7 @@ local M = MinidoracatPackThrow
 
 -- self.item (client only) is the capsule picked from the menu; the server looks it up by id in complete().
 function ISPressCapsuleAction:isValid()
-    return self.item == nil or self.item:getWorldItem() ~= nil
+    return self.item == nil or (self.item:getWorldItem() == self.world and self.world:getSquare() == self.ground)
 end
 
 function ISPressCapsuleAction:waitToStart()
@@ -31,7 +31,7 @@ function ISPressCapsuleAction:start()
 end
 
 function ISPressCapsuleAction:complete()
-    return M.Play.press(self.character, self.capsuleId, self.x, self.y, self.z)
+    return self:isValid() and M.Play.press(self.character, self.capsuleId, self.x, self.y, self.z, self.seq)
 end
 
 function ISPressCapsuleAction:getDuration()
@@ -40,9 +40,9 @@ function ISPressCapsuleAction:getDuration()
 end
 
 -- MP: the server rebuilds the action from these parameters (NetTimedAction.java:36-55).
-function ISPressCapsuleAction:new(character, capsuleId, x, y, z)
+function ISPressCapsuleAction:new(character, capsuleId, x, y, z, seq)
     local o = ISBaseTimedAction.new(self, character)
-    o.capsuleId = capsuleId
+    o.capsuleId, o.seq = capsuleId, seq
     o.x, o.y, o.z = x, y, z
     o.maxTime = o:getDuration()
     return o

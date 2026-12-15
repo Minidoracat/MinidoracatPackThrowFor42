@@ -227,11 +227,14 @@ function Menu.onRelease(player, item)
     return action
 end
 
--- Walk next to the capsule first, then pick the spot: the player then stands where the cursor can see them.
+-- Approach first. Once a landing is picked the player may need to step around the capsule.
 function Menu.onPress(player, item)
     local wo = item:getWorldItem()
     local sq = wo and wo:getSquare()
-    if not (sq and luautils.walkAdj(player, sq)) then return end
+    if not (sq and luautils.walkAdj(player, sq)) then
+        Notify.toast(Notify.reason(sq and "PRESS_STAND" or "NO_CAPSULE", true, nil), nil, true, nil)
+        return
+    end
     local queue = ISTimedActionQueue.getTimedActionQueue(player).queue
     local walk = queue[#queue]
     if walk and walk.Type == "ISWalkToTimedAction" then

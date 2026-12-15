@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Önce halatı çöz",
     "IGUI_MinidoracatPackThrow_Why_WATER": "su",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "başkasının sığınağında",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "kapsül başkasının sığınağında",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "kapsülün yanında, araç sınırlarının dışında duracak yer bırak",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "o nokta başkasının sığınağında",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "orada hayvan ya da araç yok",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Yakala: %1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Boş %1 envanterine geri döndü.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Hayvan serbest bırakılmadı",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Çantadaki kapsüller ve Pal Küreleri artık doğrudan çantadan kullanılabiliyor: fırlatma, yakalama ve serbest bırakma."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Yerdeki kapsülde Düğmeye bas seçeneğini seçin. Karakteriniz kenara çekilip büyük römorka ve yüküne yer açar."
 }

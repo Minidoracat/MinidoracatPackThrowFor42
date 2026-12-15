@@ -1187,16 +1187,18 @@ local function fakeSquare(x, y)
     function s:getZ() return 0 end
     function s:getVehicleContainer() return self.vehicle end
     function s:getMovingObjects() return javaList(self.movers or {}) end
-    function s:isFree() return self.free and self.floor and not self.tree end
+    function s:isFree(count) return self.free and self.floor and not self.tree and not (count and self.movers and #self.movers > 0) end
     function s:HasTree() return self.tree == true end
     function s:has(flag) return (flag == "solidfloor" and self.floor) or (flag == "water" and self.water == true) end
     function s:getAnimals() return javaList(self.animals or {}) end
     function s:getWorldObjects() return javaList({}) end
     function s:isOutside() return self.outside end
     function s:isBlockedTo(o)
-        if o.x == self.x + 1 then return self.wallE end
-        if o.y == self.y + 1 then return self.wallS end
-        return false
+        return (o.x == self.x + 1 and self.wallE) or (o.y == self.y + 1 and self.wallS)
+            or (o.x == self.x - 1 and o.wallE) or (o.y == self.y - 1 and o.wallS)
+    end
+    function s:canReachTo(o)
+        return math.abs(o.x - self.x) <= 1 and math.abs(o.y - self.y) <= 1 and not self:isBlockedTo(o)
     end
     loadedSquares[x .. "," .. y] = s
     return s
@@ -4357,9 +4359,9 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     local m = misses[missesBefore + 1] or {}
     check(#misses == missesBefore + 1 and m.id == l1.id and m.dropsBefore == 1,
         "落地被拒的丟出廣播 miss（帶那顆的編號、在掉到腳下之後）：飛行圖示馬上收；按按鈕被拒沒有飛行、不廣播")
-    check(pressSent.why == "SAFEHOUSE" and pressSent.dropped == nil and stranger.inv:getItemWithIDRecursiv(l2.id) == l2
+    check(pressSent.why == "NO_CAPSULE" and pressSent.dropped == nil and stranger.inv:getItemWithIDRecursiv(l2.id) == l2
         and Throw.safehouse(owner, Store.read(l2.id), 22, 31, 0, "E") == nil and Throw.safehouse(stranger, Store.read(l2.id), 12, 31, 0, "E") == nil,
-        "按按鈕放進別人的安全屋被拒、膠囊不動；屋主或安全屋外可以")
+        "背包裡的膠囊不能按、膠囊不動；屋主或安全屋外可以放")
     local l3 = animalRecord(stranger.inv:AddItem(instanceItem(Ball.loaded)))
     quiet = true
     Throw.land({ player = stranger, capsuleId = l3.id, x = 22, y = 31, z = 0, mode = "release", dir = "E" })
@@ -4580,8 +4582,8 @@ local function sphereCases() -- 獨立函式：主程式的 local 已接近 200 
     local throwSent = lastSent()
     local savedWorld = ball.getWorldItem
     ball.getWorldItem = function() return { getSquare = function() return sq(11, 10) end } end
-    clientCommand(M.MODULE, "intent", r, { kind = "press", id = ball.id })
-    local pressed = Play.press(r, ball.id, 12, 10, 0)
+    clientCommand(M.MODULE, "intent", r, { kind = "press", id = ball.id, seq = 1 })
+    local pressed = Play.press(r, ball.id, 12, 10, 0, 1)
     local pressSent = lastSent()
     ball.getWorldItem = savedWorld
     quiet = false
@@ -5117,6 +5119,15 @@ local function infoCases() -- 獨立函式：主程式的 local 已接近 200 �
     loadfile(MEDIA .. "/client/MinidoracatPackThrow/Menu.lua")()
     local Menu = M.Menu
     local function ball(id) return { getID = function() return id end, getName = function() return "SphereMega: doubled" end } end
+    do
+        local utils, toast, reason, msg = luautils, M.Notify.toast, M.Notify.reason
+        luautils = { walkAdj = function() return false end }
+        M.Notify.toast, M.Notify.reason = function(text) msg = text end, function(code) return code end
+        local wo = { getSquare = function() return sq(12, 10) end }
+        Menu.onPress(me, { getWorldItem = function() return wo end })
+        check(msg == "PRESS_STAND", "沒有走近膠囊的路時，提示要留站位而不是開啟落點游標")
+        luautils, M.Notify.toast, M.Notify.reason = utils, toast, reason
+    end
     do -- the release is queued alone: no vanilla transfer to the main inventory first (it may have no room: nothing happened)
         local savedQ, savedA, savedInv = ISTimedActionQueue, ISReleaseSphereAction, ISInventoryPaneContextMenu
         local queue, transfers, bagged = {}, 0, ball(507)
@@ -6041,6 +6052,225 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     end
     check(#missing == 0, "16 種語言都有 33 條各不相同的配方名、類別名、11 個製作難度選項與四個難度、製作分頁的字（"
         .. table.concat(missing, ",", 1, math.min(#missing, 12)) .. "）")
+end)() end
+
+print("Press：地上原件、車框外走位、距離與落地重驗（issue #4）")
+do (function()
+    local saved = { script = getScriptManager, online = getOnlinePlayers, los = LosUtil, houses = SafeHouse,
+        client = isClient, send = sendClientCommand, walk = ISWalkToTimedAction, queue = ISTimedActionQueue,
+        action = ISPressCapsuleAction, unpack = M.Unpack.unpack, fx = M.Fx.broadcast, reply = Play.send }
+    local function vehicle(w, l)
+        return { getExtents = function() return { x = function() return w end, z = function() return l end } end }
+    end
+    local scripts = { mil = vehicle(1.913 * 1.15, 8.3304 * 1.15), tesla = vehicle(1.18 * 1.82, 7.3314 * 1.82),
+        car = pickup, narrow = vehicle(1.7, 9), long = vehicle(2.2, 15) }
+    function getScriptManager() return { getVehicle = function(_, name) return scripts[name] end } end
+    local p, ground, pos = newPlayer("operator"), sq(15, 19)
+    local function move(s)
+        if pos then pos.movers = nil end
+        pos, s.movers = s, { p }
+    end
+    function p:getCurrentSquare() return pos end
+    function p:getX() return pos.x + 0.5 end
+    function p:getY() return pos.y + 0.5 end
+    function getOnlinePlayers() return javaList({ p }) end
+    local sight, collision, forbidden = "Clear", false
+    local ray
+    LosUtil = { lineClear = function() return sight end, lineClearCollide = function(x, y, z, gx, gy, gz, doors)
+        ray = { x, y, z, gx, gy, gz, doors }
+        return collision
+    end }
+    SafeHouse = { getSafehouseList = function() return javaList(forbidden and { 1 } or {}) end,
+        isSafehouseAllowInteract = function(s) return s ~= forbidden end }
+    local function judge(name, x, y, z)
+        return M.Press.check(p, ground, { script = name }, x, y, z or 0, true)
+    end
+    move(sq(16, 19))
+    local function greens(name, max)
+        local n = 0
+        for x = 15 - max, 16 + max do
+            for y = 19 - max, 20 + max do
+                if not judge(name, x, y) then n = n + 1 end
+            end
+        end
+        return n
+    end
+    check(greens("mil", 7) == 92 and greens("tesla", 8) == 128, "軍用拖車 92/156、Tesla 128/208 個落點有框外操作格")
+    check(greens("car", 4) == 20 and greens("narrow", 4) == 12 and judge("car", 18, 22) == "TOO_FAR",
+        "4×6 與 4×10 不放寬，原本 32 個落點分別保留 20、12 個")
+    check(judge("mil", 22, 22) == nil and judge("mil", 22, 23) == "TOO_FAR"
+        and judge("tesla", 23, 22) == nil and judge("long", 23, 23) == "TOO_FAR"
+        and judge("mil", 21.5, 19) == "TOO_FAR" and judge("mil", 22, 19, 1) == "TOO_FAR",
+        "半框長加 1 格，7／8 格不加半格容差，不收半格座標或別層")
+    sight = "Blocked"
+    check(judge("mil", 22, 19) == "NO_SIGHT" and judge("car", 18, 19) == nil, "超過 3 格才檢查視線")
+    for _, value in ipairs({ "ClearThroughWindow", "ClearThroughClosedDoor" }) do
+        sight = value
+        check(judge("mil", 22, 19) == "WALL", "新落點不能穿窗或關門：" .. value)
+    end
+    sight, collision = "Clear", true
+    check(judge("mil", 22, 19) == "WALL" and judge("mil", 9, 19) == "WALL", "看得穿但過不去的邊界，正反向都擋")
+    check(ray[1] == 9 and ray[2] == 19 and ray[3] == 0 and ray[4] == 15 and ray[5] == 19 and ray[6] == 0
+        and ray[7] == false, "碰撞線從落點回查原件格，不能忽略關門")
+    collision, forbidden = false, ground
+    check(judge("mil", 22, 19) == "CAPSULE_SAFEHOUSE", "車框外的原膠囊也要查安全屋")
+    forbidden, pos.movers = nil, { p, {} }
+    check(judge("mil", 22, 19) == "PERSON", "移開自己不會略過同格的人")
+    pos.movers = { p }
+    for y = 18, 20 do sq(14, y).wallE = true end
+    check(judge("mil", 21, 19) == "PRESS_STAND", "牆隔開全部框外鄰格時游標不放行")
+    for y = 18, 20 do sq(14, y).wallE = false end
+
+    local cap = instanceItem(M.TYPES[1].loaded)
+    local world = { getItem = function() return cap end, getSquare = function() return ground end }
+    local oldObjects = ground.getWorldObjects
+    function ground:getWorldObjects() return javaList({ world }) end
+    function cap:getWorldItem() return world end
+    for i = 1, 1300 do cap.inv:AddItem(instanceItem("Base.WaterBottle")) end
+    assert(Store.write(cap.id, { state = "PACKED", script = "mil", settled = true, packedBy = "operator", history = {} }))
+    local result, restored, queue, intent
+    Play.send = function(_, _, args) result = args end
+    M.Fx.broadcast = function() end
+    M.Unpack.unpack = function(_, item) restored = item; return { ok = true } end
+    local seq = 0
+    local function begin()
+        seq = seq + 1
+        clientCommand(M.MODULE, "intent", p, { kind = "press", id = cap.id, gx = 15, gy = 19, gz = 0, seq = seq })
+    end
+    local function press()
+        begin()
+        return Play.press(p, cap.id, 22, 19, 0, seq)
+    end
+    quiet = true
+    check(not press() and result.why == "PERSON", "伺服器不忽略還在車框裡的本人")
+    move(sq(13, 19))
+    check(not press() and result.why == "PRESS_STAND", "離原件 2 格不能按")
+    move(sq(14, 19))
+    local read = Store.read
+    Store.read = function() return nil, "CORRUPT" end
+    check(not press() and result.why == "CORRUPT", "伺服器讀取失敗要回報紀錄損毀，不能誤報找不到紀錄")
+    Store.read = read
+    local function replace()
+        world = { getItem = world.getItem, getSquare = world.getSquare }
+    end
+    begin()
+    replace()
+    check(not Play.press(p, cap.id, 22, 19, 0, seq) and result.why == "NO_CAPSULE", "動作中原地重放也不能按到新物件")
+    begin()
+    replace()
+    begin()
+    check(not Play.press(p, cap.id, 22, 19, 0, seq - 1) and Play.press(p, cap.id, 22, 19, 0, seq),
+        "取消後撿起再放下：舊動作不能消耗新意圖，重按一次即成功")
+    assert(table.remove(M.Throw.pending).world == world)
+    local function landAfter(change)
+        assert(press())
+        change()
+        M.Throw.land(table.remove(M.Throw.pending))
+        return not restored and (result.reason or result.why)
+    end
+    local edge = sq(27, 21)
+    check(landAfter(function() edge.movers = { {} } end) == "PERSON", "按完才有人進最外格，落地拒絕")
+    edge.movers = nil
+    check(landAfter(function() forbidden = edge end) == "SAFEHOUSE", "落地前車框角落變別人的安全屋，原件不動")
+    forbidden = nil
+    check(landAfter(function() forbidden = ground end) == "CAPSULE_SAFEHOUSE" and result.why == "CAPSULE_SAFEHOUSE",
+        "只有原件在別人的安全屋時，不能誤報落點")
+    forbidden = nil
+    check(landAfter(function() move(sq(13, 19)) end) == "PRESS_STAND" and result.why == "PRESS_STAND",
+        "動作後走遠，提示站位而非換落點")
+    move(sq(14, 19))
+    check(landAfter(function() sight = "Blocked" end) == "NO_SIGHT", "落地前視線改變也擋")
+    sight = "Clear"
+    local original = world
+    check(landAfter(function() world = nil; p.inv:AddItem(cap) end) == "NO_CAPSULE" and Store.read(cap.id).state == "PACKED",
+        "落地前被撿走，不展開背包裡的物品")
+    p.inv:DoRemoveItem(cap)
+    world = original
+    quiet = false
+
+    local cursor = M.ThrowCursor
+    cursor.onInfo({ capsuleId = cap.id, ok = true, script = "mil" })
+    isClient = function() return true end
+    sendClientCommand = function(_, _, _, args) intent = args end
+    ISWalkToTimedAction = { new = function(_, _, s)
+        return { location = s, setOnComplete = function(a, fn) a.done = fn end }
+    end }
+    ISPressCapsuleAction = { new = function(_, _, id, _, _, _, n) return { id = id, seq = n } end }
+    ISTimedActionQueue = { add = function(a) queue = a end }
+    move(sq(16, 19))
+    cursor.queue(p, cap, "press", 21, 19, 0)
+    check(queue.location == sq(14, 19) and not intent, "走到對側之前或尋路失敗時沒有按鈕意圖")
+    move(queue.location)
+    queue.done()
+    check(intent and intent.id == cap.id and queue.id == cap.id, "走到車框外才排動作與送意圖")
+    isClient = saved.client
+    clientCommand(M.MODULE, "intent", p, intent)
+    quiet = true
+    assert(Play.press(p, cap.id, 21, 19, 0, queue.seq))
+    M.Throw.land(table.remove(M.Throw.pending))
+    quiet = false
+    check(result.ok and restored == cap and cap.inv:getContentsWeight() == 1300,
+        "重 1300 的地面原件連同全部貨物交到還車入口，不搬進背包")
+    pos.movers, ground.getWorldObjects = nil, oldObjects
+    getScriptManager, getOnlinePlayers, LosUtil, SafeHouse = saved.script, saved.online, saved.los, saved.houses
+    sendClientCommand, ISWalkToTimedAction, ISTimedActionQueue = saved.send, saved.walk, saved.queue
+    ISPressCapsuleAction, M.Unpack.unpack, M.Fx.broadcast, Play.send = saved.action, saved.unpack, saved.fx, saved.reply
+end)() end
+
+do (function()
+    -- Exercise the panel's actual confirmation callbacks without constructing the other four tabs.
+    local kit = { ok = true, CAPS = {}, UI = {}, FH = 19 }
+    local event = { Add = function() end }
+    local env = setmetatable({
+        MinidoracatPackThrow = { UIKit = kit, Info = { thingName = function() return "Pickup" end }, log = function() end },
+        Events = { OnServerCommand = event, OnFillWorldObjectContextMenu = event },
+        require = function() end, ISPanel = { derive = function() return {} end }, PZAPI = false,
+    }, { __index = _G })
+    local panel = assert(loadfile(MEDIA .. "/client/MinidoracatPackThrow/AdminPanel.lua", "t", env))()
+    local win
+    for i = 1, math.huge do
+        local name, value = debug.getupvalue(panel.open, i)
+        if not name then break end
+        if name == "Win" then win = value; break end
+    end
+    local args, sent, callback, msg = { id = 81, x = 12, y = 10, z = 0 }, 0
+    local w = setmetatable({ pickedId = 81, detail = { id = 81, ok = true },
+        setMsg = function(_, text) msg = text end,
+        act = function(_, cmd, target)
+            assert(cmd == "adminRestore" and target == args)
+            sent = sent + 1
+        end }, assert(win))
+    w:confirmRestore(args)
+    check(sent == 0 and msg == panel.U("RestoreNoDialog"), "沒有確認框：車輛不補回，顯示原因")
+    w.detail.kind = "animal"
+    w:confirmRestore(args)
+    check(sent == 1, "動物沒有確認框時保留原本的補回方式")
+    w.detail.kind, sent, kit.CAPS.dialog = nil, 0, true
+    for _, show in ipairs({ function() error("dialog failure") end, function() return nil end }) do
+        msg, kit.UI.Dialog = nil, { show = show }
+        w:confirmRestore(args)
+        check(sent == 0 and msg == panel.U("RestoreNoDialog"), "開框失敗不會直接補空車")
+    end
+    kit.UI.Dialog.show = function(opts) callback = opts.onResult; return {} end
+    w:confirmRestore(args)
+    callback(false)
+    w:confirmRestore(args)
+    w.detail.id = 82
+    callback(true)
+    check(sent == 0 and msg == panel.U("RestoreStale"), "取消或切換紀錄後確認不會補車")
+    w.detail.id = 81
+    w:confirmRestore(args)
+    w.busy = true
+    callback(true)
+    w.busy = false
+    w:confirmRestore(args)
+    local stale = callback
+    w:confirmRestore(args)
+    stale(true)
+    check(sent == 0, "忙碌或被取代的確認框不能送出補回")
+    callback(true)
+    callback(true)
+    check(sent == 1, "本人確認當前紀錄後只補一次")
 end)() end
 
 print()

@@ -20,7 +20,7 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [olist]
 [*] Get empty capsules and Pal Spheres: loot mechanic shops, car supply stores, barns, pet stores and hunting lockers, or get them from an admin or the Economy Center; when the server turns crafting on, you can also make them from vanilla parts at a table
 [*] Park, turn the engine off and make sure nobody is inside, then right-click the vehicle and choose [b]Pack into Capsule[/b]; right-click a live animal, open its submenu and choose [b]Catch in Pal Sphere[/b]; or right-click an empty capsule or Pal Sphere in your inventory and choose [b]Throw to Capture[/b]
-[*] For a vehicle, right-click the capsule, choose [b]Throw Capsule[/b], pick a landing spot with the cursor and left-click; too heavy to pick up? Right-click it on the ground and choose [b]Press the Button[/b]
+[*] Choose [b]Throw Capsule[/b] and click a landing spot. Too heavy? Right-click the capsule on the ground, choose [b]Press the Button[/b] and click an open spot. Your character steps aside first.
 [*] For an animal, right-click the Pal Sphere holding it in your inventory and choose [b]Release[/b]; the animal appears right next to you
 [/olist]
 
@@ -33,12 +33,13 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [*] [b]Kept as they were[/b]: a vehicle's mods, condition and cargo, an animal's breed, age, genes and pregnancy
 [*] [b]Tooltip and 3D preview[/b]: hover a capsule or Pal Sphere to see a vehicle's condition or an animal's details, and spin a 3D view of a vehicle
 [*] [b]Safehouse protection[/b]: vehicles and animals in someone else's safehouse can't be packed, and nothing can be released there
-[*] [b]No copies, nothing lost[/b]: a crash or a rolled-back save never creates an extra vehicle, animal or cargo, and admins can trace a lost capsule and restore what it held
+[*] [b]Admin recovery[/b]: admins can trace and restore lost animals and vehicles, but not cargo.
 [/list]
 📖 [b]Packing vehicles, catching and releasing animals, throwing to capture, safehouses, server settings, admin recovery and FAQ:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820792446]Pack & Throw Mod Guide: Packing, Unpacking & Recovery[/url]
 
 [h2]🔗 All Minidoracat Mods[/h2]
 Browse the rest in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat collection[/url] and subscribe to what you need.
+Author's server: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE Server mod collection[/url] (hosted in Taiwan, pure PVE).
 
 [h2]💬 Feedback[/h2]
 [list]

@@ -90,7 +90,7 @@ function Admin.restore(admin, capsuleId, x, y, z, note, checked, dir)
         if snap.kind == "animal" then
             why, box = M.Footprint.animalClear(x, y, z or 0)
         else
-            why, box = M.Footprint.clear(sc, x, y, z or 0, dir)
+            why, box = M.Footprint.clear(sc, x, y, z or 0, dir, nil)
         end
         if why then return fail("PICK_BLOCKED") end
         if M.Rules.safehouseWhyNot(admin, box, z or 0) then return fail("SAFEHOUSE") end

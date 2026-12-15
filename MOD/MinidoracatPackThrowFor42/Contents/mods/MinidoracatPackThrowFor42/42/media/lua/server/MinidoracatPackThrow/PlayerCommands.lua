@@ -90,9 +90,23 @@ function Handlers.intent(player, args)
     end
     local list = liveIntents(player) or {}
     Play.intents[player:getUsername()] = list
-    if #list >= INTENTS_PER_PLAYER then table.remove(list, 1) end
-    list[#list + 1] = { kind = args.kind, id = id, type = M.TYPE_BY_ID[tostring(args.type)], cap = cap,
+    local intent = { kind = args.kind, id = id, type = M.TYPE_BY_ID[tostring(args.type)], cap = cap,
         exp = now() + INTENT_TTL_MS }
+    if args.kind == "press" then
+        -- Cancelling can leave the old world object pinned. Only the new action may consume its replacement.
+        if type(args.seq) ~= "number" then return end
+        intent.seq = args.seq
+        for i, old in ipairs(list) do
+            if old.kind == "press" and old.id == id then table.remove(list, i); break end
+        end
+        local item = M.Unpack.findCapsule(player, id)
+        local sq = M.Press.ground(item)
+        if sq and sq:getX() == args.gx and sq:getY() == args.gy and sq:getZ() == args.gz then
+            intent.world, intent.ground = item:getWorldItem(), sq
+        end
+    end
+    if #list >= INTENTS_PER_PLAYER then table.remove(list, 1) end
+    list[#list + 1] = intent
 end
 
 -- The vehicle script (or for an animal record kind "animal" and the animal's names) of a capsule the player holds or
@@ -264,26 +278,37 @@ function Play.throwStopped(action)
     refuse(player, "throw-stopped", "NO_CAPSULE", id)
 end
 
--- ISPressCapsuleAction complete: a capsule on the ground near the player; the vehicle lands within PRESS_RANGE of it.
-function Play.press(player, capsuleId, x, y, z)
-    if not Play.takeIntent(player, "press", capsuleId) then return refuse(player, "press", "NO_INTENT", capsuleId) end
-    local capsule = M.Unpack.findCapsule(player, capsuleId)
-    local wo = capsule and capsule:getWorldItem()
-    local sq = wo and wo:getSquare()
-    if not (sq and M.isLoaded(capsule)) then return refuse(player, "press", "NO_CAPSULE", capsuleId) end
-    if loadedSphere(capsule) then
-        Play.send(player, "landed", { ok = false, why = "WRONG_ITEM", capsuleId = capsuleId, mode = "press" })
-        return refuse(player, "press", "WRONG_ITEM", capsuleId)
+-- MP pins the server's own world object at intent time; SP keeps it on the local action.
+function Play.press(player, capsuleId, x, y, z, seq)
+    local intent, i, list
+    if isServer() then
+        intent, i, list = findIntent(player, "press", capsuleId)
+        if not intent or intent.seq ~= seq then return refuse(player, "press", "NO_INTENT", capsuleId) end
+        table.remove(list, i)
     end
-    local cx, cy = sq:getX() + 0.5, sq:getY() + 0.5
-    local dir = Footprint.dirOf(x - cx, y - cy)
-    local why = Footprint.reach(cx, cy, sq:getZ(), x, y, z, Rules.PRESS_RANGE + 0.5, false)
-        or Throw.safehouse(player, Store.read(capsuleId), x, y, z, dir)
+    local capsule = M.Unpack.findCapsule(player, capsuleId)
+    local sq = M.Press.ground(capsule)
+    local why, dir
+    if capsule and loadedSphere(capsule) then
+        why = "WRONG_ITEM"
+    elseif not sq or not M.isLoaded(capsule) or (isServer() and
+        (intent.world ~= capsule:getWorldItem() or intent.ground ~= sq)) then
+        why = "NO_CAPSULE"
+    else
+        local snap, err = Store.read(capsuleId)
+        if not snap then
+            why = err or "NO_SNAPSHOT"
+        else
+            local box
+            why, box, dir = M.Press.check(player, sq, snap, x, y, z, false)
+        end
+    end
     if why then
         Play.send(player, "landed", { ok = false, why = why, capsuleId = capsuleId, mode = "press" })
         return refuse(player, "press", why, capsuleId)
     end
-    Throw.schedule({ player = player, capsuleId = capsuleId, x = x, y = y, z = z, mode = "press", dir = dir }, now())
+    Throw.schedule({ player = player, capsuleId = capsuleId, x = x, y = y, z = z, mode = "press", dir = dir,
+        world = capsule:getWorldItem(), ground = sq }, now())
     return true
 end
 

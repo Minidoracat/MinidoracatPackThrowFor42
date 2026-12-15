@@ -94,6 +94,8 @@
     "IGUI_MinidoracatPackThrow_Why_ROPE": "先解開繩子",
     "IGUI_MinidoracatPackThrow_Why_WATER": "水上",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE": "在別人的安全屋裡",
+    "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "膠囊在別人的安全屋裡",
+    "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "請在膠囊旁留一格能站的位置，要在車框外",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "落點在別人的安全屋裡",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "那裡沒有動物或車",
     "IGUI_MinidoracatPackThrow_CaptureFits": "抓取：%1",
@@ -124,5 +126,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "沒有放出動物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丟出收納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "放在袋子裡的膠囊和帕魯球現在可以直接丟出、抓取和放出，不用先搬到主背包。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "對地上的膠囊選「按下按鈕」，角色會先走開，留出空間讓大型拖車連貨物一起展開。"
 }
