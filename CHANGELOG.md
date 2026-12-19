@@ -12,6 +12,15 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循 `{PZ版本}-{主版本}.{次版本}.{修訂}` 格式。
 
+## [Unreleased]
+
+### 修正
+
+- **Tesla Collection 的車插著充電線時不能收進膠囊**，提示會請你先拔線。原本收進去以後，充電座還以為有車插著；放出來的車也可能被拉不到的線卡住。
+- **收進膠囊的車放出來後，其他 MOD 也能看到它原本的狀態**。Tesla Collection 靠這點讓手機 App、哨兵模式和車用冰箱接著運作，需要搭配新版 Tesla Collection。
+
+> 技術要點：放出的車還原完成後（寫回 keyId、零件、modData 與貨物，存進 vehicles.db 之前）會觸發 `OnMinidoracatPackThrowVehicleRestored(vehicle, spawnKeyId)`；`spawnKeyId` 是生車當下的隨機 keyId，其他 MOD 的 `OnSpawnVehicleEnd` 看到的就是它。
+
 ## [42.23.0-0.5.16] - 2026-12-15
 
 ### 修正

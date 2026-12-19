@@ -100,6 +100,10 @@ function Rules.vehicleWhyNot(player, vehicle, range)
     local animals = vehicle:getAnimals()
     if animals and animals:size() > 0 then return "ANIMALS" end
     if vehicle:isEngineRunning() then return "ENGINE_RUNNING" end
+    -- a Tesla on a charge cable (Tesla Collection, optional): packed, its charger keeps holding a car that is gone (E2E
+    -- capsule-plug-sp, issue #20). The cable comes out first, under Tesla's own cable rule.
+    local tesla = MinidoracatTeslaAPI
+    if tesla and tesla.isPluggedIn and tesla.isPluggedIn(vehicle) then return "PLUGGED_IN" end
     for i = 0, vehicle:getPartCount() - 1 do
         local inv = vehicle:getPartByIndex(i):getItemContainer()
         if inv then

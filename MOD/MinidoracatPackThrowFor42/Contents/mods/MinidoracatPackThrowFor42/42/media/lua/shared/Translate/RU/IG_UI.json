@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "В этом транспорте заполненная капсула, сначала достаньте её",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "внутри кто-то есть",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "двигатель работает",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Подключён зарядный кабель, сначала отключите его",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "транспорт исчез",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "сервер не смог сохранить запись, обратитесь к администратору",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "привязка этого транспорта в Vehicle Manager ещё не перешла к покупателю; попробуйте позже, а если не получится, обратитесь к администратору",

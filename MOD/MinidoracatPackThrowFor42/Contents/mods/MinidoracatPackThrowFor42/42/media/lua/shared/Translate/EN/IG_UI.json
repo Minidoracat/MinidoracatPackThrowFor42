@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "A loaded capsule is in this vehicle, take it out first",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "someone is inside",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "the engine is running",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "A charge cable is plugged in, unplug it first",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "the vehicle is gone",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "the server could not save the record, ask an admin",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "this car's Vehicle Manager claim has not moved to its buyer yet; try again later, and ask an admin if it keeps failing",

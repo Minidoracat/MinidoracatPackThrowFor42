@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "In diesem Fahrzeug liegt eine beladene Kapsel, nimm sie zuerst heraus",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "jemand ist drin",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "der Motor läuft",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Ein Ladekabel steckt noch, zieh es zuerst ab",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "das Fahrzeug ist weg",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "der Server konnte den Eintrag nicht speichern, frag einen Admin",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "der Vehicle-Manager-Anspruch auf dieses Fahrzeug ist noch nicht auf den Käufer übergegangen; versuch es später erneut und frag einen Admin, wenn es weiter fehlschlägt",

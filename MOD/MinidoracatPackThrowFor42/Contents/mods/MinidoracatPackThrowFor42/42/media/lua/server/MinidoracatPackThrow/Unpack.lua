@@ -20,6 +20,11 @@ Events.OnSpawnVehicleEnd.Add(function(vehicle)
     if spawning then vehicle:setPreviouslyMoved(true) end
 end)
 
+-- (vehicle, spawnKeyId): fired once a vehicle Unpack.spawn built has its record back (keyId, parts, modData, cargo),
+-- before the vehicles.db update. Other mods' OnSpawnVehicleEnd saw the spawn's random keyId (spawnKeyId) and blank
+-- parts; this is where they look again (Tesla, issue #20). Each listener runs on its own (Event.trigger catches errors).
+LuaEventManager.AddEvent("OnMinidoracatPackThrowVehicleRestored")
+
 -- Server-side lookup by id: the player's inventory (recursive), then ground items within PACK_RANGE.
 function Unpack.findCapsule(player, capsuleId)
     local item = player:getInventory():getItemWithIDRecursiv(capsuleId)
@@ -107,9 +112,11 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
         M.log(not ok and ("addVehicleDebug failed: " .. tostring(vehicle)) or ("engine did not place " .. snap.script))
         return nil, "BLOCKED"
     end
+    local spawnKey = vehicle:getKeyId()
     Snapshot.restore(vehicle, snap, opts)
     local cargo = { home = 0, other = 0, ground = 0 }
     if capsule then cargo = Snapshot.restoreCargo(capsule, vehicle, snap) end
+    triggerEvent("OnMinidoracatPackThrowVehicleRestored", vehicle, spawnKey)
     if opts.persist ~= false then vehicle:exit(nil) end -- exit(null) only runs VehiclesDB2.updateVehicleAndTrailer (BaseVehicle.java:2543-2549)
     return vehicle, cargo
 end

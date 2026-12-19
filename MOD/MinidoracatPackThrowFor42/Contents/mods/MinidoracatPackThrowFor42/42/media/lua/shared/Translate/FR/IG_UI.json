@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "Une capsule chargée est dans ce véhicule, sortez-la d'abord",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "quelqu'un est à bord",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "le moteur tourne",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Un câble de recharge est branché, débranchez-le d'abord",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "le véhicule a disparu",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "le serveur n'a pas pu enregistrer l'historique, demandez à un admin",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "la revendication de ce véhicule dans Vehicle Manager n'a pas encore été transmise à son acheteur ; réessayez plus tard et demandez à un admin si cela continue d'échouer",

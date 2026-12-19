@@ -37,6 +37,9 @@ local quiet = false
 function print(...) if not quiet then realPrint(...) end end
 
 Events = setmetatable({}, { __index = function() return { Add = function() end } end })
+-- 自訂事件（Unpack 的 OnMinidoracatPackThrowVehicleRestored）：要看觸發的測試自己換 triggerEvent
+LuaEventManager = { AddEvent = function() end }
+function triggerEvent() end
 function getWorld() return { getWorld = function() return "harness world" end } end
 -- 全域 ModData（跟世界存檔一起存）：Store 的展開標記；ModData.tables 讓測試看得到、也能清掉模擬回溯
 ModData = { tables = {} }
@@ -656,13 +659,20 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         return cap
     end
     local lost, kept = capsule(), capsule()
+    local fired, savedTrigger = {}, triggerEvent
+    triggerEvent = function(name, v, spawnKey) fired[#fired + 1] = { name = name, v = v, key = spawnKey, restored = restored } end
     quiet = true
     addVehicleDebug = function() return spawned(-1) end
     local refused = M.Unpack.unpack(p, lost, spot, "N", {})
-    local refusedRec, restoredRefused = Store.read(lost.id), restored
-    addVehicleDebug = function() return spawned(41) end
+    local refusedRec, restoredRefused, firedRefused = Store.read(lost.id), restored, #fired
+    local car
+    addVehicleDebug = function() car = spawned(41); return car end
     local placed = M.Unpack.unpack(p, kept, spot, "N", {})
     quiet = false
+    triggerEvent = savedTrigger
+    check(firedRefused == 0 and #fired == 1 and fired[1].name == "OnMinidoracatPackThrowVehicleRestored" and fired[1].v == car
+        and fired[1].key == 1 and fired[1].restored == 1,
+        "車已還原事件：放進世界的車在 Snapshot.restore 之後觸發一次（帶車與生車時的 keyId），沒放進世界的不觸發")
     check(refused.ok == false and refused.why == "BLOCKED" and restoredRefused == 0 and refusedRec.state == "PACKED"
         and refusedRec.history[#refusedRec.history].ev == "UNPACK_FAILED" and p.inv:getItemWithIDRecursiv(lost.id) == lost,
         "車沒放進世界：BLOCKED、快照不寫進那台車、紀錄退回 PACKED、膠囊留在背包")
@@ -4100,6 +4110,14 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     truck1.engine = nil
     check(off == "ANIMALS_OFF" and typeOff == "TYPE_OFF" and noKey == "NOT_ALLOWED" and withKey == nil and running == "ENGINE_RUNNING",
         "抓取規則：收動物關閉、款式停用、車沒鑰匙 NOT_ALLOWED（同選單權限）、有鑰匙放行、引擎發動中")
+    -- Tesla Collection's API (optional): a car on a charge cable stays (issue #20); without the mod nothing changes
+    MinidoracatTeslaAPI = { isPluggedIn = function(v) return v == truck1 end }
+    local plugged = Rules.captureWhyNot(hunter, truck1, false, Steam)
+    MinidoracatTeslaAPI = { isPluggedIn = function() return false end }
+    local unplugged = Rules.captureWhyNot(hunter, truck1, false, Steam)
+    MinidoracatTeslaAPI = nil
+    check(plugged == "PLUGGED_IN" and unplugged == nil and Rules.captureWhyNot(hunter, truck1, false, Steam) == nil,
+        "插著充電線的 Tesla 不收（PLUGGED_IN）；拔掉、或沒裝 Tesla 照常放行")
     -- another floor is out of reach: vanilla's right-click picks a vehicle by its outline on any floor, and a car
     -- parked under the clicked one got packed (2026-10-27)
     local above = at("above", 14, 30)

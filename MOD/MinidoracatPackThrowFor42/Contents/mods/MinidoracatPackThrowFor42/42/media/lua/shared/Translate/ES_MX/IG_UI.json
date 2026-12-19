@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "Hay una cápsula cargada en este vehículo, sácala primero",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "hay alguien dentro",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "el motor está en marcha",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Hay un cable de carga enchufado, desenchúfalo primero",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "el vehículo ya no está",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "el servidor no pudo guardar el registro, pregunta a un administrador",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "el reclamo de este vehículo en Vehicle Manager aún no pasó a su comprador; inténtalo más tarde y, si sigue fallando, pregunta a un administrador",

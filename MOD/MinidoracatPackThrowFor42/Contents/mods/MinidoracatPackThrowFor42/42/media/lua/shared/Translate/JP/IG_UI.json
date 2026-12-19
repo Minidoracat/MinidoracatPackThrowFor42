@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "車内に車両入りのカプセルがあります。先に取り出してください",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "車内に人がいます",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "エンジンがかかっています",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "充電ケーブルが接続されています。先に抜いてください",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "車両がありません",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "サーバーが記録を保存できませんでした。管理者に連絡してください",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "この車両の Vehicle Manager の登録はまだ買い手に移っていません。しばらくしてからもう一度試し、続く場合は管理者に連絡してください",

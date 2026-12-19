@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "車上有裝了車的膠囊，先拿出來",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "車上有人",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "引擎還在運轉",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "還插著充電線，先拔掉",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "車不在了",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "伺服器無法寫入紀錄，請找管理員",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "這台車在 Vehicle Manager 的綁定還沒轉給買家，請稍後再試，一直不行請找管理員",

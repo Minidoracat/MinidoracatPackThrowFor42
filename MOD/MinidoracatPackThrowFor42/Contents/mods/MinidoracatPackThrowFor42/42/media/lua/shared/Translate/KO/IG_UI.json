@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "차량 안에 차량이 든 캡슐이 있습니다. 먼저 꺼내십시오",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "차량에 사람이 타고 있습니다",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "엔진이 작동 중입니다",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "충전 케이블이 연결되어 있습니다. 먼저 분리하십시오",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "차량이 없습니다",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "서버가 기록을 저장하지 못했습니다. 관리자에게 문의하십시오",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "이 차량의 Vehicle Manager 등록이 아직 구매자에게 넘어가지 않았습니다. 잠시 후 다시 시도하고, 계속 안 되면 관리자에게 문의하십시오",

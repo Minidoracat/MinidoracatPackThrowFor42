@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "W tym pojeździe jest pełna kapsuła, najpierw ją wyjmij",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "ktoś jest w środku",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "silnik pracuje",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Podłączony jest kabel ładowania, najpierw go odłącz",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "pojazdu już nie ma",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "serwer nie mógł zapisać wpisu, zapytaj administratora",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "przypisanie tego pojazdu w Vehicle Manager nie przeszło jeszcze na kupującego; spróbuj później, a jeśli nadal się nie uda, zapytaj administratora",

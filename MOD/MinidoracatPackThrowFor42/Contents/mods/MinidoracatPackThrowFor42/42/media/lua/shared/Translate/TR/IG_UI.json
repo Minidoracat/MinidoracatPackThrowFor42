@@ -73,6 +73,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_INSIDE": "Bu araçta dolu bir kapsül var, önce onu çıkar",
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "içeride biri var",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "motor çalışıyor",
+    "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Şarj kablosu takılı, önce çıkar",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "araç yok",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "sunucu kaydı yazamadı, bir yöneticiye sor",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "bu aracın Vehicle Manager sahipliği henüz alıcıya geçmedi; daha sonra tekrar dene, olmazsa bir yöneticiye sor",
