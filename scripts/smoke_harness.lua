@@ -4249,8 +4249,8 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     quiet = false
     local told = sent[n0 + 1]
     check(#sent == n0 + 1 and told[1] == p3 and told[3] == "packed" and told[4].ok == false and told[4].why == "NO_VEHICLE"
-        and Play.hasIntent(p3, "pack", 501),
-        "收車動作在 complete() 前被停掉、車已不在：伺服器回一次 NO_VEHICLE（車還在的取消不回、不動它的 intent）")
+        and not Play.hasIntent(p3, "pack", 501),
+        "收車動作在 complete() 前被停掉、車已不在：伺服器回一次 NO_VEHICLE；車還在的取消不回，但那筆 intent 跟著動作結束")
     -- someone plugged a cable into it meanwhile (Tesla issue #20): the client's isValid stopped it; answer that, take the intent
     local p4 = at("p4", 13, 30) -- beside truck1
     clientCommand(M.MODULE, "intent", p4, { kind = "pack", id = 501, type = "Steam" })
