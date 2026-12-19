@@ -78,7 +78,7 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [*] Permission to pack this vehicle (see "Who can pack")
 [*] The vehicle is not in someone else's safehouse (see "Safehouse protection")
 [/list]
-[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, or holds another loaded capsule; the menu tells you why.
+[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, holds another loaded capsule, or is a Tesla Collection car with a charge cable plugged in; the menu tells you why.
 [*] [b]Choosing a type[/b]: with empty capsules of two or more types, "Pack into Capsule" opens a submenu with one entry per type (for example "Steam Capsule ×1"); the tooltip title says "Pack into Steam Capsule".
 [/list]
 [h3]Who can pack[/h3]
@@ -527,7 +527,7 @@ Select the record, check on site, tick "I checked on site", then press:
 [list]
 [*] [b]3D preview[/b]: draws the vehicle type's default look, not the actual paint and parts.
 [*] [b]"Timed action instant"[/b]: with this admin power on, packing, catching, pressing and releasing finish at once and a thrown capsule has no throwing animation (the capsule still flies and unpacks).
-[*] [b]Can't be packed[/b]: vehicles that are towing or being towed, carry animals in a trailer, have the engine running or have someone inside.
+[*] [b]Can't be packed[/b]: vehicles that are towing or being towed, carry animals in a trailer, have the engine running, have someone inside, or are Tesla Collection cars with a charge cable plugged in.
 [*] [b]Animals that can't be caught[/b]: dead, on a butcher hook, being carried, in a hutch or a trailer, or tied with a rope.
 [*] [b]Throw to capture[/b]: a target that moves more than a square away from where you aimed between release and landing is missed; an empty capsule only takes vehicles and an empty Pal Sphere only animals, so with both at the spot each takes its own.
 [*] [b]Animal timers[/b]: time stands still in a Pal Sphere; after release the milking and petting intervals, the eggs laid that day and breeding cooldowns start over, and a wild animal's herd is not kept.
