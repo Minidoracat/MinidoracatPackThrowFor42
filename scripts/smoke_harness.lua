@@ -642,14 +642,21 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local saved = { add = addVehicleDebug, dirs = IsoDirections, restore = S.restore, cargo = S.restoreCargo }
     IsoDirections = { N = "N" }
     local restored = 0
-    S.restore = function() restored = restored + 1 end
-    S.restoreCargo = function() return { home = 0, other = 0, ground = 0 } end
+    local cargo = 0
+    S.restore = function(v) restored = restored + 1; v.key = 1 end
+    S.restoreCargo = function() cargo = cargo + 1; return { home = 0, other = 0, ground = 0 } end
     local spot = { getX = function() return 3 end, getY = function() return 4 end, getZ = function() return 0 end }
     -- an invalid spot (indoors outside a vehicle zone) skips addToWorld and VehiclesDB2, yet the vehicle comes back
     -- (LuaManager.java:10817-10828); getSquare() is worked out from x, y, z (BaseVehicle.java:9769)
     local function spawned(sqlId)
-        return { getSqlId = function() return sqlId end, getSquare = function() return spot end, getId = function() return 9 end,
-            getKeyId = function() return 1 end, getSkinIndex = function() return 0 end, exit = function() end }
+        local v = { key = 555, written = false }
+        v.getSqlId = function() return sqlId end
+        v.getSquare = function() return spot end
+        v.getId = function() return 9 end
+        v.getKeyId = function() return v.key end
+        v.getSkinIndex = function() return 0 end
+        v.exit = function() v.written = true end
+        return v
     end
     local p = newPlayer("unpacker", false)
     local function capsule()
@@ -660,7 +667,10 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     end
     local lost, kept = capsule(), capsule()
     local fired, savedTrigger = {}, triggerEvent
-    triggerEvent = function(name, v, spawnKey) fired[#fired + 1] = { name = name, v = v, key = spawnKey, restored = restored } end
+    triggerEvent = function(name, v, spawnKey)
+        fired[#fired + 1] = { name = name, v = v, key = spawnKey, restored = restored, nowKey = v:getKeyId(), cargo = cargo,
+            written = v.written }
+    end
     quiet = true
     addVehicleDebug = function() return spawned(-1) end
     local refused = M.Unpack.unpack(p, lost, spot, "N", {})
@@ -671,8 +681,9 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     quiet = false
     triggerEvent = savedTrigger
     check(firedRefused == 0 and #fired == 1 and fired[1].name == "OnMinidoracatPackThrowVehicleRestored" and fired[1].v == car
-        and fired[1].key == 1 and fired[1].restored == 1,
-        "車已還原事件：放進世界的車在 Snapshot.restore 之後觸發一次（帶車與生車時的 keyId），沒放進世界的不觸發")
+        and fired[1].key == 555 and fired[1].nowKey == 1 and fired[1].restored == 1 and fired[1].cargo == 1
+        and fired[1].written == false and car.written,
+        "車已還原事件：放進世界的車在 restore、restoreCargo 之後、寫庫（exit）之前觸發一次，帶車與生車時的 keyId；沒放進世界的不觸發")
     check(refused.ok == false and refused.why == "BLOCKED" and restoredRefused == 0 and refusedRec.state == "PACKED"
         and refusedRec.history[#refusedRec.history].ev == "UNPACK_FAILED" and p.inv:getItemWithIDRecursiv(lost.id) == lost,
         "車沒放進世界：BLOCKED、快照不寫進那台車、紀錄退回 PACKED、膠囊留在背包")
@@ -4240,6 +4251,17 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     check(#sent == n0 + 1 and told[1] == p3 and told[3] == "packed" and told[4].ok == false and told[4].why == "NO_VEHICLE"
         and Play.hasIntent(p3, "pack", 501),
         "收車動作在 complete() 前被停掉、車已不在：伺服器回一次 NO_VEHICLE（車還在的取消不回、不動它的 intent）")
+    -- someone plugged a cable into it meanwhile (Tesla issue #20): the client's isValid stopped it; answer that, take the intent
+    local p4 = at("p4", 13, 30) -- beside truck1
+    clientCommand(M.MODULE, "intent", p4, { kind = "pack", id = 501, type = "Steam" })
+    MinidoracatTeslaAPI = { isPluggedIn = function(v) return v == truck1 end }
+    quiet = true
+    ISPackVehicleAction.serverStop({ character = p4, vehicle = truck1 })
+    quiet = false
+    MinidoracatTeslaAPI = nil
+    told = sent[n0 + 2]
+    check(#sent == n0 + 2 and told[1] == p4 and told[4].why == "PLUGGED_IN" and not Play.hasIntent(p4, "pack", 501),
+        "收車中途插上充電線：伺服器回一次 PLUGGED_IN、取走這筆 intent（改選別種膠囊重試不會拿到舊的）")
 
     -- Play.throw with an empty capsule: the capture intent names the target; refusals keep the capsule
     local savedSchedule, savedFx, savedOnline = Throw.schedule, M.Fx.broadcast, getOnlinePlayers

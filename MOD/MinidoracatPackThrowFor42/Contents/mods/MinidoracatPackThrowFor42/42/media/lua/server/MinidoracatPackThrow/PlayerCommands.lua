@@ -146,14 +146,19 @@ function Play.pack(player, vehicle, typeId)
 end
 
 -- ISPackVehicleAction stopped before complete() (MP serverStop: only a pending action is stopped, a completed one
--- leaves the queue without it, ActionManager.java:107-110,163-185). When the vehicle went meanwhile, the client
--- stopped the action (Rules.vehicleWhyNot), so complete() never answers: say why here, once (the intent is taken).
+-- leaves the queue without it, ActionManager.java:107-110,163-185). When the vehicle went or can no longer be packed
+-- (someone plugged a cable in, got in...), the client stopped the action (ISPackVehicleAction:isValid ->
+-- Rules.vehicleWhyNot), so complete() never answers: say why here, once, and take the intent (a retry with another
+-- capsule type must not find this one first). A plain cancel says nothing; nor does TOO_FAR: only the player walking
+-- off gets there, and that cancels the action itself.
 function Play.packStopped(player, vehicle)
-    if not (vehicle and vehicle:isRemovedFromWorld()) then return end
+    if not vehicle then return end
+    local why = Rules.vehicleWhyNot(player, vehicle, nil)
+    if not why or why == "TOO_FAR" then return end
     local id = vehicle:getId()
     if not Play.takeIntent(player, "pack", id) then return end
-    refuse(player, "pack-stopped", "NO_VEHICLE", id)
-    Play.send(player, "packed", { ok = false, why = "NO_VEHICLE", vehicleId = id })
+    refuse(player, "pack-stopped", why, id)
+    Play.send(player, "packed", { ok = false, why = why, vehicleId = id })
 end
 
 -- ISPackAnimalAction. The intent names the animal by its online id (what the client sees; the server rebuilt the

@@ -30,7 +30,7 @@ function ISPackVehicleAction:complete()
     return M.Play.pack(self.character, self.vehicle, self.typeId)
 end
 
--- MP server: the action was stopped before complete() (cancelled, or the vehicle went: Play.packStopped).
+-- MP server: the action was stopped before complete() (cancelled, or isValid failed: Play.packStopped).
 function ISPackVehicleAction:serverStop()
     M.Play.packStopped(self.character, self.vehicle)
 end

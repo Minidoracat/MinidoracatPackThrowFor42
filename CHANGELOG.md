@@ -18,6 +18,7 @@
 
 - **Tesla Collection 的車插著充電線時不能收進膠囊**，提示會請你先拔線。原本收進去以後，充電座還以為有車插著；放出來的車也可能被拉不到的線卡住。
 - **收進膠囊的車放出來後，其他 MOD 也能看到它原本的狀態**。Tesla Collection 靠這點讓手機 App、哨兵模式和車用冰箱接著運作，需要搭配新版 Tesla Collection。
+- **多人遊戲收車到一半，有人上車、發動或插上充電線時，會告訴你收車為什麼停下**，改選另一種膠囊重試時也會用你新選的那種。原本動作只是停下，沒有任何提示。
 
 > 技術要點：放出的車還原完成後（寫回 keyId、零件、modData 與貨物，存進 vehicles.db 之前）會觸發 `OnMinidoracatPackThrowVehicleRestored(vehicle, spawnKeyId)`；`spawnKeyId` 是生車當下的隨機 keyId，其他 MOD 的 `OnSpawnVehicleEnd` 看到的就是它。
 
