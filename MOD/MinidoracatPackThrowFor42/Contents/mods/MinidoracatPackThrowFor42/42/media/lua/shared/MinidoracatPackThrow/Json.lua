@@ -97,12 +97,20 @@ local function fail(i, what)
     error("json: " .. what .. " at " .. tostring(i))
 end
 
+-- Character by character and with plain finds: Kahlua's patterns are slow, and a record is mostly short strings
+-- without spaces between them.
+local BLANK = { [" "] = true, ["\t"] = true, ["\r"] = true, ["\n"] = true }
 local function skip(s, i)
-    return string.find(s, "[^ \t\r\n]", i) or #s + 1
+    while BLANK[string.sub(s, i, i)] do i = i + 1 end
+    return i
 end
 
 local function parseString(s, i)
     -- s[i] is the opening quote
+    local close = string.find(s, '"', i + 1, true)
+    if not close then fail(i, "unterminated string") end
+    local text = string.sub(s, i + 1, close - 1)
+    if not string.find(text, "\\", 1, true) then return text, close + 1 end
     local parts, pos = {}, i + 1
     while true do
         local j = string.find(s, '["\\]', pos)

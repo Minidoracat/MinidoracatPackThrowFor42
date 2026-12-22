@@ -243,6 +243,7 @@ function Index.prune(now, days, maxBuckets)
                 byBucket[b], count = true, count + 1
             else
                 more = true
+                break
             end
         end
     end

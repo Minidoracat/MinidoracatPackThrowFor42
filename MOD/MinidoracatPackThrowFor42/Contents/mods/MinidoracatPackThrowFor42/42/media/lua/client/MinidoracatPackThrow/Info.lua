@@ -119,8 +119,23 @@ function Info.get(id)
     return nil
 end
 
+-- The same for a window that lists many capsules at once. SP reads the record files in this frame too: the ones there
+-- is no time for (Store.spare) wait for the next frames.
+local function getSoon(id)
+    if cache[id] or isClient() or not M.Store or M.Store.spare() then return Info.get(id) end
+    enqueue(id)
+    return nil
+end
+
 Events.OnTickEvenPaused.Add(function()
-    if not isClient() then return end
+    if not isClient() then
+        while #queue > 0 and M.Store.spare() do
+            local id = table.remove(queue, 1)
+            queued[id] = nil
+            Info.get(id)
+        end
+        return
+    end
     local now = getTimestampMs()
     Info.retry(now)
     Info.flush(now)
@@ -425,7 +440,7 @@ end
 
 local function rename(item)
     local id = item:getID()
-    local r = Info.get(id)
+    local r = getSoon(id)
     if r == nil then
         waiting[id] = true
         return

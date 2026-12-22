@@ -2139,21 +2139,46 @@ do -- 桶檔、保留天數、最後看到：主程式的 local 已接近 200 �
         local writes, sentBefore = 0, #sent
         local function count(cid, _, written, q) if cid == 990031 and written and q then writes = writes + 1 end end
         Store.listeners[#Store.listeners + 1] = count
-        Store.seen(990031, { where = "player", by = "amy", x = 1, y = 1, z = 0 })
-        Store.seen(990031, { where = "player", by = "amy", x = 2, y = 2, z = 0 })
-        Store.seen(990031, { where = "player", by = "ben", x = 2, y = 2, z = 0 })
+        local function flush() while Store.writeSighting() do end end
+        local function look(at) Store.seen(990031, at); flush() end
+        look({ where = "player", by = "amy", x = 1, y = 1, z = 0 })
+        look({ where = "player", by = "amy", x = 2, y = 2, z = 0 })
+        look({ where = "player", by = "ben", x = 2, y = 2, z = 0 })
         nowMs = nowMs + Store.SEEN_MS
-        Store.seen(990031, { where = "player", by = "ben", x = 3, y = 3, z = 0 })
+        look({ where = "player", by = "ben", x = 3, y = 3, z = 0 })
         local byPlayer = writes
-        Store.seen(990031, { where = "ground", x = 5, y = 5, z = 0 })
-        Store.seen(990031, { where = "ground", x = 5, y = 5, z = 0 })
-        Store.seen(990031, { where = "ground", x = 6, y = 5, z = 0 })
-        Store.listeners[#Store.listeners] = nil
+        look({ where = "ground", x = 5, y = 5, z = 0 })
+        look({ where = "ground", x = 5, y = 5, z = 0 })
+        look({ where = "ground", x = 6, y = 5, z = 0 })
         local s = Store.read(990031)
+        local byGround, history = writes, #s.history
+        -- 排隊中：只寫最後一次看到的；換人又換回來就不寫；中間有別的寫入，舊的那次作廢（下一輪再看）；紀錄刪了不會寫回來
+        Store.seen(990031, { where = "player", by = "cat", x = 1, y = 1, z = 0 })
+        Store.seen(990031, { where = "player", by = "dan", x = 1, y = 1, z = 0 })
+        flush()
+        local latest = Store.read(990031).seen.by
+        Store.seen(990031, { where = "player", by = "eve", x = 1, y = 1, z = 0 })
+        Store.seen(990031, { where = "player", by = "dan", x = 1, y = 1, z = 0 })
+        flush()
+        local backAgain = writes
+        Store.seen(990031, { where = "player", by = "eve", x = 1, y = 1, z = 0 })
+        local listed = Store.read(990031)
+        listed.seen = { t = nowMs, where = "economy", by = "dan" }
+        Store.event(990031, listed, "ESCROW", nil, {})
+        flush()
+        local economy = Store.read(990031)
+        Store.seen(990031, { where = "player", by = "eve", x = 1, y = 1, z = 0 })
+        Store.drop({ 990031 })
+        flush()
+        local dropped = select(2, Store.read(990031))
+        Store.listeners[#Store.listeners] = nil
+        check(latest == "dan" and backAgain == byGround + 1, "排隊時換了兩次人只寫最後那次；換人又換回來不寫")
+        check(economy.seen.where == "economy" and #economy.history == 2 and dropped == "NO_SNAPSHOT",
+            "排隊期間上架：不蓋掉上架的位置與歷史；紀錄刪掉：不會寫回來")
         check(byPlayer == 3, "身上：寫了 3 次（第一次、換人、過一小時），走動不算")
-        check(writes == 5 and s.seen.where == "ground" and s.seen.x == 6 and s.seen.by == nil and #s.history == 1,
+        check(byGround == 5 and s.seen.where == "ground" and s.seen.x == 6 and s.seen.by == nil and history == 1,
             "地上：放下算一次、同一格不再寫、被移到隔壁格再寫")
-        check(#sent == sentBefore, "看到不算改變：沒有 queryChanged")
+        check(#sent == sentBefore + 1, "看到不算改變：沒有 queryChanged（只有上架那次）")
         local amy = newPlayer("amy", false)
         local held2 = instanceItem(M.TYPES[1].loaded)
         amy.inv:AddItem(held2)
@@ -5105,9 +5130,10 @@ print("Info：查詢合併成一批、伺服器丟掉的會重送；放出選單
 local function infoCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local saved = { Info = M.Info, Events = Events, isClient = isClient, getText = getText, gsp = getSpecificPlayer,
         send = sendClientCommand }
-    local ticks, batches, srv = {}, {}, nil
+    local ticks, batches, srv, refresh = {}, {}, nil, nil
     Events = setmetatable({ OnTickEvenPaused = { Add = function(fn) ticks[#ticks + 1] = fn end },
-        OnServerCommand = { Add = function(fn) srv = srv or fn end } },
+        OnServerCommand = { Add = function(fn) srv = srv or fn end },
+        OnRefreshInventoryWindowContainers = { Add = function(fn) refresh = refresh or fn end } },
         { __index = function() return { Add = function() end } end })
     ISInventoryPane, ISInventoryPage = { refreshContainer = function() end }, { renderDirty = false }
     loaded["ISUI/ISInventoryPane"] = true
@@ -5145,6 +5171,45 @@ local function infoCases() -- 獨立函式：主程式的 local 已接近 200 �
     Info.drop(501)
     check(Info.knownName(501) == "Hop" and Info.get(501) == nil and Info.knownName(502) == nil,
         "紀錄改寫丟掉快取後，這個客戶端讀過的名字照樣記得（Info.knownName）")
+
+    -- SP：視窗一次列出很多顆時，一幀只讀額度內的，其餘之後的幀補；單顆互動（Info.get）永遠當場回
+    isClient = function() return false end
+    local realReader, realName = getFileReader, Info.itemName
+    getFileReader = function(...) nowMs = nowMs + 5; return realReader(...) end
+    Info.itemName = function() return "Capsule" end
+    local caps = {}
+    quiet = true
+    for i = 1, 12 do
+        caps[i] = instanceItem(M.TYPES[1].loaded)
+        caps[i].getName = function(self) return self.name or "?" end
+        caps[i].setName = function(self, n) self.name = n end
+        me.inv:AddItem(caps[i])
+        Store.write(caps[i].id, { state = "PACKED", settled = true, kind = "animal", animal = { name = "Pet" .. i }, history = {} })
+    end
+    Store._resetForTests()
+    local function shown()
+        local n = 0
+        for _, c in ipairs(caps) do if c.name then n = n + 1 end end
+        return n
+    end
+    refresh({ backpacks = { { inventory = me.inv } } }, "end")
+    local firstFrame = shown()
+    local direct = Info.get(caps[12].id)
+    local frames = 0
+    while shown() < 12 and frames < 20 do
+        frames = frames + 1
+        Store.tickDone()
+        ISInventoryPage.renderDirty = false
+        for _, fn in ipairs(ticks) do fn() end
+        if ISInventoryPage.renderDirty then refresh({ backpacks = { { inventory = me.inv } } }, "end") end
+    end
+    quiet = false
+    getFileReader, Info.itemName = realReader, realName
+    isClient = function() return true end
+    for _, c in ipairs(caps) do me.inv:Remove(c) end
+    Store._resetForTests()
+    check(firstFrame >= 1 and firstFrame < 12 and direct and direct.ok and shown() == 12 and frames > 1,
+        "SP：12 顆同時列出，第一幀命名 " .. firstFrame .. " 顆，" .. frames .. " 幀內補完；游標停在一顆上照樣當場回")
 
     -- the release entry: never the item's own name, a plain "Release" until the summary comes, then renamed in place
     for _, n in ipairs({ "Vehicles/ISUI/ISVehicleMenu", "ISUI/Animal/ISAnimalContextMenu", "MinidoracatPackThrow/ThrowCursor",
@@ -6312,6 +6377,294 @@ do (function()
     callback(true)
     check(sent == 1, "本人確認當前紀錄後只補一次")
 end)() end
+
+print("Join：帶 63 顆裝車膠囊（53 桶、每桶 19 筆）的玩家，開服後第一次連入不能卡住一個 tick")
+function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
+    local saved = { files = files, online = getOnlinePlayers, reader = getFileReader, writer = getFileWriter,
+        decode = Json.decode, sandbox = SandboxVars, send = sendServerCommand }
+    SandboxVars = nil
+    -- 假成本（ms）：讓舊寫法的總量落在正式服那次連入的量級（2.4–2.85 秒），只用來比單一 tick
+    local READ, DECODE, WRITE = 2, 1.5, 10
+    getFileReader = function(...) nowMs = nowMs + READ; return saved.reader(...) end
+    getFileWriter = function(...) nowMs = nowMs + WRITE; return saved.writer(...) end
+    Json.decode = function(s) nowMs = nowMs + DECODE; return saved.decode(s) end
+    local online, old = {}, nowMs - 40 * 86400000
+    getOnlinePlayers = function() return javaList(online) end
+
+    local function idOf(b, k) return (3000000 + k) * 256 + b end
+    local function rec(state, extra)
+        local r = { state = state, settled = true, script = "Base.PickUpTruck",
+            history = { { t = nowMs, ev = "PACKED", by = "joiner", car = 1 } } }
+        for k, v in pairs(extra or {}) do r[k] = v end
+        return r
+    end
+    local function capsuleOf(p, id)
+        local cap = instanceItem(M.TYPES[1].loaded)
+        cap.id = id
+        p.inv:AddItem(cap)
+        return cap
+    end
+    -- 直接寫成桶檔文字；rows = { { id, 紀錄或 JSON 文字 }, ... }
+    local function put(b, rows)
+        local lines = { "MVC1 1" }
+        for _, r in ipairs(rows) do lines[#lines + 1] = r[1] .. " " .. (type(r[2]) == "string" and r[2] or Json.encode(r[2])) end
+        lines[#lines + 1] = "END 1 " .. #rows
+        files[Store.path(b, "a")] = table.concat(lines, "\n")
+    end
+    local function forget() Store._resetForTests(); Index._resetForTests() end
+    -- 上一次開服留下的 index.json：沒有它，開服重建索引時就會先把桶都讀過
+    local function restart()
+        forget()
+        Index.page({}, 1)
+        for i = 1, 10 do Index.flush(nowMs + i * Index.FLUSH_MS) end
+        forget()
+        Index.load()
+    end
+    -- 53 桶各 19 筆，每位玩家在每桶一顆、前 10 桶各兩顆；seen：剛被 joiner1 看過，沒有「最後看到」要寫
+    local function world(count, seen)
+        files = {}
+        forget()
+        local ps = {}
+        for j = 1, count do ps[j] = { p = newPlayer("joiner" .. j, false), ids = {} } end
+        for b = 0, 52 do
+            local rows = {}
+            for k = 1, 19 do
+                local j = (k - 1) % count + 1
+                local mine = k <= count or (k <= 2 * count and b < 10)
+                rows[k] = { idOf(b, k), rec(mine and "PACKED" or "UNPACKED",
+                    seen and { seen = { t = nowMs, where = "player", by = "joiner1", x = 1, y = 1, z = 0 } }) }
+                if mine then
+                    capsuleOf(ps[j].p, idOf(b, k))
+                    ps[j].ids[#ps[j].ids + 1] = idOf(b, k)
+                end
+            end
+            put(b, rows)
+        end
+        return ps
+    end
+    -- 伺服器一秒 10 個 tick，先處理網路指令（commands）；回傳最長的一個 tick（假 ms）
+    local function run(ticks, commands)
+        local longest = 0
+        for _ = 1, ticks do
+            local start = nowMs
+            if commands then commands() end
+            Guard.tick()
+            longest = math.max(longest, nowMs - start)
+            nowMs = math.max(nowMs, start + 100)
+        end
+        return longest
+    end
+    local function noted(w)
+        local n = 0
+        for _, id in ipairs(w.ids) do
+            local s = Store.read(id)
+            if s and s.seen and s.seen.by == w.p:getUsername() then n = n + 1 end
+        end
+        return n
+    end
+
+    quiet = true
+    local one = world(1)[1]
+    restart()
+    run(20) -- 開服、還沒有人
+    online[1] = one.p
+    local longest = run(300)
+    local seen1 = noted(one)
+    quiet = false
+    check(#one.ids == 63 and longest <= 100, "最長的一個 tick " .. longest .. " ms（假成本，門檻 100）")
+    check(seen1 == 63, "30 秒內 63 顆的「最後看到」都寫進紀錄（" .. seen1 .. "）")
+
+    -- 三位玩家同時連入，各自照客戶端的節奏（250 ms 一批 20 個）問還沒回的
+    quiet = true
+    local three, answered = world(3), {}
+    restart()
+    run(20)
+    for j, w in ipairs(three) do
+        online[j] = w.p
+        w.left, w.t0 = #w.ids, nowMs
+        answered[w.p] = {}
+    end
+    sendServerCommand = function(to, _, _, args)
+        local got = answered[to]
+        for _, r in ipairs(got and args.items or {}) do got[r.id] = (got[r.id] or 0) + (r.ok and 1 or 100) end
+    end
+    local lastAsk = 0
+    longest = run(100, function()
+        if nowMs - lastAsk < 250 then return end
+        lastAsk = nowMs
+        for _, w in ipairs(three) do
+            local ids = {}
+            for _, id in ipairs(w.ids) do
+                if #ids < 20 and not answered[w.p][id] then ids[#ids + 1] = id end
+            end
+            if #ids > 0 then Query.ask(w.p, ids); Query.drain() end
+        end
+        for _, w in ipairs(three) do
+            local n = 0
+            for _ in pairs(answered[w.p]) do n = n + 1 end
+            if n == #w.ids and not w.done then w.done = nowMs - w.t0 end
+        end
+    end)
+    local once, dones = true, {}
+    for j, w in ipairs(three) do
+        dones[j] = tostring(w.done)
+        for _, id in ipairs(w.ids) do once = once and answered[w.p][id] == 1 end
+    end
+    quiet = false
+    check(longest <= 100 and three[1].done and three[2].done and three[3].done
+        and math.max(three[1].done, three[2].done, three[3].done) <= 8000, "三人同時連入：最長的一個 tick " .. longest
+        .. " ms；各自 63 顆全部收到回覆用了 " .. table.concat(dones, "、") .. " ms（門檻 8000）")
+    check(once, "每顆只回一次、都查得到")
+    quiet = true
+    -- 每個 tick 都有滿載的查詢：「最後看到」仍然每秒至少推進一步，過期副本也照樣清掉
+    local before = noted(three[1]) + noted(three[2]) + noted(three[3])
+    local copies = {}
+    for i = 1, 5 do
+        put(90 + i, { { idOf(90 + i, 1), rec("UNPACKED") } })
+        Store.mark(idOf(90 + i, 1))
+        copies[i] = capsuleOf(three[i % 3 + 1].p, idOf(90 + i, 1))
+    end
+    local flood = 0
+    longest = run(100, function()
+        for j, w in ipairs(three) do
+            local ids = {}
+            for i = 1, 20 do ids[i] = w.ids[(flood * 20 + i) % #w.ids + 1] end
+            Query.ask(w.p, ids)
+        end
+        flood = flood + 1
+        Query.drain()
+    end)
+    local after = noted(three[1]) + noted(three[2]) + noted(three[3])
+    quiet = false
+    local cleared = 0
+    for _, c in ipairs(copies) do if c.container == nil then cleared = cleared + 1 end end
+    check(longest <= 100 and after - before >= 4 and cleared == 5, "查詢一直滿載 10 秒：最長 " .. longest
+        .. " ms，「最後看到」照樣寫了 " .. (after - before) .. " 筆，過期副本清掉 " .. cleared .. "/5 顆")
+    for _ = 1, 100 do Store.tickDone(); Query.drain() end -- 還排著的查詢不帶進下一個案例
+    sendServerCommand = saved.send
+
+    -- 排在 63 顆後面的過期副本與被拿出來的貨物；保留天數清理剛好到期，不能搶在檢查之前把過期紀錄刪掉
+    quiet = true
+    nowMs = nowMs + 2 * Guard.PRUNE_MS
+    local w = world(1, true)[1]
+    local ended = { history = { { t = old, ev = "UNPACKED", by = "joiner", car = 999 } } }
+    put(60, { { idOf(60, 1), rec("UNPACKED", ended) } }) -- 世界回溯：沒有展開標記、車也不在，貨物可能是唯一一份
+    put(61, { { idOf(61, 1), rec("UNPACKED", ended) } }) -- 有標記：確定是第二份
+    local pencil = instanceItem("Base.Pencil")
+    put(62, { { idOf(62, 1), rec("PACKED", { sealed = { pencil.id } }) } })
+    restart()
+    Store.mark(idOf(61, 1))
+    local rolled, copy, box = capsuleOf(w.p, idOf(60, 1)), capsuleOf(w.p, idOf(61, 1)), capsuleOf(w.p, idOf(62, 1))
+    w.p.inv:AddItem(pencil)
+    online = { w.p }
+    longest = run(1)
+    local waiting = copy.container == w.p.inv and pencil.container == w.p.inv
+    longest = math.max(longest, run(50))
+    local rolledRec, copyRec = Store.read(rolled.id), Store.read(copy.id)
+    quiet = false
+    check(waiting and longest <= 100 and copy.container == nil and copyRec and copyRec.history[2].ev == "CLEARED"
+        and w.p.inv:getFirstTypeRecurse(M.TYPES[1].empty) ~= nil, "第一個 tick 還沒輪到的過期副本，之後照樣換成空膠囊（CLEARED）")
+    check(rolled.container == w.p.inv and rolledRec and rolledRec.settled ~= true and rolledRec.history[2].ev == "SUSPECT",
+        "世界回溯的那顆沒有被保留天數清理先刪掉：記 SUSPECT，留給管理員")
+    check(pencil.container == box.inv, "拿出來的貨物之後照樣放回膠囊")
+
+    -- 同桶別人的紀錄壞掉（檔頭與筆數都完整，索引看不出來）：自己那筆還看得到，但不能憑它搬、刪、改寫任何東西
+    files = {}
+    forget()
+    local owner, item = newPlayer("owner", false), instanceItem("Base.Pencil")
+    local id, good, bad = idOf(70, 1), nil, nil
+    local function damaged(mine, neighbour)
+        put(70, { { id, mine }, { idOf(70, 2), rec("PACKED") } })
+        good = files[Store.path(70, "a")]
+        restart()
+        put(70, { { id, mine }, neighbour or { idOf(70, 2), '{"state":"PACKED",broken' } })
+        bad = files[Store.path(70, "a")]
+        owner.inv.list = {}
+        owner.inv:AddItem(item)
+        return capsuleOf(owner, id)
+    end
+    local function untouched() return files[Store.path(70, "a")] == bad and files[Store.path(70, "b")] == nil end
+    quiet = true
+    local cap = damaged(rec("PACKED", { sealed = { item.id } }))
+    local shown = Query.query(owner, { id }).items[1]
+    local rowBefore = Index.page({ q = tostring(id) }, 1).total
+    Guard.check(owner, cap, false)
+    local lockOk = item.container == owner.inv and untouched() and Store.status(id) == false
+    local rowAfter = Index.page({ q = tostring(id) }, 1).total
+    cap = damaged(rec("PACKED"))
+    local claimed, claimWhy = Store.claim(id, owner)
+    local claimOk = Store.peek(id) == nil and not claimed and claimWhy == "CORRUPT" and untouched()
+    cap = damaged(rec("UNPACKED"))
+    Store.mark(id)
+    Guard.check(owner, cap, false)
+    local staleOk = cap.container == owner.inv and untouched()
+    Store.unmark(id)
+    cap = damaged(rec("PACKED"))
+    Store.seen(id, { where = "player", by = "owner", x = 1, y = 1, z = 0 })
+    local steps = 0
+    while Store.writeSighting() and steps < 9 do steps = steps + 1 end
+    local seenOk = steps <= 2 and untouched()
+    local twice = {}
+    for i, pair in ipairs({ { "PACKED", "VOID" }, { "VOID", "PACKED" } }) do
+        damaged(rec(pair[1]), { id, rec(pair[2]) })
+        twice[i] = Query.query(owner, { id }).items[1].why
+    end
+    -- 沙盒讓貨物可以拿出來：拿走的記不進壞桶，檔案修好之後補記，紀錄與膠囊對得起來
+    SandboxVars = { MinidoracatPackThrow = { AllowCargoTakeOut = true } }
+    cap = damaged(rec("PACKED", { sealed = { item.id } }))
+    Guard.check(owner, cap, false)
+    local takenOk = untouched() and item.container == owner.inv
+    files[Store.path(70, "a")] = good
+    forget()
+    Guard.check(owner, cap, false)
+    local fixed = Store.read(id)
+    SandboxVars = nil
+    quiet = false
+    check(shown.ok == true and shown.script == "Base.PickUpTruck" and rowBefore == 1, "同桶另一筆壞掉：自己那顆的名稱與內容照樣看得到")
+    check(lockOk and rowAfter == 0, "壞桶：不把物品搬回膠囊、檔案不動；發現之後狀態作廢、面板拿掉那桶的列")
+    check(claimOk and staleOk and seenOk, "壞桶：不能展開、過期副本不換成空膠囊、「最後看到」不寫")
+    check(twice[1] == "CORRUPT" and twice[2] == "CORRUPT", "同一個編號兩筆（PACKED／VOID 兩種順序）：查詢就回 CORRUPT，不挑一筆用")
+    check(takenOk and fixed and #fixed.sealed == 0 and fixed.history[2].ev == "CARGO_TAKEN",
+        "壞桶期間拿走的貨物，修好之後補記 CARGO_TAKEN")
+
+    -- 補送的查詢：同一顆不重複排，回答時才看膠囊在哪
+    files = {}
+    forget()
+    quiet = true
+    local me, out, mine = newPlayer("me", false), {}, {}
+    for k = 1, 5 do
+        Store.write(idOf(80, k), rec("PACKED"))
+        mine[k] = capsuleOf(me, idOf(80, k))
+    end
+    sendServerCommand = function(to, _, cmd, args) if to == me and cmd == "query" then out[#out + 1] = args.items end end
+    Store.spend(nowMs - 1000) -- 這個 tick 的額度用完
+    local ask = {}
+    for k = 1, 5 do ask[k] = mine[k].id end
+    Query.ask(me, ask)
+    Query.ask(me, ask)
+    Query.drain()
+    local held = #out
+    me.inv:Remove(mine[5])
+    for _ = 1, 5 do
+        Store.tickDone()
+        Query.drain()
+    end
+    local got, far = {}, nil
+    for _, items in ipairs(out) do
+        for _, r in ipairs(items) do
+            got[#got + 1] = r.id
+            if r.id == mine[5].id then far = r.why end
+        end
+    end
+    sendServerCommand = saved.send
+    quiet = false
+    check(held == 0 and #got == 5 and far == "FAR", "額度用完先不回、之後補送；同一顆只回一次；排隊時移走的回 FAR")
+
+    files, getOnlinePlayers, getFileReader, getFileWriter = saved.files, saved.online, saved.reader, saved.writer
+    Json.decode, SandboxVars, sendServerCommand = saved.decode, saved.sandbox, saved.send
+    forget()
+end
+joinCases()
 
 print()
 if failures > 0 then

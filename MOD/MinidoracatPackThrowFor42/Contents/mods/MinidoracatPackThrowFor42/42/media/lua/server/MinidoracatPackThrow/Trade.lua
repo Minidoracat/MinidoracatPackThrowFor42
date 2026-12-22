@@ -205,7 +205,7 @@ function Trade.check(item, player)
     local eco = economy()
     if not eco then return false, { code = "OTHER" } end
     local id = item:getID()
-    local snap = Store.read(id)
+    local snap = Store.peek(id) -- the market asks about every capsule the seller carries; the escrow reads for real
     if not snap then return false, { code = "NO_RECORD" } end
     if snap.state ~= "PACKED" then return false, { code = "NOT_PACKED" } end
     if snap.settled ~= true then return false, { code = Store.uncertain(id, snap) and "UNCERTAIN" or "NOT_READY" } end
@@ -359,6 +359,7 @@ function Trade.escrow(item, player, channel, ref)
     if not ok then return nil, detail end
     local eco, id = economy(), item:getID()
     local snap = Store.read(id)
+    if not snap then return nil, { code = "NO_RECORD" } end
     -- The capsule's own weight comes from its script: on a dedicated server this mod's items have no display name (the
     -- name is the full type) and such an item weighs 0 (InventoryItem.getActualWeightUnmodded, InventoryItem.java:2740-
     -- 2742), so getUnequippedWeight left the capsule out (an animal capsule was listed at 0.0, vcap-tam-1012c). Read

@@ -17,6 +17,13 @@
 -- generation for the bucket (Store.committed: that write was confirmed, the file was damaged later). Ambiguous or
 -- unreadable pairs stay untouched. Server Lua runs on one thread.
 --
+-- Decoding a whole bucket is the expensive part (tens of ms on a busy server), and a player's capsules sit in as many
+-- buckets as they have capsules. So there are two ways to look at a record:
+--   Store.read  proves every record of its bucket readable first. Whatever moves, deletes, hands over or writes
+--               anything rests on this one.
+--   Store.peek  decodes that record alone (Store.status, the summaries players see).
+-- What can wait shares BUDGET_MS a tick (Store.spare); sightings are written one step at a time (Store.writeSighting).
+--
 -- Global ModData (saved with the world, so it goes back with a world rollback; the files do not) keeps `ended`
 -- marks for unpacks: a stale record without its mark is newer than the world save (Guard.stale).
 if isClient() then return end
@@ -32,12 +39,16 @@ Store.BUCKETS = 256
 -- vehicles.db INSERT/UPDATE/DELETE commit on the SPV thread about every 500 ms (VehiclesDB2.java:327-331,879-889).
 Store.SETTLE_MS = 5000
 Store.SEEN_MS = 3600000 -- a sighting is written at most once an hour unless the place or the holder changed
+Store.BUDGET_MS = 20    -- record work per tick after which whatever can wait does
 Store.MODDATA = "MinidoracatPackThrow"
 
 local pending = {} -- capsuleId -> ms when it settles; this server run only
 local status = {}  -- capsuleId -> { state, settled, sealed, seen } or false (no readable record); kept fresh
 local warned = {}  -- capsuleId -> true once its uncertain record was logged in this server run
-local buckets = {} -- bucket -> { gen, side } once looked at ({ corrupt = true } when no safe copy is known)
+-- bucket -> { gen, side, checked = every record decoded once } once looked at ({ corrupt = true }: no safe copy known)
+local buckets = {}
+local sightings, sightQueue = {}, {} -- capsuleId -> last sighting not written yet; those ids in turn
+local spent = 0    -- ms of record work since Store.tickDone
 local dir          -- resolved on first use: the world name is known once the game loaded
 local storage, privateRoot, legacyRoot
 
@@ -45,6 +56,11 @@ local function clean(s)
     s = string.gsub(tostring(s or ""), "[^%w%-_]", "_")
     return s ~= "" and s or "unknown"
 end
+
+-- Work on records since `since` (ms) counts against this tick. Work nobody can wait for is counted, never held back.
+function Store.spend(since) spent = spent + math.max(0, getTimestampMs() - since) end
+function Store.spare() return spent < Store.BUDGET_MS end
+function Store.tickDone() spent = 0 end
 
 -- This world's folder: one per dedicated (or hosted) server, one per single-player save.
 function Store.dir()
@@ -148,25 +164,43 @@ local function readCopy(b, side, headOnly)
     return { gen = gen, side = side, lines = lines }
 end
 
+-- Each line carries an id of this bucket, and each id once: all that a look at one record needs from the others.
+local function idsOk(b, lines)
+    local seen = {}
+    for _, line in ipairs(lines) do
+        local key = string.match(line, "^(%-?%d+) ")
+        local id = tonumber(key)
+        if not id or tostring(id) ~= key or Store.bucketOf(id) ~= b or seen[id] then return false end
+        seen[id] = true
+    end
+    return true
+end
+
+-- One record from its JSON, or nil when it is not a record.
+local function record(text)
+    local snap = Json.decode(text)
+    if type(snap) ~= "table" or type(snap.state) ~= "string" then return nil end
+    local h = snap.history
+    if h ~= nil then
+        if type(h) ~= "table" then return nil end
+        local count = 0
+        for k, event in pairs(h) do
+            if type(k) ~= "number" or k < 1 or k > #h or k ~= math.floor(k) or type(event) ~= "table" then return nil end
+            count = count + 1
+        end
+        if count ~= #h then return nil end
+    end
+    return snap
+end
+
 local function decode(b, lines)
+    if not idsOk(b, lines) then return nil end
     local out = {}
     for _, line in ipairs(lines) do
         local key, text = string.match(line, "^(%-?%d+) (.*)$")
-        local id = tonumber(key)
-        if not id or tostring(id) ~= key or Store.bucketOf(id) ~= b or out[id] then return nil end
-        local snap = Json.decode(text)
-        if type(snap) ~= "table" or type(snap.state) ~= "string" then return nil end
-        local h = snap.history
-        if h ~= nil then
-            if type(h) ~= "table" then return nil end
-            local count = 0
-            for k, event in pairs(h) do
-                if type(k) ~= "number" or k < 1 or k > #h or k ~= math.floor(k) or type(event) ~= "table" then return nil end
-                count = count + 1
-            end
-            if count ~= #h then return nil end
-        end
-        out[id] = snap
+        local snap = record(text)
+        if not snap then return nil end
+        out[tonumber(key)] = snap
     end
     return out
 end
@@ -219,6 +253,8 @@ local function latest(b, headOnly)
     return c
 end
 
+-- The bucket's safe copy, and its record lines when this call had to read them. Its records are not decoded: see
+-- checked.
 local function state(b)
     local bk = buckets[b]
     if bk then
@@ -227,13 +263,10 @@ local function state(b)
     end
     local a, why = latest(b, false)
     if buckets[b] then return state(b) end -- the index load behind Store.committed read (and maybe blocked) it already
-    if a == false then return block(b, why) end
-    -- Validate once, before any record in the bucket can be replaced or removed.
-    local records = a and a.lines and decode(b, a.lines)
-    if a and not records then return block(b) end
+    if a == false or (a and not (a.lines and idsOk(b, a.lines))) then return block(b, why) end
     bk = a and { gen = a.gen, side = a.side } or { gen = 0 }
     buckets[b] = bk
-    return bk, nil, records
+    return bk, nil, a and a.lines
 end
 
 local function currentLines(b, bk)
@@ -241,6 +274,19 @@ local function currentLines(b, bk)
     local copy = readCopy(b, bk.side, false)
     if not copy or not copy.lines or copy.gen ~= bk.gen then return block(b) end
     return copy.lines
+end
+
+-- The same bucket with every record in it decoded once: before any of them is replaced, removed or acted on. Also
+-- returns the lines and the records when this call had to read them.
+local function checked(b)
+    local bk, why, lines = state(b)
+    if not bk or bk.checked then return bk, why, lines end
+    lines = lines or currentLines(b, bk)
+    if not lines then return nil, "CORRUPT" end
+    local records = decode(b, lines)
+    if not records then return block(b) end
+    bk.checked = true
+    return bk, nil, lines, records
 end
 
 local function find(lines, capsuleId)
@@ -254,9 +300,9 @@ end
 -- Writes bucket b with `changes` (capsuleId -> record json, or false to drop it) into the older copy and reads it
 -- back. Returns true, or nil plus "CORRUPT" / "WRITE_FAILED" (the writer swallows I/O errors).
 local function rewrite(b, changes)
-    local bk, why = state(b)
+    local bk, why, lines = checked(b)
     if not bk then return nil, why end
-    local lines = currentLines(b, bk)
+    lines = lines or currentLines(b, bk)
     if not lines then return nil, "CORRUPT" end
     local gen = bk.gen + 1
     if gen >= 1e14 then return block(b) end
@@ -282,6 +328,7 @@ local function rewrite(b, changes)
     if unknown then block(b) end
     if not ok then return nil, "WRITE_FAILED" end
     bk.gen, bk.side = gen, side
+    for id in pairs(changes) do sightings[id] = nil end -- older than what was just written; the next pass sees anew
     return true
 end
 
@@ -292,11 +339,15 @@ Store.listeners = {}
 
 -- vmTo, vmN: a Vehicle Manager claim that goes with the capsule waits for the player Economy delivered it to and the
 -- stamp of that delivery (Trade.landed).
-local function remember(capsuleId, snap, written, quiet)
+local function note(capsuleId, snap)
     local e = type(snap.escrow) == "table" and snap.escrow or {}
     local last = e.vm == true and type(e.last) == "table" and e.last or nil
     status[capsuleId] = { state = snap.state, settled = snap.settled == true, sealed = snap.sealed, seen = snap.seen,
         light = snap.light == true, trade = e.active == true, vmTo = last and last.to, vmN = last and last.n }
+end
+
+local function remember(capsuleId, snap, written, quiet)
+    note(capsuleId, snap)
     for _, fn in ipairs(Store.listeners) do
         local ok, err = pcall(fn, capsuleId, snap, written, quiet)
         if not ok then M.log("store listener failed: " .. tostring(err)) end
@@ -315,23 +366,28 @@ function Store.isStale(snap)
     return snap.state == "VOID" or (snap.state == "UNPACKED" and snap.settled == true)
 end
 
--- Returns snap, or nil plus "NO_SNAPSHOT" / "CORRUPT". The first uncertain read of a run is logged for admins.
--- A record whose last event is newer than two settle windows is being written right now (the index loads inside
--- Store.write before the caller schedules the settle), not a crash leftover: no log for it.
-function Store.read(capsuleId)
+-- `from` = state or checked: how much of the bucket has to be sound.
+local function load(capsuleId, from)
     local b = Store.bucketOf(capsuleId)
-    local bk, bwhy = state(b)
-    if not bk then return nil, bwhy end
-    local lines = currentLines(b, bk)
+    local bk, why, lines, records = from(b)
+    if not bk then return nil, why end
+    if records then
+        if not records[capsuleId] then return nil, "NO_SNAPSHOT" end
+        return records[capsuleId]
+    end
+    lines = lines or currentLines(b, bk)
     if not lines then return nil, "CORRUPT" end
     local text = find(lines, capsuleId)
     if not text then return nil, "NO_SNAPSHOT" end
-    local snap, err = Json.decode(text)
-    if type(snap) ~= "table" then
-        M.log("record " .. tostring(capsuleId) .. " unreadable: " .. tostring(err))
-        return nil, "CORRUPT"
-    end
-    remember(capsuleId, snap)
+    local snap = record(text)
+    if not snap then return block(b, "record " .. tostring(capsuleId) .. " unreadable") end
+    return snap
+end
+
+-- The first uncertain look of a run is logged for admins. A record whose last event is newer than two settle windows is
+-- being written right now (the index loads inside Store.write before the caller schedules the settle), not a crash
+-- leftover: no log for it.
+local function warnUncertain(capsuleId, snap)
     if Store.uncertain(capsuleId, snap) and not warned[capsuleId] then
         local h = snap.history
         local last = h and h[#h] and tonumber(h[#h].t) or 0
@@ -343,26 +399,53 @@ function Store.read(capsuleId)
             print(line)
         end
     end
-    return snap
 end
 
--- Cached { state, settled, sealed, seen, light, trade, vmTo, vmN } for the guard's scans: the record is read once, then
--- every read and write refreshes it. false when there is no readable record.
-function Store.status(capsuleId)
-    local st = status[capsuleId]
-    if st == nil then
-        if not Store.read(capsuleId) then status[capsuleId] = false end
-        st = status[capsuleId]
+-- Returns snap, or nil plus "NO_SNAPSHOT" / "CORRUPT" (also when another record of its bucket cannot be read).
+function Store.read(capsuleId)
+    local t0 = getTimestampMs()
+    local snap, why = load(capsuleId, checked)
+    if snap then
+        remember(capsuleId, snap)
+        warnUncertain(capsuleId, snap)
     end
-    return st
+    Store.spend(t0)
+    return snap, why
 end
+
+-- The same for a scan or a display, at a fraction of the cost: the other records of the bucket stay undecoded, and the
+-- index is not told. Nothing that cannot be taken back may rest on it.
+function Store.peek(capsuleId)
+    local t0 = getTimestampMs()
+    local snap, why = load(capsuleId, state)
+    if snap then
+        note(capsuleId, snap)
+        warnUncertain(capsuleId, snap)
+    end
+    Store.spend(t0)
+    return snap, why
+end
+
+-- Cached { state, settled, sealed, seen, light, trade, vmTo, vmN } for the guard's scans: the record is peeked at once,
+-- then every read and write refreshes it. false when there is no readable record, or its bucket turned out damaged.
+function Store.status(capsuleId)
+    local bk = buckets[Store.bucketOf(capsuleId)]
+    if bk and bk.corrupt then return false end
+    if status[capsuleId] == nil and not Store.peek(capsuleId) then status[capsuleId] = false end
+    return status[capsuleId]
+end
+
+-- Whether Store.status answers without reading a file.
+function Store.known(capsuleId) return status[capsuleId] ~= nil end
 
 -- Writes the record into its bucket and reads it back. Returns true, or nil plus a reason ("MODDATA_UNSUPPORTED"
 -- with the bad path, "WRITE_FAILED", "CORRUPT"). quiet: see Store.listeners.
 function Store.write(capsuleId, snap, quiet)
+    local t0 = getTimestampMs()
     local text, bad = Json.encode(snap)
     if not text then return nil, "MODDATA_UNSUPPORTED", bad end
     local ok, why = rewrite(Store.bucketOf(capsuleId), { [capsuleId] = text })
+    Store.spend(t0)
     if not ok then
         M.log("record " .. tostring(capsuleId) .. " not written: " .. tostring(why))
         return nil, why
@@ -395,7 +478,7 @@ end
 
 -- Bucket b's current generation as this run knows it (0: nothing written), nil when the bucket is unreadable.
 function Store.gen(b)
-    local bk = state(b)
+    local bk = checked(b)
     return bk and bk.gen
 end
 
@@ -411,10 +494,10 @@ end
 
 -- Every record in bucket b, decoded: { [capsuleId] = snap }, and the bucket's generation; or nil plus "CORRUPT".
 function Store.records(b)
-    local bk, why, records = state(b)
+    local bk, why, lines, records = checked(b)
     if not bk then return nil, why end
     if records then return records, bk.gen end
-    local lines = currentLines(b, bk)
+    lines = lines or currentLines(b, bk)
     if not lines then return nil, "CORRUPT" end
     local out = decode(b, lines)
     if not out then return block(b) end
@@ -532,17 +615,45 @@ end
 
 -- Last sighting { t, where = "player" | "ground" | "container" | "vehicle", by, x, y, z }. Written (quietly, no
 -- history entry) at most every SEEN_MS unless the holder or the kind of place changed, or a capsule off a player
--- moved to another square (a player's own square changes with every step).
+-- moved to another square (a player's own square changes with every step). It only takes its turn here: a player's
+-- capsules all come due together, and each one rewrites a bucket (Store.writeSighting).
 function Store.seen(capsuleId, at)
     local st = Store.status(capsuleId)
     if not st then return end
     local now, prev = getTimestampMs(), st.seen
     if prev and now - (tonumber(prev.t) or 0) < Store.SEEN_MS and prev.where == at.where and prev.by == at.by
-        and (at.where == "player" or (prev.x == at.x and prev.y == at.y and prev.z == at.z)) then return end
-    local snap = Store.read(capsuleId)
-    if not snap then return end
-    snap.seen = { t = now, where = at.where, by = at.by, x = at.x, y = at.y, z = at.z }
-    Store.write(capsuleId, snap, true)
+        and (at.where == "player" or (prev.x == at.x and prev.y == at.y and prev.z == at.z)) then
+        sightings[capsuleId] = nil -- back to where the record has it
+        return
+    end
+    if not sightings[capsuleId] then sightQueue[#sightQueue + 1] = capsuleId end
+    sightings[capsuleId] = { t = now, where = at.where, by = at.by, x = at.x, y = at.y, z = at.z }
+end
+
+-- One step of the waiting sightings: check the next one's bucket, or, once it is checked, write the sighting. False when
+-- none waits. What is still waiting at a server stop is lost: the next start sees the capsule again.
+-- shortcut: a step is one whole bucket, about 40 ms for 300 KB; decode it in slices if buckets grow several times that.
+function Store.writeSighting()
+    local id = sightQueue[1]
+    while id and not sightings[id] do
+        table.remove(sightQueue, 1)
+        id = sightQueue[1]
+    end
+    if not id then return false end
+    local t0, b = getTimestampMs(), Store.bucketOf(id)
+    if not (buckets[b] and (buckets[b].checked or buckets[b].corrupt)) then
+        checked(b)
+        Store.spend(t0)
+        return true
+    end
+    table.remove(sightQueue, 1)
+    local at, snap = sightings[id], Store.read(id)
+    sightings[id] = nil
+    if snap then
+        snap.seen = at
+        Store.write(id, snap, true)
+    end
+    return true
 end
 
 -- ---------------------------------------------------------------- events and states
@@ -652,6 +763,7 @@ end
 -- Test hook: forget what this run cached about the files (the next look reads them again).
 function Store._resetForTests()
     buckets, status, warned, dir = {}, {}, {}, nil
+    sightings, sightQueue, spent = {}, {}, 0
 end
 
 return Store

@@ -13,6 +13,7 @@ local Query = {}
 M.Query = Query
 
 Query.MAX_IDS = 20       -- ids per request
+Query.QUEUE_MAX = 80     -- ids per player waiting for an answer; more are dropped (the client asks again)
 Query.LOOK_RANGE = 3     -- squares around the player (the loot window shows containers within ~1-2)
 Query.MIN_GAP_MS = 100   -- per player; faster requests are dropped (the client retries what it still needs)
 
@@ -91,26 +92,75 @@ local function breeding(player)
     return Perks ~= nil and player:getPerkLevel(Perks.Husbandry) > 2
 end
 
--- Answers each id: summary, or { ok = false, id, why = "FAR" | "NO_SNAPSHOT" | "CORRUPT" }. A capsule near the
--- player is a sighting (Store.seen), also when an admin asks.
+-- Summary, or { ok = false, id, why = "FAR" | "NO_SNAPSHOT" | "CORRUPT" }. A capsule near the player is a sighting
+-- (Store.seen), also when an admin asks.
+local function answer(player, id)
+    local t0 = getTimestampMs()
+    local at = Query.near(player, id)
+    Store.spend(t0)
+    if not at and not M.isAdmin(player) then return { ok = false, id = id, why = "FAR" } end
+    local snap, why = Store.peek(id)
+    if not snap then return { ok = false, id = id, why = why } end
+    if at then Store.seen(id, at) end
+    return Query.summary(id, snap, breeding(player))
+end
+
+-- Answers every id at once (SP, one capsule at a time).
 function Query.query(player, ids)
-    local admin = M.isAdmin(player)
     local out = {}
     if type(ids) ~= "table" then return { items = out } end
     for i = 1, math.min(#ids, Query.MAX_IDS) do
         local id = tonumber(ids[i])
-        if id then
-            local at = Query.near(player, id)
-            if not admin and not at then
-                out[#out + 1] = { ok = false, id = id, why = "FAR" }
-            else
-                local snap, why = Store.read(id)
-                out[#out + 1] = snap and Query.summary(id, snap, breeding(player)) or { ok = false, id = id, why = why }
-                if snap and at then Store.seen(id, at) end
-            end
-        end
+        if id then out[#out + 1] = answer(player, id) end
     end
     return { items = out }
+end
+
+-- MP: a request joins its player's waiting ids and is answered as far as this tick's record work allows
+-- (Store.spare), the rest over the next ticks (Guard.tick), one id per player in turn. An answer looks at where the
+-- capsule is when it is given, not when it was asked.
+local asks, turn = {}, {} -- username -> { name, player, ids, has = { id = true }, out }; those with ids left, in turn
+
+function Query.ask(player, ids)
+    if type(ids) ~= "table" then return end
+    local name = player:getUsername()
+    local a = asks[name] or { name = name, ids = {}, has = {} }
+    a.player = player
+    for i = 1, math.min(#ids, Query.MAX_IDS) do
+        local id = tonumber(ids[i])
+        if id and not a.has[id] and #a.ids < Query.QUEUE_MAX then
+            a.has[id] = true
+            a.ids[#a.ids + 1] = id
+        end
+    end
+    if not asks[name] and #a.ids > 0 then
+        asks[name] = a
+        turn[#turn + 1] = a
+    end
+end
+
+function Query.drain()
+    local replies = {}
+    while #turn > 0 and Store.spare() do
+        local a = table.remove(turn, 1)
+        local id = table.remove(a.ids, 1)
+        a.has[id] = nil
+        local ok, res = pcall(answer, a.player, id)
+        if ok then
+            if not a.out then
+                a.out = {}
+                replies[#replies + 1] = a
+            end
+            a.out[#a.out + 1] = res
+        else
+            M.log("query failed: " .. tostring(res))
+        end
+        if #a.ids > 0 then turn[#turn + 1] = a else asks[a.name] = nil end
+    end
+    for _, a in ipairs(replies) do
+        sendServerCommand(a.player, M.MODULE, "query", { items = a.out })
+        a.out = nil
+    end
 end
 
 local lastAsk = {} -- username -> ms
@@ -120,12 +170,8 @@ Events.OnClientCommand.Add(function(module, command, player, args)
     local prev = lastAsk[name]
     if prev and now >= prev and now - prev < Query.MIN_GAP_MS then return end
     lastAsk[name] = now
-    local ok, res = pcall(Query.query, player, type(args) == "table" and args.ids or nil)
-    if not ok then
-        M.log("query failed: " .. tostring(res))
-        return
-    end
-    sendServerCommand(player, M.MODULE, "query", res)
+    Query.ask(player, type(args) == "table" and args.ids or nil)
+    Query.drain()
 end)
 
 -- A written record changed what clients may have cached (state, settled). Quiet writes (a sighting) change nothing
