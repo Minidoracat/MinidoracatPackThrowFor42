@@ -1,16 +1,19 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.17[/h1]
-[i]2026-12-19[/i]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.18[/h1]
+[i]2026-12-22[/i]
 
 [b]English summary[/b]
 [list]
-[*] A Tesla Collection car with a charge cable plugged in can't be packed; the menu asks you to unplug it first.
-[*] Other mods can now see a vehicle's restored state after it is unpacked, which Tesla Collection uses to keep its phone app, Sentry Mode and fridge working.
-[*] In multiplayer, if packing stops because someone gets in, starts the engine or plugs in a cable, you're told why, and retrying with another capsule type uses the one you picked.
+[*] A player carrying many loaded capsules no longer freezes the whole server for about 2 seconds when joining right after a restart. Capsule names and contents fill in over the first few seconds.
+[*] The capsule tooltip now updates by itself after you take a capsule back, instead of still saying you need to get closer.
+[*] In singleplayer, opening a container full of loaded capsules no longer causes a hitch.
+[*] Listing a capsule right after taking cargo out of it now shows the correct number of items.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]Tesla Collection 的車插著充電線時不能收進膠囊[/b]，提示會請你先拔線。原本收進去以後，充電座還以為有車插著；放出來的車也可能被拉不到的線卡住。
-[*] [b]收進膠囊的車放出來後，其他 MOD 也能看到它原本的狀態[/b]。Tesla Collection 靠這點讓手機 App、哨兵模式和車用冰箱接著運作，需要搭配新版 Tesla Collection。
-[*] [b]多人遊戲收車到一半，有人上車、發動或插上充電線時，會告訴你收車為什麼停下[/b]，改選另一種膠囊重試時也會用你新選的那種。原本動作只是停下，沒有任何提示。
+[*] [b]身上帶很多裝車膠囊的玩家，在伺服器剛開機後連入，會讓所有人一起停頓約 2 秒[/b]，現在不會了。剛連入的幾秒內，膠囊的名稱與內容會陸續補上。
+[*] [b]膠囊離開身邊時看過提示，拿回來之後還是顯示「靠近一點才看得到膠囊裡的東西」[/b]，現在會自動更新。
+[*] [b]單人遊戲打開放了很多裝車膠囊的容器時會頓一下[/b]，現在名稱改成陸續補上。
+[*] [b]強化多人伺服器收車時的權限驗證[/b]，一般玩家不用做任何事。
+[*] [b]允許從膠囊拿出貨物的伺服器上，剛拿走貨物就把膠囊上架，買家看到的件數還是舊的[/b]，現在會先更新再上架。
 [/list]
