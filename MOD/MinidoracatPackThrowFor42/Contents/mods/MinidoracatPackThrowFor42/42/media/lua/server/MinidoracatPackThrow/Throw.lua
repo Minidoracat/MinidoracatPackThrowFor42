@@ -22,16 +22,6 @@ M.Throw = Throw
 
 Throw.FLIGHT_MS = 500
 
--- Still connected (a player who left during the flight keeps the capsule; their inventory is already saved).
-local function online(player)
-    if not isServer() then return true end
-    local players = getOnlinePlayers()
-    for i = 0, players:size() - 1 do
-        if players:get(i) == player then return true end
-    end
-    return false
-end
-
 -- When the record left PACKED (unpack, admin restore or verdict), for the "already unpacked" dialog.
 local LEFT_PACKED = { UNPACKED = true, RESTORE_START = true, RESTORED = true, RESOLVED = true }
 local function stateTime(snap)
@@ -118,7 +108,7 @@ end
 -- p = { player, capsuleId, x, y, z, dir, mode = "throw" | "press" | "release" | "capture", cap (capture: the target) }
 function Throw.land(p)
     local player = p.player
-    if not online(player) then
+    if not M.isOnline(player) then
         M.log("land skipped capsule=" .. p.capsuleId .. ": thrower left")
         return
     end

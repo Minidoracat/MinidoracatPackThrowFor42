@@ -158,4 +158,15 @@ function M.isAdmin(player)
     return checkPermissions(player, Capability.ManipulateVehicle) == true
 end
 
+-- Server: still connected. Anything done for a player after their command came in has to ask first: a player who left
+-- keeps a usable object (inventory, last position), but it is saved already.
+function M.isOnline(player)
+    if not isServer() then return true end
+    local players = getOnlinePlayers()
+    for i = 0, players:size() - 1 do
+        if players:get(i) == player then return true end
+    end
+    return false
+end
+
 return M

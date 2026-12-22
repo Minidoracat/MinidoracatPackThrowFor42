@@ -13,10 +13,11 @@
 --     walked when their fingerprint changed, and otherwise every FULL_MS (Guard.check).
 --   * Sandbox AllowCargoTakeOut and a confirmed PACKED record (Rules.cargoOpen): cargo that left stays out; the
 --     record drops it (sealed, manifest) so the tooltip, the preview and the admin panel list what is still inside.
---   * Record retention (Index.prune) right after start, then every PRUNE_MS.
+--   * Record retention (Index.prune) right after start, then every PRUNE_MS, and only right after a pass that left no
+--     capsule waiting: a stale record nobody has judged yet may be the only copy.
 --   * Record files are read and written on the server's one thread, so this is spread: a pass that has used the tick's
---     allowance (Store.spare) leaves the capsules it has not read yet to the following ticks (`wanted`), and the next
---     pass checks them. A player joining with 63 capsules in 53 record files used to stop the server for 2-3 s.
+--     allowance (Store.spare) leaves the rest of its capsules to the following ticks, in turn (`wanted`). A player
+--     joining with 63 capsules in 53 record files used to stop the server for 2-3 s.
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
 require "MinidoracatPackThrow/Rules"
@@ -30,8 +31,8 @@ Guard.PASS_MS = 1000
 Guard.FULL_MS = 30000 -- a capsule whose fingerprint did not change is still walked this often (equal swaps)
 Guard.GROUND_RANGE = 2 -- squares around each player searched for capsules on the ground
 Guard.PRUNE_MS = 3600000 -- record retention runs right after start, then hourly
-Guard.PRUNE_BUCKETS = 1  -- buckets rewritten per step while a retention backlog lasts
-Guard.STEP_MS = 100      -- one sighting or retention step at most this often: each works on a whole record file
+Guard.PRUNE_BUCKETS = 1  -- buckets rewritten per pass while a retention backlog lasts
+Guard.STEP_MS = 100      -- a sighting is written at most this often: each works on a whole record file
 Guard.STARVE_MS = 1000   -- ... and at least this often on a server that never has time to spare
 
 -- "full.Type*n,..." of a capsule's whole cargo (container and cargo store, any depth), for logs and history.
@@ -48,6 +49,29 @@ local function listing(capsule)
     local parts = {}
     for ft, n in pairs(counts) do parts[#parts + 1] = ft .. "*" .. n end
     return #parts > 0 and table.concat(parts, ",") or "-"
+end
+
+-- Capsules a pass met but had no time for, in turn, and what each waits for (queued): "read" (its record was not read
+-- yet) or "work" (its bucket has to be rewritten).
+local wanted, queued = {}, {}
+local granted           -- the capsule whose turn it is: the next pass does its work, however busy the tick is
+local passAgain = false -- that pass comes on the next tick
+
+local function wait(capsuleId, what)
+    if not queued[capsuleId] then wanted[#wanted + 1] = capsuleId end
+    if queued[capsuleId] ~= "work" then queued[capsuleId] = what end
+    return false
+end
+
+-- Whether a pass may look at this capsule now.
+local function ready(capsuleId)
+    return Store.known(capsuleId) or Store.spare() or wait(capsuleId, "read")
+end
+
+-- Whether a check may read and rewrite this capsule's bucket now: one capsule a pass once some have to wait.
+local function turn(capsuleId)
+    if granted == capsuleId or (not granted and Store.spare()) then return true end
+    return wait(capsuleId, "work")
 end
 
 -- Puts an empty capsule of the same type where `capsule` is (same container, or the same square) and deletes it with
@@ -80,18 +104,22 @@ function Guard.clear(player, capsule, capsuleId, snap, why)
     Store.event(capsuleId, snap, "CLEARED", player, { why = why, items = items })
 end
 
--- A stale record seen with its capsule. An unpack the world save does not know yet (no ModData mark: the world went
--- back to an older save, by a crash or a rollback) clears only when its spawned car is loaded here; otherwise the
--- car may have gone back with the world and the cargo is the only copy: an admin checks (Store.suspect).
--- Returns true when the capsule was cleared.
-function Guard.stale(player, capsule, capsuleId, snap, why)
-    if snap.state == "UNPACKED" and not Store.marked(capsuleId) then
-        if not Store.findRecorded(snap) then
-            Store.suspect(capsuleId, snap, player)
-            return false
-        end
+-- Whether a stale record's cargo is a second copy. An unpack the world save does not know yet (no ModData mark: the
+-- world went back to an older save, by a crash or a rollback) is one only when its spawned car is loaded here;
+-- otherwise the car may have gone back with the world and the cargo is the only copy: an admin checks (Store.suspect).
+local function secondCopy(player, capsuleId, snap)
+    if snap.state ~= "UNPACKED" or Store.marked(capsuleId) then return true end
+    if Store.findRecorded(snap) then
         Store.mark(capsuleId)
+        return true
     end
+    if not Store.suspect(capsuleId, snap, player) then wait(capsuleId, "work") end -- not written: retention holds off
+    return false
+end
+
+-- A stale record seen with its capsule. Returns true when the capsule was cleared.
+function Guard.stale(player, capsule, capsuleId, snap, why)
+    if not secondCopy(player, capsuleId, snap) then return false end
     Guard.clear(player, capsule, capsuleId, snap, why)
     return true
 end
@@ -125,33 +153,38 @@ end
 local reported = {} -- "capsuleId:itemId" -> true: cargo that left and could not be put back, logged once per run
 
 -- Puts sealed cargo the player took out back into the capsule (top level). Equipped, worn or attached items, items
--- holding the capsule and items the player does not carry are only logged.
+-- holding the capsule and items the player does not carry are only logged. False when that has to wait (turn).
 local function lock(player, capsule, capsuleId, sealed)
-    if not sealed or #sealed == 0 then return end
     local here = idsIn(M.cargoItems(capsule), {})
     local inv, box = player:getInventory(), capsule:getInventory()
     local back, gone = {}, {}
     local snap
     for _, itemId in ipairs(sealed) do
         if not here[itemId] then
-            snap = snap or Store.read(capsuleId) -- before anything moves: the status may come from a damaged bucket
-            if not snap then return end
             local item = inv:getItemWithIDRecursiv(itemId)
             local stuck = item and ((player:isEquipped(item) or player:isAttachedItem(item)) and "#equipped#"
                 or holds(item, capsule) and "#holds#")
+            local loose = item and not stuck
             if item and M.inCapsule(item) then
                 -- already back: it came inside a bag that was put back above (sealed lists bags before contents)
-            elseif item and not stuck then
-                local from = item:getContainer()
-                from:Remove(item)
-                sendRemoveItemFromContainer(from, item)
-                box:AddItem(item)
-                sendAddItemToContainer(box, item)
-                back[#back + 1] = item:getFullType() .. "#" .. itemId
-                idsIn({ item }, here)
-            elseif not reported[capsuleId .. ":" .. itemId] then
-                reported[capsuleId .. ":" .. itemId] = true
-                gone[#gone + 1] = (item and (item:getFullType() .. stuck) or "#") .. itemId
+            elseif loose or not reported[capsuleId .. ":" .. itemId] then
+                if not snap then -- before anything moves: the status may come from a damaged bucket
+                    if not turn(capsuleId) then return false end
+                    snap = Store.read(capsuleId)
+                    if not snap then return end
+                end
+                if loose then
+                    local from = item:getContainer()
+                    from:Remove(item)
+                    sendRemoveItemFromContainer(from, item)
+                    box:AddItem(item)
+                    sendAddItemToContainer(box, item)
+                    back[#back + 1] = item:getFullType() .. "#" .. itemId
+                    idsIn({ item }, here)
+                else
+                    reported[capsuleId .. ":" .. itemId] = true
+                    gone[#gone + 1] = (item and (item:getFullType() .. stuck) or "#") .. itemId
+                end
             end
         end
     end
@@ -161,9 +194,8 @@ end
 
 -- Taking out is allowed: drop what left from the record. sealed keeps the ids still inside (any depth), manifest is
 -- counted again from the top level like Snapshot.capture; the history names what left (fullType when the player
--- carries it, "#id" when it went elsewhere).
+-- carries it, "#id" when it went elsewhere). False when that has to wait (turn).
 local function sync(player, capsule, capsuleId, sealed)
-    if not sealed or #sealed == 0 then return end
     local cargo = M.cargoItems(capsule)
     local here = idsIn(cargo, {})
     local kept, taken = {}, {}
@@ -177,6 +209,7 @@ local function sync(player, capsule, capsuleId, sealed)
         end
     end
     if #kept == #sealed then return end
+    if not turn(capsuleId) then return false end
     local snap = Store.read(capsuleId)
     if not snap then return end
     local manifest = {}
@@ -202,31 +235,24 @@ end
 -- pruned; prune them with the record if a server ever walks millions.
 local marks = {}
 
-local wanted, queued = {}, {} -- capsules a pass met but had no time to read, in turn; id -> true while waiting
-local passAgain = false       -- a pass left a stale or traded capsule for the next tick
-local lastRewrite = 0         -- ms when a pass last took one of those
-
--- Whether a pass may look at this capsule now. One whose record is not read yet waits its turn once the tick is used up.
-local function ready(capsuleId)
-    if Store.known(capsuleId) or Store.spare() then return true end
-    if not queued[capsuleId] then
-        queued[capsuleId] = true
-        wanted[#wanted + 1] = capsuleId
-    end
-    return false
-end
-
--- Reads the waiting records while the tick has time, always at least one. The pass after the last one checks them.
-local function readWanted()
-    if #wanted == 0 then return end
-    local read = false
-    while #wanted > 0 and (Store.spare() or not read) do
+-- Reads the waiting records while the tick has time, always at least one, up to the first that needs work: the next
+-- pass does that. A stale record is judged here, since its capsule may have left the pass's sight while it waited.
+local function takeTurns()
+    local taken = false
+    while #wanted > 0 and not granted and (Store.spare() or not taken) do
+        taken = true
         local id = table.remove(wanted, 1)
+        local work = queued[id] == "work"
         queued[id] = nil
-        read = read or not Store.known(id)
-        Store.status(id)
+        local st = Store.status(id)
+        if st and Store.isStale(st) then
+            work = true
+            local snap = Store.read(id)
+            if snap and Store.isStale(snap) then secondCopy(nil, id, snap) end
+        end
+        if work then granted = id end
     end
-    if #wanted == 0 then passAgain = true end
+    if taken and (granted or #wanted == 0) then passAgain = true end
 end
 
 -- One loaded capsule seen by a pass (`ground`: next to the player, not on them): clear it when stale, otherwise keep
@@ -234,35 +260,27 @@ end
 -- trade, and a Vehicle Manager claim that goes with it moves once its buyer holds it (Trade.landed). A light record's
 -- cargo store is never walked (no vanilla transfer reaches it). Other cargo is walked when its fingerprint or its sealed
 -- count differs from the last walk's (sync drops what was taken from sealed), or FULL_MS after that walk. A capsule's
--- first walk starts its clock at an offset of its own (its id), so capsules seen together walk apart later.
+-- first walk starts its clock at an offset of its own (its id), so capsules seen together walk apart later. What has
+-- to rewrite the record waits for its turn.
 function Guard.check(player, capsule, ground)
     local capsuleId = capsule:getID()
     local st = Store.status(capsuleId)
     if not st then return end
-    -- these read and rewrite whole record files: the rest of them next tick, but one every STARVE_MS however busy it is
-    if Store.isStale(st) or st.trade or st.vmN ~= nil then
-        local now = getTimestampMs()
-        if not Store.spare() and now - lastRewrite < Guard.STARVE_MS then
-            passAgain = true
-            return
-        end
-        lastRewrite = now
-    end
     if Store.isStale(st) then
+        if not turn(capsuleId) then return end
         local snap = Store.read(capsuleId)
         if snap and Store.isStale(snap) then Guard.stale(player, capsule, capsuleId, snap, "scan") end
         return
     end
-    -- unwritten, or a claim waiting on VM: retried next pass
-    if M.Trade and not M.Trade.landed(capsule, player, ground and "ground" or "inv") then return end
+    local Trade, scan = M.Trade, ground and "ground" or "inv"
+    if Trade and Trade.due(capsule, player, scan) then
+        -- not written, or a claim waiting on VM: retried next pass
+        if not turn(capsuleId) or not Trade.landed(capsule, player, scan) then return end
+    end
     if st.light or not st.sealed or #st.sealed == 0 then return end
     local sign, now, mark = fingerprint(capsule), getTimestampMs(), marks[capsuleId]
     if mark and mark.sign == sign and mark.sealed == #st.sealed and now - mark.walked < Guard.FULL_MS then return end
-    if M.Rules.cargoOpen(st) then
-        sync(player, capsule, capsuleId, st.sealed)
-    else
-        lock(player, capsule, capsuleId, st.sealed)
-    end
+    if (M.Rules.cargoOpen(st) and sync or lock)(player, capsule, capsuleId, st.sealed) == false then return end
     local cur = Store.status(capsuleId) -- lock may have put cargo back, sync rewritten the record
     marks[capsuleId] = { sign = fingerprint(capsule), sealed = cur and cur.sealed and #cur.sealed or 0,
         walked = mark and now or now - math.abs(capsuleId) % Guard.FULL_MS }
@@ -333,26 +351,31 @@ local function work(now)
     if not nextPrune then
         nextPrune = now
         -- at the start, not when the first player waits for it (about 0.5 s for 4000 records)
-        if Index then pcall(Index.load) end
+        local ok, err = pcall(function() if Index then Index.load() end end)
+        if not ok then M.log("index load failed: " .. tostring(err)) end
     end
     Store.settleDue(now)
     if Query then Query.drain() end -- first: somebody is looking at these capsules
+    local swept = false
     if now >= nextPass or passAgain then
-        nextPass, passAgain = now + Guard.PASS_MS, false
+        nextPass, passAgain, swept = now + Guard.PASS_MS, false, true
         for _, p in ipairs(players()) do
             local ok, err = pcall(Guard.pass, p)
-            if not ok then M.log("guard pass failed: " .. tostring(err)) end
+            if not ok then
+                swept = false
+                M.log("guard pass failed: " .. tostring(err))
+            end
         end
+        granted = nil
+        swept = swept and #wanted == 0
     end
-    readWanted()
-    if now - lastStep < (Store.spare() and Guard.STEP_MS or Guard.STARVE_MS) then return end
-    lastStep = now
-    if Store.writeSighting() then return end
-    -- retention: not while a capsule is unread or unchecked, a stale one may still be the only copy (Guard.stale)
-    if Index and now >= nextPrune and #wanted == 0 and not passAgain then
+    takeTurns()
+    if Index and swept and now >= nextPrune then
         local ok, done = pcall(Index.prune, now, retentionDays(), Guard.PRUNE_BUCKETS)
         if not ok then M.log("record retention failed: " .. tostring(done)) end
         if not ok or done then nextPrune = now + Guard.PRUNE_MS end
+    elseif now < lastStep or now - lastStep >= (Store.spare() and Guard.STEP_MS or Guard.STARVE_MS) then
+        if Store.writeSighting() then lastStep = now end
     end
 end
 

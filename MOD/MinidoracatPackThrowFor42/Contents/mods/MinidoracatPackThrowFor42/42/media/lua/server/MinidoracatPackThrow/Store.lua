@@ -328,7 +328,7 @@ local function rewrite(b, changes)
     if unknown then block(b) end
     if not ok then return nil, "WRITE_FAILED" end
     bk.gen, bk.side = gen, side
-    for id in pairs(changes) do sightings[id] = nil end -- older than what was just written; the next pass sees anew
+    for id in pairs(changes) do sightings[id] = nil end -- written along (Store.write), or gone with its record
     return true
 end
 
@@ -430,8 +430,7 @@ end
 -- then every read and write refreshes it. false when there is no readable record, or its bucket turned out damaged.
 function Store.status(capsuleId)
     local bk = buckets[Store.bucketOf(capsuleId)]
-    if bk and bk.corrupt then return false end
-    if status[capsuleId] == nil and not Store.peek(capsuleId) then status[capsuleId] = false end
+    if (bk and bk.corrupt) or (status[capsuleId] == nil and not Store.peek(capsuleId)) then status[capsuleId] = false end
     return status[capsuleId]
 end
 
@@ -439,9 +438,11 @@ end
 function Store.known(capsuleId) return status[capsuleId] ~= nil end
 
 -- Writes the record into its bucket and reads it back. Returns true, or nil plus a reason ("MODDATA_UNSUPPORTED"
--- with the bad path, "WRITE_FAILED", "CORRUPT"). quiet: see Store.listeners.
+-- with the bad path, "WRITE_FAILED", "CORRUPT"). A newer sighting still waiting for its turn goes along (snap.seen).
+-- quiet: see Store.listeners.
 function Store.write(capsuleId, snap, quiet)
-    local t0 = getTimestampMs()
+    local t0, at = getTimestampMs(), sightings[capsuleId]
+    if at and (type(snap.seen) ~= "table" or (tonumber(snap.seen.t) or 0) < at.t) then snap.seen = at end
     local text, bad = Json.encode(snap)
     if not text then return nil, "MODDATA_UNSUPPORTED", bad end
     local ok, why = rewrite(Store.bucketOf(capsuleId), { [capsuleId] = text })

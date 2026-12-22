@@ -117,8 +117,8 @@ function Query.query(player, ids)
 end
 
 -- MP: a request joins its player's waiting ids and is answered as far as this tick's record work allows
--- (Store.spare), the rest over the next ticks (Guard.tick), one id per player in turn. An answer looks at where the
--- capsule is when it is given, not when it was asked.
+-- (Store.spare) and at most MAX_IDS, the rest over the next ticks (Guard.tick), one id per player in turn. An answer
+-- looks at where the capsule is when it is given, not when it was asked; who left the server gets none.
 local asks, turn = {}, {} -- username -> { name, player, ids, has = { id = true }, out }; those with ids left, in turn
 
 function Query.ask(player, ids)
@@ -140,20 +140,25 @@ function Query.ask(player, ids)
 end
 
 function Query.drain()
-    local replies = {}
-    while #turn > 0 and Store.spare() do
+    local replies, n = {}, 0
+    while #turn > 0 and n < Query.MAX_IDS and Store.spare() do
         local a = table.remove(turn, 1)
-        local id = table.remove(a.ids, 1)
-        a.has[id] = nil
-        local ok, res = pcall(answer, a.player, id)
-        if ok then
-            if not a.out then
-                a.out = {}
-                replies[#replies + 1] = a
-            end
-            a.out[#a.out + 1] = res
+        if not M.isOnline(a.player) then
+            a.ids = {}
         else
-            M.log("query failed: " .. tostring(res))
+            n = n + 1
+            local id = table.remove(a.ids, 1)
+            a.has[id] = nil
+            local ok, res = pcall(answer, a.player, id)
+            if ok then
+                if not a.out then
+                    a.out = {}
+                    replies[#replies + 1] = a
+                end
+                a.out[#a.out + 1] = res
+            else
+                M.log("query failed: " .. tostring(res))
+            end
         end
         if #a.ids > 0 then turn[#turn + 1] = a else asks[a.name] = nil end
     end

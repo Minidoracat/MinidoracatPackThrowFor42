@@ -15,6 +15,7 @@ M.Info = Info
 -- still unanswered after RETRY_MS is queued again by the tick, whoever asked.
 Info.RETRY_MS = 1000
 Info.SEND_GAP_MS = 250
+Info.FAR_MS = 2000 -- "not near you" is asked again after this: the capsule may be back, and no record write tells
 Info.MAX_IDS = 20
 Info.CARGO_LINES = 4 -- cargo kinds listed before "N more"
 Info.MODS_TIP = 3   -- modification parts named in the tooltip before "N more"
@@ -44,6 +45,7 @@ end
 local function store(reply)
     local id = tonumber(reply.id)
     if not id then return end
+    if reply.why == "FAR" then reply.at = getTimestampMs() end
     cache[id], asked[id] = reply, nil
     if reply.ok and (reply.script or reply.kind == "animal") then names[id] = Info.thingName(reply) end
     notify(id)
@@ -83,7 +85,7 @@ function Info.flush(now)
     while #ids < Info.MAX_IDS and #queue > 0 do
         local id = table.remove(queue, 1)
         queued[id] = nil
-        if not cache[id] then
+        if not cache[id] or cache[id].why == "FAR" then
             ids[#ids + 1] = id
             asked[id] = now
         end
@@ -100,11 +102,11 @@ function Info.retry(now)
     end
 end
 
--- The cached reply, or nil while it is being fetched (MP: queued for the next batch). In SP the answer is computed in
--- place, so it is returned right away.
+-- The cached reply, or nil while it is being fetched (MP: queued for the next batch; an old FAR stays until the new
+-- answer). In SP the answer is computed in place, so it is returned right away.
 function Info.get(id)
     local r = cache[id]
-    if r then return r end
+    if r and not (r.why == "FAR" and getTimestampMs() - r.at > Info.FAR_MS) then return r end
     if not isClient() then
         local player = getSpecificPlayer(0)
         if player and M.Query then -- SP: the server code is loaded in the same Lua state
@@ -116,13 +118,13 @@ function Info.get(id)
         asked[id] = getTimestampMs()
         enqueue(id)
     end
-    return nil
+    return r
 end
 
 -- The same for a window that lists many capsules at once. SP reads the record files in this frame too: the ones there
--- is no time for (Store.spare) wait for the next frames.
+-- is no time for (Store.spare) wait for the next frames, and later ones behind them.
 local function getSoon(id)
-    if cache[id] or isClient() or not M.Store or M.Store.spare() then return Info.get(id) end
+    if cache[id] or isClient() or not M.Store or (#queue == 0 and M.Store.spare()) then return Info.get(id) end
     enqueue(id)
     return nil
 end
@@ -441,7 +443,7 @@ end
 local function rename(item)
     local id = item:getID()
     local r = getSoon(id)
-    if r == nil then
+    if r == nil or r.why == "FAR" then
         waiting[id] = true
         return
     end

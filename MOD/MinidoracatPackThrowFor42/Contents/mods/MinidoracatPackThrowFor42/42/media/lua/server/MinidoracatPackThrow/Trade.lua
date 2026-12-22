@@ -145,6 +145,16 @@ local function weaponParts(it)
     return parts and parts:size() > 0 and parts or nil
 end
 
+-- Whether a capsule a Guard pass sees (scan) has a trade to end or a claim to move (Trade.landed): from the cached
+-- status, without reading a file.
+function Trade.due(capsule, player, scan)
+    local id = capsule:getID()
+    if unsaved[id] then return true end
+    local st = Store.status(id)
+    return st and (st.trade or (scan == "inv" and st.vmN ~= nil and st.vmTo == player:getUsername()
+        and stampOf(capsule) == st.vmN)) or false
+end
+
 -- The capsule Economy handed over is in the world again: Guard sees it (scan "inv" on a player, "ground" next to one),
 -- or someone unpacks it or offers it again (scan nil). Any of these ends the trade. A Vehicle Manager claim offered with
 -- it (escrow.vm = true) moves only once the player Economy delivered it to has it, told by the delivery stamp: never
@@ -156,12 +166,7 @@ end
 function Trade.landed(capsule, player, scan)
     local id, name = capsule:getID(), player and player:getUsername()
     if not Trade.flush(id, player) then return false, "WRITE_FAILED" end
-    if scan then -- every Guard pass: the cached status spares it a read
-        local st = Store.status(id)
-        if not (st and (st.trade or (scan == "inv" and st.vmN ~= nil and st.vmTo == name and stampOf(capsule) == st.vmN))) then
-            return true
-        end
-    end
+    if scan and not Trade.due(capsule, player, scan) then return true end
     local snap = Store.read(id)
     local e = snap and type(snap.escrow) == "table" and snap.escrow
     if not (e and (e.active or e.vm)) then return true end
