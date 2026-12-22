@@ -1,0 +1,9 @@
+youtube:pjXA6gT_hfs
+gif/capsule-throw.gif
+gif/vehicle-pack-en.gif
+gif/animal-sphere.gif
+gif/wild-capture-en.gif
+gif/vehicle-preview-en.gif
+gif/capsule-styles.gif
+en/03-lineup-en.jpg
+en/16-economy-en.jpg

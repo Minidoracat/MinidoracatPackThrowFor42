@@ -1,58 +1,51 @@
-[h1]🚗 Minidoracat 丟出收納 Pack & Throw[/h1]
-[h3]By Minidoracat[/h3]
+[b]停著的車收進膠囊帶著走，要用時丟出去就原樣出現。[/b]
+動物用帕魯球抓，放出來還是原本那隻。
 
-[hr][/hr]
+[img]https://images.steamusercontent.com/ugc/17890739853478469853/4DFF6B809B981A4917F8C4C9317A93D915DE7F43/[/img]
+[i]丟出膠囊，落地冒煙，車就停在那裡。[/i] ▶ [url=https://youtu.be/lqdM6GBE0-M]看宣傳片[/url]
 
-把停著的車收進膠囊，用帕魯球抓動物，丟出或放出就原樣出現。收起的車不在世界上，KI5 這類吃效能的車收起來就能減輕負擔。
-帕魯球的名稱與外觀致敬《幻獸帕魯》，本 MOD 與 Pocketpair 無關。
+必裝：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]｜單人、多人都能用｜玩到一半也能加入
+⚠️ [b]移除本 MOD 前，先把膠囊裡的車和帕魯球裡的動物放出來[/b]，否則會跟著消失。
 
-[h2]📦 需要安裝[/h2]
-[list]
-[*] [b]必裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
-[*] [b]選裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（綁定的車只有車主和被分享「拖曳」權限的人能收）
-[*] [b]選裝：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]（管理員可以在經濟中心上架空膠囊與空帕魯球；裝了車的膠囊與裝了動物的帕魯球也能上架或拍賣，上架頁列出車況或動物的狀態）
-[*] [b]相容：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url]（在它認領的車，只有車主和它允許的人能收）
-[*] [b]中途加入／移除：[/b]可加入；移除前請先看完整說明，收在膠囊和帕魯球裡的車和動物會跟著消失，裝回後只有車和動物補得回
-[*] [b]介面語言：[/b]繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）
-[/list]
+[h2]✨ 三個重點[/h2]
+[h3]整台車原樣帶著走[/h3]
+塗裝、改裝、油量、貨物都留著。車收起來，基地也比較順。
 
-[h2]🚀 快速上手[/h2]
+[h3]動物用帕魯球抓[/h3]
+[img]https://images.steamusercontent.com/ugc/10787312476102853384/681C0CBAD09491CCC350F2790E31D7F626B343F7/[/img]
+膠囊只收車，帕魯球只收動物。品種、年齡、懷孕進度都留著，球裡時間靜止。
+
+[h3]不用走過去，丟過去就收[/h3]
+空膠囊丟向車、空帕魯球丟向動物就行。野生動物可能掙脫，丟之前看得到成功率。
+
+[h2]🚀 怎麼開始[/h2]
 [olist]
-[*] 取得空膠囊與空帕魯球：搜刮修車廠、汽車用品店、穀倉、寵物店與獵人置物櫃，或向管理員、經濟中心取得；伺服器開啟製作時，也能在桌子旁用原版零件自己做
-[*] 車停好熄火、車上沒人時右鍵車輛選[b]收進膠囊[/b]；右鍵活著的動物打開牠的子選單選[b]收進帕魯球[/b]；也可以在物品欄對空膠囊或空帕魯球按右鍵選[b]丟出抓取[/b]丟向車或動物
-[*] 要用車時選[b]丟出膠囊[/b]並點選落點；太重就右鍵地上的膠囊，選[b]按下按鈕[/b]再點空地，角色會先讓開
-[*] 要用動物時，在物品欄對裝了動物的帕魯球按右鍵選[b]放出[/b]，動物直接出現在你身旁
+[*] [b]拿到空的：[/b]空膠囊在修車廠、汽車用品店、加油站修車區；空帕魯球在穀倉、寵物店、獵人置物櫃
+[*] [b]收車：[/b]熄火、全員下車，帶空膠囊右鍵車輛 →「收進膠囊」，約 10 秒後撿起
+[*] [b]抓動物：[/b]帶空帕魯球右鍵動物 → 牠的子選單 →「收進帕魯球」，成功後到原地撿球
+[*] [b]拿出來用：[/b]物品欄裡右鍵膠囊 →「丟出膠囊」，再指向空地，綠框時點左鍵；動物是右鍵帕魯球 →「放出」
 [/olist]
 
-[h2]✨ 主要功能[/h2]
-[list]
-[*] [b]收車進膠囊[/b]：右鍵車輛就能收，七種膠囊各有自己的煙霧與音效
-[*] [b]帕魯球抓動物[/b]：右鍵動物收進帕魯球，放出時直接出現在身旁
-[*] [b]四級帕魯球[/b]：等級越高越好抓，野生動物的成功率抓之前就看得到
-[*] [b]丟出抓取[/b]：空膠囊丟向車、空帕魯球丟向動物就收進去，野生動物也抓得到
-[*] [b]原樣保存[/b]：車的改裝、車況與貨物，動物的品種、年齡、基因與懷孕都帶著走
-[*] [b]提示框與 3D 預覽[/b]：滑鼠移到膠囊或帕魯球上看車況或動物狀態，車還能轉著看
-[*] [b]安全屋保護[/b]：別人安全屋裡的車和動物收不走，也不能在那裡放出
-[*] [b]管理員補回[/b]：可查紀錄補回動物或車輛，但不含貨物
-[/list]
-📖 [b]收車、用帕魯球抓動物與放出、丟出抓取、安全屋保護、伺服器設定、管理員補回與常見問題：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820792412]丟出收納 Pack & Throw MOD 完整說明：收納、展開與補回[/url]
+[h2]❓ 常被問的[/h2]
+[b]膠囊太重撿不起來？[/b]貨物也算重量（服主可以關掉）。右鍵地上的膠囊 →「按下按鈕」，再指向附近空地，綠框時點左鍵。
+[b]收車一定要有鑰匙嗎？[/b]多人預設要（插在車上也算），服主可以改成誰都能收。單人和沒有鑰匙的一般拖車不用。
+[b]能收拖車嗎？[/b]可以，先和車解開，再把裡面的動物帶出來。
+[b]膠囊不見了怎麼辦？[/b]管理員能查最後位置、補回車，但補不回貨物。
+[b]能和 Project Viewpoint 一起用嗎？[/b]可以（單人測過）。3D 視角下看不到飛行和煙霧，收車請用「丟出抓取」。
 
-[h2]🔗 Minidoracat 全系列[/h2]
-其他作品都在[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]，依需求自選訂閱。
-作者的伺服器：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE 伺服器 MOD 收藏[/url]（台灣主機，純 PVE）。
+[h2]➕ 還有這些[/h2]
+七種膠囊各有特效；收著的車能 3D 預覽；別人安全屋裡的車和動物收不走；服主可以開放製作。
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820792412]完整說明：製作、成功率、伺服器選項、管理員補回[/url]
 
-[h2]💬 回報與交流[/h2]
-[list]
-[*] GitHub Issues：https://github.com/Minidoracat/MinidoracatPackThrowFor42/issues
-[*] Discord：https://discord.gg/Gur2V67
-[/list]
+[h2]📦 選裝與語言[/h2]
+選裝：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url]（收綁定的車要車主允許，不看鑰匙）
+選裝：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url]（車和動物能上架或拍賣）
+相容：[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url]（認領不會跟著膠囊轉移；要送人或賣掉，先取消認領再收車）
+介面語言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）
 
-[h2]☕ 支持作者[/h2]
-覺得有幫助的話，請在這頁按個 👍 讚、到 GitHub 給個 ⭐ 星星，讓更多玩家找得到它。
-MOD 永遠免費。喜歡的話可以請我喝杯咖啡，贊助會用在伺服器與 MOD 開發上；原始碼公開在 GitHub。
-[url=https://ko-fi.com/minidoracat][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_kofi.png[/img][/url] [url=https://github.com/Minidoracat/MinidoracatPackThrowFor42][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_github.png[/img][/url]
-
-[b]#Minidoracat[/b]
+🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat 全系列收藏[/url]｜[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]作者的伺服器 MOD 合集[/url]（台灣主機、純 PVE）
+💬 [url=https://github.com/Minidoracat/MinidoracatPackThrowFor42/issues]回報問題（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
+☕ 覺得有幫助，請在這頁按個 👍 讚。MOD 永遠免費，也可以[url=https://ko-fi.com/minidoracat]請我喝杯咖啡[/url]。
 
 Workshop ID: 3820790323
 Mod ID: MinidoracatPackThrowFor42

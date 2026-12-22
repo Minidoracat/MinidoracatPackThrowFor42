@@ -8,33 +8,33 @@
 The mod on Steam Workshop:
 https://steamcommunity.com/sharedfiles/filedetails/?id=3820790323
 
-{{img:01-overview-en.jpg}}
-Pack & Throw lets you pack a parked vehicle into a capsule and carry it around. Throw the capsule when you need it: the vehicle appears exactly as it was, with its mods, condition and cargo. Live animals are caught in Pal Spheres instead: a caught animal is carried in the sphere and released right next to you when you want it. Packed vehicles are not in the world, so busy bases run smoother too.
-The Pal Sphere names and looks are a tribute to Palworld; this mod is not affiliated with Pocketpair.
+{{img:capsule-throw.gif}}
+[i]Throw a capsule, a puff of smoke, and the vehicle is parked there[/i]
+Pack a parked vehicle into a capsule and carry it around. Throw it when you need it, and the vehicle comes back with its mods, condition and cargo. Live animals go into Pal Spheres and are released right next to you.
 [olist]
-[*] [b]Get empty capsules and Pal Spheres[/b]: loot, an admin or the Economy Center; when the server turns crafting on, you can also make them; see "Getting capsules and Pal Spheres".
-[*] [b]Pack a vehicle[/b]: park, turn the engine off, make sure nobody is inside, carry an empty capsule, then right-click the vehicle and choose "Pack into Capsule". After about 10 seconds the vehicle is packed and the capsule drops where the vehicle stood.
-[*] [b]Catch an animal[/b]: carry an empty Pal Sphere, right-click a live animal, open that animal's submenu and choose "Catch in Pal Sphere"; see "Catching an animal with a Pal Sphere".
-[*] [b]Throw to capture[/b]: right-click an empty capsule or Pal Sphere in your inventory, choose "Throw to Capture", and throw the capsule at a vehicle or the sphere at an animal; see "Throwing to capture".
-[*] [b]Release an animal[/b]: right-click a Pal Sphere holding an animal in your inventory and choose "Release: <name>"; the animal appears right next to you. See "Releasing an animal".
-[*] [b]Throw a capsule[/b]: pick up a capsule holding a vehicle, right-click it in your inventory and choose "Throw Capsule"; the cursor outlines the vehicle, and you left-click when the outline is green.
-[*] [b]Too heavy to pick up?[/b] Right-click it on the ground and choose "Press the Button"; the vehicle appears next to it.
+[*] [b]Get empty capsules and Pal Spheres[/b]: from loot, an admin or the Economy Center. See "Getting capsules and Pal Spheres".
+[*] [b]Pack a vehicle[/b]: engine off, everyone out, an empty capsule on you. Right-click the vehicle, choose "Pack into Capsule", and pick up the capsule about 10 seconds later. In multiplayer you also need the vehicle's key by default. See "Packing a vehicle".
+[*] [b]Throw a capsule[/b]: right-click the loaded capsule in your inventory, choose "Throw Capsule", aim at open ground and left-click when the outline is green. See "Throwing and pressing".
+[*] [b]Too heavy to pick up?[/b] Right-click the capsule on the ground, choose "Press the Button", aim at open ground nearby and left-click when the outline is green.
+[*] [b]Catch an animal[/b]: with an empty Pal Sphere on you, right-click the animal and choose "Catch in Pal Sphere" in its submenu. If it works, pick up the sphere where the animal stood. See "Catching an animal with a Pal Sphere".
+[*] [b]Release an animal[/b]: right-click the loaded Pal Sphere in your inventory and choose "Release: <name>". See "Releasing an animal".
+[*] [b]Rather not walk up?[/b] Right-click an empty capsule or Pal Sphere in your inventory and choose "Throw to Capture". See "Throwing to capture".
 [/olist]
 === 🧰 Getting capsules and Pal Spheres
 {{img:03-lineup-en.jpg}}
 [list]
-[*] [b]Loot[/b]: all seven kinds of empty capsule show up in containers at mechanic shops, car supply stores and gas station repair bays; home garages are off by default. Each location's share is split evenly over the types that are on. Empty Pal Spheres have three locations of their own: barns, pet stores and hunting lockers (all on by default), and the four tiers are split 8:4:2:1 by rarity, so the better ones are rarer. Servers can toggle each location and tune its weight; see "Sandbox options and defaults".
-[*] [b]Crafting[/b]: once the server picks a difficulty for that capsule type or Pal Sphere tier (all disabled by default), you can make it next to a table or similar surface; see "Crafting" below for the parts.
-[*] [b]Economy Center[/b]: with Minidoracat Economy installed, admins list the empty capsule (item ID [b]MinidoracatPackThrow.Capsule<Type>[/b], for example CapsuleCartoon) or empty Pal Sphere ([b]MinidoracatPackThrow.Sphere<Tier>[/b], for example SphereBasic) to sell it; "List..." in the admin panel's "Types" tab opens a product draft for that capsule or Pal Sphere in the Economy Center.
-[*] [b]Capsules holding a vehicle and Pal Spheres holding an animal[/b]: can be listed or auctioned too; see "Trading vehicles and animals in the Economy Center".
-[*] [b]From admins[/b]: hand out empty capsules and Pal Spheres with the vanilla item list or the /additem command.
+[*] [b]Empty capsules[/b]: in containers at mechanic shops, car supply stores and gas station repair bays. Home garages are off by default.
+[*] [b]Empty Pal Spheres[/b]: in barns, pet stores and hunting lockers. Better tiers are rarer.
+[*] [b]Loot rates[/b]: servers can toggle each location and tune its weight. See "Sandbox options and defaults".
+[*] [b]Crafting[/b]: off by default, see "Crafting" below.
+[*] [b]Economy Center[/b]: with Minidoracat Economy installed, admins can sell the empty capsule (item ID [b]MinidoracatPackThrow.Capsule<Type>[/b], for example CapsuleCartoon) or empty Pal Sphere ([b]MinidoracatPackThrow.Sphere<Tier>[/b], for example SphereBasic).
+[*] [b]From admins[/b]: with the vanilla item list or the /additem command.
 [/list]
 [h3]Crafting[/h3]
 [list]
-[*] [b]The server turns it on[/b]: the admin panel's "Crafting" tab or the sandbox page "Minidoracat Pack & Throw - Crafting" picks "Disabled", "Easy", "Standard" or "Hard" for each capsule type and each Pal Sphere tier, all disabled by default; the crafting window neither lists nor finds a disabled recipe, and with all of them disabled it doesn't show the category either.
-[*] [b]Where[/b]: stand next to a table, counter or similar surface; the recipes are in the crafting window's "Pack & Throw" category (the capsule icon in Neat Crafting's left column), and like the vanilla electrical recipes they need light.
-[*] [b]Difficulty[/b]: you only see the difficulty the server picked for each one, and the recipe name ends with it, e.g. "Make Cartoon Capsule (Hard)". Easy drops one hard-to-find part, asks for lower skills and takes half the time; Hard adds one hard-to-find part, asks for higher skills and takes twice the time. When the server changes a difficulty, a crafting window that is already open switches to the new list within a few seconds.
-[*] [b]Types and tiers switched off[/b]: a capsule type or Pal Sphere tier whose "Use" is off in the "Types" tab can't be crafted.
+[*] [b]The server turns it on[/b]: the admin panel's "Crafting" tab or the sandbox page "Minidoracat Pack & Throw - Crafting" picks "Disabled", "Easy", "Standard" or "Hard" for each capsule type and Pal Sphere tier. All are disabled by default, and the crafting window doesn't list disabled recipes.
+[*] [b]Where[/b]: stand next to a table, counter or similar surface, with light. The recipes are in the crafting window's "Pack & Throw" category (the capsule icon in Neat Crafting's left column).
+[*] [b]Difficulty[/b]: Easy takes half the time and Hard twice the time. Parts and skills are in the table below.
 [*] [b]Pal Spheres go up one tier at a time[/b]: at every difficulty the Pal Sphere is made from parts; each higher tier takes an empty one of the tier below plus more parts, and that sphere is used up.
 [*] [b]Tools[/b]: the screwdriver and the pliers are kept; the pliers may wear a little.
 [/list]
@@ -57,19 +57,18 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [tr][td]Legendary Sphere[/td][td]Hard[/td][td]Empty Giga Sphere 1, Motion Sensor 1, Amplifier 1, Radio Transmitter 1, Scrap Electronics 8, Electrical Wire 4[/td][td]Screwdriver, Pliers[/td][td]Electrical 9[/td][/tr]
 [/table]
 [h3]Seven capsule types[/h3]
+{{img:capsule-styles.gif}}
+[i]Unpacking smoke, in order: Cartoon, Realistic, Dust, Steam, Sci-Fi, Magic and Shockwave[/i]
 [list]
-[*] [b]Types[/b]: Cartoon, Realistic, Dust, Steam, Sci-Fi, Magic and Shockwave. The end cap color tells the type; a loaded capsule adds a patterned band.
-[*] [b]Same function[/b]: requirements, time, permission and records are the same; only the look, the smoke and the four sounds (throw, pop, pack, button) differ.
-[*] [b]Everyone sees the same type[/b]: the type you pack with is the smoke nearby players see when packing, throwing and unpacking.
-[*] [b]After unpacking[/b]: the empty capsule you get back is the same type.
-[*] [b]A type an admin switched off[/b]: can't pack vehicles any more; loaded ones still throw and unpack with the button. Its empty capsule's tooltip says so. Capsules only take vehicles; animals need a Pal Sphere.
+[*] [b]Same function[/b]: only the look, smoke and sounds differ, and nearby players see the same type.
+[*] [b]Telling them apart[/b]: the end cap color shows the type, and a loaded capsule adds a patterned band.
 [/list]
 === 🧰 Packing a vehicle
-{{img:04-pack-menu-en.jpg}}
-[h3]Menu and requirements[/h3]
+{{img:vehicle-pack-en.gif}}
+[i]Choose "Pack into Capsule", and about 10 seconds later the capsule drops where the vehicle stood (the wait is cut out)[/i]
+[h3]Requirements[/h3]
 [list]
-[*] [b]The menu[/b]: right-click a vehicle and "Pack into Capsule" is at the end of the menu.
-[*] [b]Each requirement listed[/b]: hover the option; checked rows are met, the others tell you what to do, and the option stays grayed out until they are.
+[*] [b]How[/b]: right-click a vehicle and choose "Pack into Capsule". If it's grayed out, hover it to see what is missing.
 [*] [b]Requirements[/b]:
 [list]
 [*] Engine off
@@ -78,26 +77,22 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [*] Permission to pack this vehicle (see "Who can pack")
 [*] The vehicle is not in someone else's safehouse (see "Safehouse protection")
 [/list]
-[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, holds another loaded capsule, or is a Tesla Collection car with a charge cable plugged in; the menu tells you why.
-[*] [b]Choosing a type[/b]: with empty capsules of two or more types, "Pack into Capsule" opens a submenu with one entry per type (for example "Steam Capsule ×1"); the tooltip title says "Pack into Steam Capsule".
+[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, holds a loaded capsule or a Pal Sphere with an animal in it (inside bags counts too), or is a Tesla Collection car with a charge cable plugged in.
+[*] [b]Choosing a type[/b]: with empty capsules of two or more types, pick one in the submenu.
 [/list]
 [h3]Who can pack[/h3]
 [list]
-[*] [b]Vehicles claimed in Another Vehicle Claim System[/b]: you must also be the owner, an AVCS admin, or a faction or safehouse member AVCS allows; the rules below still apply.
+[*] [b]Vehicles claimed in Another Vehicle Claim System[/b]: you must also be the owner, an AVCS admin, or a faction or safehouse member AVCS allows; the rules below still apply. The claim doesn't move with the capsule, see "Trading vehicles and animals in the Economy Center".
 [*] [b]Vehicles claimed in Minidoracat Vehicle Manager[/b]: only the owner and players the owner shared Tow with can pack (a share with everyone never includes Tow).
 [*] [b]Admins and claimed vehicles[/b]: must first turn on override in the Admin tab of the fleet window.
-[*] [b]Without permission[/b]: the option has a minus mark, the tooltip row says why, and clicking it shows a notification.
-[*] [b]Other vehicles[/b] (no Vehicle Manager, or not claimed): the sandbox option "Who can pack vehicles" decides. By default it is anyone carrying this vehicle's key (in the inventory or in the ignition); it can be changed to anyone or admins only. By default, vehicles that never come with a key (plain trailers, burnt wrecks) need no key: anyone can pack them. Livestock and horse trailers still need their key.
-[*] [b]Admins[/b]: not limited by this sandbox option and can always pack these.
+[*] [b]Other vehicles[/b] (no Vehicle Manager, or not claimed): the sandbox option "Who can pack vehicles" decides. By default it is anyone with this vehicle's key, in the inventory or in the ignition.
+[*] [b]Vehicles that never come with a key[/b] (plain trailers, burnt wrecks): anyone can pack them by default. Livestock and horse trailers still need their key.
+[*] [b]Admins and single player[/b]: not limited by this sandbox option, so no key is needed.
 [/list]
-[h3]Packing[/h3]
+[h3]Keys[/h3]
 [list]
-[*] [b]Time[/b]: about 10 seconds.
-[*] [b]The server checks again[/b]: permission, passengers and towing; it only packs when everything passes, saves the vehicle and its cargo first and removes the vehicle from the world last.
-[*] [b]Key[/b]: a key left in the ignition goes into the capsule with the vehicle and is back in the ignition after unpacking (a renamed key keeps its name); take it with you as usual if you don't want others to drive off. Capsules packed by older versions carry no key: it went to the packer's inventory back then.
-[*] [b]Afterwards[/b]: the empty capsule you used becomes a loaded capsule of the same type and drops where the vehicle stood.
-[*] [b]Capsule name[/b]: "Type: vehicle", for example "Steam Capsule: Chevalier D6"; every player sees it in their own game language once the inventory or loot window lists it.
-[*] [b]Effects[/b]: nearby players see that type's smoke and flash and hear its sound.
+[*] [b]Left in the ignition[/b]: the key goes into the capsule with the vehicle and is back in the ignition after unpacking. Take it out first if you don't want others to drive off.
+[*] [b]Capsules packed by older versions carry no key[/b]: it went to the packer's inventory back then.
 [/list]
 [h3]What is saved[/h3]
 [list]
@@ -109,18 +104,18 @@ The Pal Sphere names and looks are a tribute to Palworld; this mod is not affili
 [/list]
 Vanilla and modded vehicles such as KI5's work the same way.
 === 🧰 Catching an animal with a Pal Sphere
-{{img:02-capture-en.jpg}}
+{{img:animal-catch-en.gif}}
+[i]Choose "Catch in Pal Sphere" in the animal's submenu, then pick up the sphere where the animal stood about 10 seconds later (the wait is cut out)[/i]
 [h3]Four Pal Sphere tiers[/h3]
 [list]
 [*] [b]The tiers[/b]: Pal Sphere, Mega Sphere, Giga Sphere and Legendary Sphere, in blue, green, yellow and purple.
-[*] [b]What differs[/b]: the tier bonus to the wild catch chance (+0, +15, +30, +50) and how rare they are in loot (8:4:2:1, so the better ones are rarer). Everything else is the same.
-[*] [b]Look and effects[/b]: all four tiers share the Sci-Fi capsule's light column, smoke and energy sounds; only the color differs.
-[*] [b]Capsules and Pal Spheres[/b]: capsules only take vehicles and Pal Spheres only take animals. Using the wrong one says "capsules can't take animals; use a Pal Sphere" or "Pal Spheres can't take vehicles".
+[*] [b]What differs[/b]: better tiers catch wild animals more easily and are rarer. Everything else is the same.
+[*] [b]Capsules and Pal Spheres[/b]: capsules only take vehicles and Pal Spheres only take animals.
 [/list]
-[h3]Menu and requirements[/h3]
+[h3]Requirements[/h3]
 [list]
-[*] [b]The menu[/b]: right-click a live animal in the world. The vanilla menu has one entry per animal; open that animal's submenu and "Catch in Pal Sphere" is at the end.
-[*] [b]Each requirement listed[/b]: hover the option; the tooltip shows the empty Pal Sphere in your inventory and the animal's state, says what is wrong, and the option stays grayed out until it's fixed. A wild animal gets one more row, "Success chance: 50%", with the bonuses on the next row (see "Catch chance for wild animals" below).
+[*] [b]How[/b]: right-click the animal, open its submenu and choose "Catch in Pal Sphere". If it's grayed out, hover it to see why.
+[*] [b]Afterwards[/b]: the Pal Sphere drops where the animal stood. Pick it up before you can release the animal.
 [*] [b]Requirements[/b]:
 [list]
 [*] An empty Pal Sphere in your inventory (bags count) of a tier an admin has not switched off
@@ -131,18 +126,11 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [*] The animal is not in someone else's safehouse (see "Safehouse protection")
 [/list]
 [*] [b]Can't be caught[/b]: dead animals and animals on a butcher hook.
-[*] [b]Who can catch[/b]: any player, no key or permission needed; tame or wild, young or grown.
-[*] [b]Choosing a tier[/b]: with empty Pal Spheres of two or more tiers, the entry opens a submenu with one row per tier (for example "Mega Sphere ×1"); each tooltip shows the success chance with that tier.
-[*] [b]Rather not walk up?[/b] Throw an empty Pal Sphere at it instead; see "Throwing to capture". Wild animals run from people they see, so throwing is the easier way to catch them.
-[/list]
-[h3]Catching[/h3]
-[list]
-[*] [b]Time[/b]: your character walks next to the animal, then about 10 seconds; the animal stays put meanwhile.
-[*] [b]The server checks again[/b]: the animal's state, the switch and the empty Pal Sphere; it only catches when everything passes, saves the animal first and removes it from the world last.
-[*] [b]Afterwards[/b]: the empty Pal Sphere you used becomes a loaded Pal Sphere of the same tier and drops where the animal stood.
-[*] [b]Pal Sphere name[/b]: "Tier: name", for example "Mega Sphere: Bessie"; an unnamed animal goes by its breed and kind the vanilla way. Every player sees it in their own game language.
-[*] [b]Wild animals[/b]: a wild animal that can be domesticated (a wild rabbit, for example) becomes tame when caught, just like picking it up in vanilla; animals that can't be domesticated, such as deer, stay wild.
-[*] [b]Weight[/b]: the animal is not inside the sphere, so a Pal Sphere holding one weighs the same as an empty one.
+[*] [b]Who can catch[/b]: any player, no key or permission needed. Tame or wild, young or grown.
+[*] [b]Choosing a tier[/b]: with empty Pal Spheres of two or more tiers, pick one in the submenu. Each tooltip shows the success chance with that tier.
+[*] [b]Wild animals run from people they see[/b]: throwing is the easier way to catch them, see "Throwing to capture".
+[*] [b]Becomes tame[/b]: a wild animal that can be domesticated (a wild rabbit, for example) becomes tame when caught, just like picking it up in vanilla. Animals that can't, such as deer, stay wild.
+[*] [b]Weight[/b]: a loaded Pal Sphere weighs the same as an empty one.
 [/list]
 [h3]What is kept[/h3]
 [list]
@@ -155,22 +143,15 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [/list]
 [h3]What is not kept[/h3]
 [list]
-[*] [b]Time stands still in a Pal Sphere[/b]: a caught animal doesn't grow, get hungry or move along in a pregnancy; it comes out just as it went in.
+[*] [b]Time stands still in a Pal Sphere[/b]: a caught animal doesn't grow, get hungry or thirsty, or move along in a pregnancy. It comes out just as it went in.
 [*] [b]Vanilla timers restart[/b]: the milking and petting intervals, the eggs laid that day, and breeding cooldowns.
 [*] [b]Herd[/b]: which herd a wild animal belonged to is not kept.
 [*] [b]Coat pattern (multiplayer)[/b]: vanilla lets each player's game pick the pattern, so after release different players may see different patterns.
 [/list]
-[h3]When an admin switches animal catching off[/h3]
-[list]
-[*] [b]The switch[/b]: the sandbox option "Allow catching animals" (on by default), also in the admin panel's "Settings" tab.
-[*] [b]When off[/b]: the option is grayed out with "An admin switched off packing animals"; throwing to capture can't take animals either (vehicles still can).
-[*] [b]Pal Spheres already holding an animal[/b]: can still release it, and admins can still restore it.
-[/list]
 [h3]Catch chance for wild animals[/h3]
-{{img:07-capture-cursor-en.jpg}}
 [list]
-[*] [b]Wild animals only[/b]: the menu and throwing to capture work the same; tame animals and vehicles always go in and show no success chance.
-[*] [b]The formula[/b]: success chance = base chance + Pal Sphere tier bonus + injured + young + unaware of you, at most 100.
+[*] [b]Wild animals only[/b]: the menu and throwing to capture work the same. Tame animals and vehicles always go in.
+[*] [b]The formula[/b]: add up the rows below, at most 100.
 [/list]
 [table]
 [tr][th]Part[/th][th]Default[/th][th]Added when[/th][/tr]
@@ -181,203 +162,173 @@ Vanilla and modded vehicles such as KI5's work the same way.
 [tr][td]Unaware bonus[/td][td]+20[/td][td]The animal is not alerted and you are sneaking or behind it[/td][/tr]
 [/table]
 [list]
-[*] [b]The settings[/b]: the base chance and the three bonuses are sandbox options, also in the admin panel's "Settings" tab; setting a bonus to 0 turns it off.
-[*] [b]Shown before you try[/b]: the tooltip of "Catch in Pal Sphere" in the animal's menu and the capture cursor's tooltip show "Success chance: 77%" for a wild animal, and the next row lists the bonuses that apply, for example "Mega Sphere +15 · Injured +12 · Young +15 · Unaware of you +20".
-[*] [b]The cursor's number is an estimate[/b]: the server decides at the moment the throw lands.
-[*] [b]On a miss[/b]: the animal breaks free and stays where it is, with "It broke free (success chance 50%)". The empty Pal Sphere is not used up: after the menu it is still in your inventory, a thrown one lies where it landed; pick it up and try again.
-[*] [b]Pal Sphere lost on a failed catch[/b]: with the sandbox option "Pal Sphere lost on a failed catch" on (off by default), a wild animal that breaks free takes the empty Pal Sphere too (from the menu it leaves your inventory; a thrown one does not land). The tooltip then says "Success chance: 50% (a miss takes the Pal Sphere)" and the message "It broke free (success chance 50%) and the Pal Sphere is gone." Only breaking free counts; any other miss (the target ran off, the spot is blocked) keeps the Pal Sphere.
-[*] [b]Base chance 0 and 100[/b]: at 0 wild animals can't be caught (the option is grayed out, the cursor red, with "An admin switched off catching wild animals") and the bonuses can't save it; at 100 it always works.
+[*] [b]Shown before you try[/b]: the menu and capture cursor tooltips show the success chance and its bonuses. The cursor's number is an estimate, and the server decides when the throw lands.
+[*] [b]If it breaks free[/b]: the animal stays where it is and the empty Pal Sphere is not used up. After the menu it is still in your inventory, and a thrown one lies where it landed, so you can try again.
+[*] [b]Exception[/b]: with "Pal Sphere lost on a failed catch" on (off by default), an animal that breaks free takes the Pal Sphere too. The tooltip says so first.
+[*] [b]Changing the numbers[/b]: see "Sandbox options and defaults".
 [/list]
 === 🧰 Throwing and pressing
+{{img:throw-cursor-en.gif}}
+[i]The green outline is the ground the vehicle needs. Left-click to throw, and it unpacks on landing[/i]
 [h3]Throwing a capsule[/h3]
-{{img:05-throw-cursor-en.jpg}}
 [list]
-[*] [b]How[/b]: with the capsule on you, right-click it in the inventory and choose "Throw Capsule" to get the landing cursor. Left-click to throw, right-click to cancel.
-[*] [b]Turning[/b]: while the cursor is open, a standing character turns toward the aimed square (as with vanilla aiming); a left-click throws at once, with no wait for the turn.
-[*] [b]Landing spot[/b]: within about 8 tiles of you and in sight.
-[*] [b]Green outline[/b]: the vehicle's footprint on the ground, with "Fits: <vehicle>" when it fits.
-[*] [b]Red outline[/b]: it doesn't fit, with the reason: too far, can't see there, not loaded yet, another vehicle, a person, a tree, no ground to park on, furniture or other objects, a wall or fence, indoors, the spot is in someone else's safehouse.
+[*] [b]How[/b]: right-click the loaded capsule in your inventory and choose "Throw Capsule". Left-click to throw, right-click to cancel.
+[*] [b]Landing spot[/b]: within about 8 tiles of you and in sight. Vehicles can't unpack indoors.
+[*] [b]Red outline[/b]: it doesn't fit, with the reason: too far, can't see there, not loaded yet, another vehicle, a person, a tree, no ground to park on, furniture or other objects, a wall or fence, indoors, or the spot is in someone else's safehouse.
+[*] [b]Empty capsule back[/b]: by default an empty capsule of the same type goes back into your inventory (sandbox option "Return an empty capsule").
+[*] [b]Sound[/b]: doesn't attract zombies by default. Servers can turn that on in the sandbox options.
 [/list]
-[h3]Landing[/h3]
-{{img:06-unpacked-en.jpg}}
+[h3]Vehicles claimed in Vehicle Manager[/h3]
 [list]
-[*] [b]Unpacking[/b]: the capsule whooshes to the spot, lands with a pop, smoke and a flash, and the vehicle appears as it was with its cargo back on board; the screen says "Unpacked: <vehicle>".
-[*] [b]Empty capsule back[/b]: with the sandbox option "Return an empty capsule" on (the default), an empty capsule of the same type goes back into your inventory, ready for the next vehicle.
-[*] [b]Ownership[/b]: with Vehicle Manager installed, the unpacked vehicle is reattached to its original claim: the owner and the shared list stay the same and the old key still opens the doors. Sold in the Economy Center, the claim moves to the buyer; see "Trading vehicles and animals in the Economy Center".
-[*] [b]While packed[/b]: the fleet window shows "Claimed - not here right now"; Vehicle Manager's inactivity release still counts, so an owner who stays offline too long loses the claim just as with a parked vehicle.
-[*] [b]Zombies are not affected[/b]: the smoke and flash are drawn on screen only, so zombies don't lose track of you; the capsule's pop doesn't attract zombies by default (servers can turn that on in the sandbox options).
+[*] [b]After unpacking[/b]: the vehicle is reattached to its original claim. The owner and the shared list stay the same, and the old key still opens the doors.
+[*] [b]While packed[/b]: the fleet window shows "Claimed - not here right now". The inactivity release still counts, so an owner who stays offline too long loses the claim, just as with a parked vehicle.
 [/list]
 [h3]Press the Button (capsule on the ground)[/h3]
 [list]
-[*] [b]When[/b]: heavy cargo can make a capsule too heavy to pick up, and so too heavy to throw (not a capsule packed after the server turned "Capsule weight includes cargo" off).
-[*] [b]How[/b]: right-click the capsule on the ground (in the world or the loot window) and choose "Press the Button". Your character walks to the capsule and the same landing cursor appears; left-click to press, right-click to cancel.
-[*] [b]Where the vehicle appears[/b]: normally within 3 tiles of the capsule. Only vehicles whose outline always covers every spot you could stand on get more room: half the outline's length plus 1 tile, up to 8 tiles. Beyond 3 tiles, keep the line from the capsule to the target clear of walls, windows and closed doors. Your character steps outside the outline before pressing. If there's no path, the capsule stays put.
-[*] [b]Cargo[/b]: goes back into the vehicle as usual.
+[*] [b]When[/b]: the cargo makes the capsule too heavy to pick up.
+[*] [b]How[/b]: right-click the capsule on the ground (in the world or the loot window), choose "Press the Button", then pick where the vehicle appears. Left-click to press, right-click to cancel.
+[*] [b]Where the vehicle appears[/b]: normally within 3 tiles of the capsule, up to 8 for oversized vehicles.
+[*] [b]Beyond 3 tiles[/b]: no wall, window or closed door may stand between the capsule and the spot.
+[*] [b]Your character steps outside the outline first[/b]: if there's no path, the button isn't pressed.
 [/list]
-[h3]When there is no room[/h3]
+[h3]Blocked on landing[/h3]
+No vehicle appears, and a "No room for the vehicle here" window shows the reason. The vehicle and its cargo are still in the capsule.
 [list]
-[*] [b]Two checks[/b]: the cursor checks the spot before you throw, and the server checks it again on landing.
-[*] [b]Blocked in between[/b] (someone walked in, for example): no vehicle appears; a "No room for the vehicle here" window shows the reason.
-[*] [b]Thrown[/b]: the capsule drops on the landing spot. Pick a clear spot and press the button on the ground, or pick it up and throw again.
-[*] [b]Pressed[/b]: the capsule stays where it is; pick a clear spot and press again.
-[*] [b]Nothing is lost[/b]: the vehicle and the cargo stay in the capsule.
+[*] [b]Thrown[/b]: the capsule lies on the landing spot. Press the button there, or pick it up and throw it somewhere clear.
+[*] [b]Pressed[/b]: the capsule stays where it is. Pick a clear spot and press again.
 [/list]
 === 🧰 Releasing an animal
-{{img:09-released-en.jpg}}
+{{img:animal-release.gif}}
+[i]The animal appears right next to you[/i]
 [list]
-[*] [b]Release[/b]: right-click a Pal Sphere holding an animal in your inventory (bags count) and choose "Release: <name>". Your character does a short action and the animal appears right next to you. No throwing and no walking anywhere.
-[*] [b]Where it appears[/b]: the square you are facing first; if that doesn't work, the other squares around you (the ones closest to where you face first). Each needs just one free square: water, under a vehicle, a tree, no ground or something in the way won't do; indoors is fine.
-[*] [b]No room[/b]: if none of the eight squares works, a "The animal was not released" window says "no free square next to you" and the Pal Sphere stays in your inventory; try again somewhere else.
-[*] [b]In a vehicle[/b]: not possible; get out of the vehicle first.
-[*] [b]Landing[/b]: smoke appears where the animal does, it comes out as it was, and the screen says "Released: <name>".
-[*] [b]Empty Pal Sphere back[/b]: with "Return an empty Pal Sphere" on (the default), an empty Pal Sphere of the same tier goes back into your inventory: "An empty Mega Sphere is back in your inventory." This option is set separately from the capsules' "Return an empty capsule".
-[*] [b]Not thrown, no button[/b]: a Pal Sphere has no "Throw" and the one on the ground has no "Press the Button"; release it from your inventory.
-[*] [b]A tier an admin switched off[/b]: only stops catching with it; loaded ones still release.
-[*] [b]No 3D preview[/b]: a Pal Sphere holding an animal has no "Preview vehicle" in its menu.
+[*] [b]Release[/b]: right-click the loaded Pal Sphere in your inventory (bags count) and choose "Release: <name>". Pal Spheres can't be thrown to release, and one on the ground has no "Press the Button".
+[*] [b]Where it appears[/b]: the square you are facing first, then the other squares around you.
+[*] [b]One free square is enough[/b]: water, under a vehicle, a tree, no ground or something in the way won't do. Indoors is fine.
+[*] [b]It says "no free square next to you"[/b]: none of the eight squares works. The Pal Sphere stays in your inventory, so try somewhere else.
+[*] [b]In a vehicle[/b]: not possible, get out first.
+[*] [b]Empty Pal Sphere back[/b]: by default an empty Pal Sphere of the same tier goes back into your inventory (sandbox option "Return an empty Pal Sphere").
 [/list]
 === 🧰 Throwing to capture
-{{img:08-capture-throw-en.jpg}}
+{{img:wild-capture-en.gif}}
+[i]A Legendary Sphere thrown at a wild rabbit: the tooltip shows the success chance first, and the loaded sphere stays on the spot[/i]
 [h3]How to throw[/h3]
 [list]
-[*] [b]The menu[/b]: with an empty capsule or Pal Sphere on you (bags count), right-click it in the inventory and choose "Throw to Capture" to get the capture cursor. Left-click to throw, right-click to cancel.
-[*] [b]Turning[/b]: as with Throw Capsule, a standing character turns toward the aimed square while the cursor is open, and a left-click throws at once.
-[*] [b]Capsules take vehicles, Pal Spheres take animals[/b]: an empty capsule only recognizes vehicles, an empty Pal Sphere only animals.
-[*] [b]Target[/b]: an animal or a vehicle on the square under the cursor or right next to it; any square of a vehicle's body counts.
-[*] [b]Range[/b]: the spot you aim at must be within about 8 tiles of you and in sight.
-[*] [b]Green outline[/b]: marks the target (the animal's square or the whole vehicle) with "Capture: <name>"; a Pal Sphere aimed at a wild animal adds "Success chance: 77%" and the bonus row under it.
-[*] [b]Red outline[/b]: it can't be captured, with the reason: no animal or vehicle there, too far, can't see there, an admin switched off packing animals, catching wild animals or this type, in someone else's safehouse, the wrong item (an empty capsule aimed at an animal says "capsules can't take animals; use a Pal Sphere", an empty Pal Sphere aimed at a vehicle says "Pal Spheres can't take vehicles"), or the same state and permission reasons as packing from the menu.
+[*] [b]The menu[/b]: right-click an empty capsule or Pal Sphere in your inventory (bags count) and choose "Throw to Capture". Left-click to throw, right-click to cancel.
+[*] [b]Capsules take vehicles, Pal Spheres take animals[/b]: with both at the spot, each takes its own.
+[*] [b]Aiming[/b]: within about 8 tiles of you and in sight. The target can be on the square under the cursor or right next to it, and any square of a vehicle's body counts.
+[*] [b]Requirements[/b]: the same as from the menu, see "Packing a vehicle" and "Catching an animal with a Pal Sphere".
+[*] [b]Why throw[/b]: no walking up and no 10-second wait, which helps with wild animals that run away.
+[*] [b]Red outline[/b]: it can't be captured, with the reason. For example no animal or vehicle there, too far, can't see there, an admin switched it off, in someone else's safehouse, or a capsule aimed at an animal.
 [/list]
-[h3]What can be captured[/h3]
+[h3]Missed[/h3]
 [list]
-[*] [b]Animals (with an empty Pal Sphere)[/b]: the same requirements as the menu: alive, out in the world, no rope, and "Allow catching animals" on. Tame or wild, young or grown; a wild animal that can be domesticated becomes tame when captured.
-[*] [b]Vehicles (with an empty capsule)[/b]: the same permission as packing from the menu (see "Who can pack" above), and the engine off, nobody inside and no trailer.
-[*] [b]No walking up[/b]: it's just the throw, without the 10 seconds of catching.
-[*] [b]Best for wild animals[/b]: wild animals run from people they see, so catching from the menu means getting right next to them; a throw works from a distance.
-[/list]
-[h3]Hit or miss[/h3]
-[list]
-[*] [b]Two checks[/b]: the cursor and the server each check before the throw; on landing the server looks for the target again within one square of the spot and checks the rules once more.
-[*] [b]Captured[/b]: the empty capsule or Pal Sphere flies over, a puff of smoke appears at the target, and the target goes inside. The loaded one lies where the target stood and the screen says "Captured: <name>"; just walk over and pick it up.
-[*] [b]Refused before the throw[/b]: nothing is thrown, and the screen gives the reason and "It is still in your inventory."
-[*] [b]Missed[/b]: it takes a moment from release to landing. If the target moves more than a square away from where you aimed, dies, is picked up, or someone gets into the vehicle in that time, the throw misses. The empty capsule or Pal Sphere lies on the landing spot and a "Nothing captured" message gives the reason and "The thrown one fell on the ground."; pick it up and throw again.
-[*] [b]A wild animal broke free[/b]: even a hit can fail by the catch chance. A "Nothing captured" message says "It broke free (success chance 50%)" and "The thrown one fell on the ground."; the animal is still there, so pick up the Pal Sphere and throw again. With "Pal Sphere lost on a failed catch" on, the message says the Pal Sphere is gone and nothing lies on the landing spot.
-[*] [b]Landing spot in someone else's safehouse[/b]: a missed empty capsule or Pal Sphere falls at your feet instead; if you are standing in someone else's safehouse too, it stays in your inventory.
+[*] [b]The target moved[/b]: the throw misses if, before it lands, the target moves more than a square from where you aimed, dies, is picked up, or someone gets into the vehicle.
+[*] [b]A wild animal broke free[/b]: even a hit can fail, see "Catch chance for wild animals" in "Catching an animal with a Pal Sphere".
+[*] [b]The one you threw[/b]: normally lies on the landing spot, so pick it up and try again. A Pal Sphere is lost only if a wild animal breaks free and the server has "Pal Sphere lost on a failed catch" on.
+[*] [b]Landing spot in someone else's safehouse[/b]: it falls at your feet instead. If you are standing in someone else's safehouse too, it stays in your inventory.
 [/list]
 === 🧰 Safehouse protection
 {{img:13-safehouse-en.jpg}}
 [list]
 [*] [b]The rule[/b]: on a multiplayer server, nobody can pack, capture or release a vehicle or an animal in someone else's safehouse. Who is exempt follows vanilla: the safehouse owner and members, staff with the vanilla safehouse permission, and safehouse war time.
 [*] [b]Single player[/b]: there are no safehouses, so nothing changes.
-[/list]
-[h3]Packing and capturing[/h3]
-[list]
-[*] [b]Squares checked[/b]: the animal's square; for a vehicle, every square under its body, and one square inside someone else's safehouse is enough to refuse.
-[*] [b]From the menu[/b]: the option is grayed out with "in someone else's safehouse".
-[*] [b]Throw to capture[/b]: the cursor turns red with the same reason and nothing is thrown.
-[/list]
-[h3]Unpacking and releasing[/h3]
-[list]
-[*] [b]Throwing a capsule to unpack a vehicle[/b]: the landing ground (the vehicle's footprint) is checked; one square inside someone else's safehouse is enough, and the cursor says "the spot is in someone else's safehouse".
-[*] [b]Releasing an animal[/b]: a Pal Sphere only puts the animal on a square next to you that is not in someone else's safehouse; if none works it says "no free square next to you" and the Pal Sphere stays in your inventory.
-[*] [b]Refused before the throw[/b]: the capsule is not thrown and stays in your inventory; a pressed one stays where it is.
-[*] [b]Refused on landing[/b] (rare): a thrown capsule falls at your feet, never inside someone else's safehouse; if you are standing in someone else's safehouse too, it stays in your inventory. A pressed one stays where it is. The vehicle is still in the capsule.
-[*] [b]Admin restore[/b]: refused when the chosen spot is in someone else's safehouse; see "Restoring a vehicle or an animal".
+[*] [b]Vehicles[/b]: one square of the vehicle or its landing ground inside someone else's safehouse is enough to refuse.
+[*] [b]Animals[/b]: the animal's own square counts. A release only uses squares that are not in someone else's safehouse.
+[*] [b]Refused before the throw[/b]: the capsule stays in your inventory, and a pressed one stays where it is.
+[*] [b]Refused on landing[/b] (rare): a thrown capsule falls at your feet, or stays in your inventory if you are standing in someone else's safehouse too. The vehicle is still in the capsule.
 [/list]
 === 🧰 Cargo
-[h3]Kept as it was[/h3]
 [list]
-[*] [b]The original items go in[/b]: everything in the vehicle's containers goes into the capsule, so water in bottles, items inside bags, blood and dirt on clothes and food freshness are all kept.
-[*] [b]On unpacking[/b]: items go back into their original container.
-[*] [b]Original container gone[/b] (the part was removed, for example): they go into another container on the vehicle with room, and whatever still doesn't fit lands on the ground next to it.
-[*] [b]Weight[/b]: by default a capsule weighs the capsule itself plus all of its cargo, in your hands too; a capsule with heavy cargo can't be picked up, so use Press the Button.
-[*] [b]Capsules that don't weigh their cargo[/b]: vehicles packed after the server turns the sandbox option "Capsule weight includes cargo" off still keep their cargo in the capsule, and it all goes back on unpacking, but the capsule weighs only itself. Each capsule keeps the setting it was packed with: changing the option never makes a packed capsule lighter or heavier; unpack and pack again to apply it.
+[*] [b]Kept as it was[/b]: water in bottles, items inside bags, blood and dirt on clothes and food freshness are all kept. On unpacking, items go back into their original container.
+[*] [b]Original container gone[/b] (the part was removed, for example): items go into another container on the vehicle with room, and the rest lands on the ground next to it.
+[*] [b]Weight[/b]: by default the capsule itself plus all of its cargo. If it's too heavy to pick up, use "Press the Button".
+[*] [b]Capsules that don't weigh their cargo[/b]: vehicles packed after the server turns "Capsule weight includes cargo" off, where the capsule weighs only itself. Capsules that are already packed don't get lighter, so unpack and pack again to apply it.
 [/list]
-[h3]Unpack to get it out[/h3]
+[h3]Taking cargo out[/h3]
 [list]
-[*] [b]No taking cargo out directly[/b]: dragging, Take All, eating and drinking, loading ammo and crafting never use what is inside a capsule, and you get the message "Unpack the vehicle to get this out".
-[*] [b]Why[/b]: this means a server rollback can't leave a second copy of the cargo.
-[*] [b]No putting in[/b]: you can't put anything into a capsule either.
-[*] [b]The server checks too[/b]: if cargo is taken out anyway, the server puts it back into the capsule within a second and logs it.
+[*] [b]By default, unpack the vehicle first[/b]: otherwise you get "Unpack the vehicle to get this out". This way a server rollback can't leave a second copy of the cargo.
+[*] [b]No putting in[/b]: you can't put anything into a capsule.
 [/list]
 [h3]When the server allows taking cargo out[/h3]
 With the sandbox option "Allow taking cargo out of capsules" on:
 [list]
-[*] [b]Works directly[/b]: dragging, Take All, eating and drinking and loading ammo work straight from the capsule.
-[*] [b]Crafting and building[/b]: still don't use what is inside, so take it out first.
-[*] [b]Out only[/b]: items can only be taken out, never put in.
-[*] [b]Still locked[/b]: a freshly packed capsule opens after about 5 seconds, and a capsule waiting for an admin stays locked.
-[*] [b]Taken items[/b]: are removed from the record, so the tooltip, the preview and the admin panel list what is still inside, and only that comes back with the vehicle.
-[*] [b]Capsules that don't weigh their cargo[/b]: cargo in a capsule packed with "Capsule weight includes cargo" off still comes out only when you unpack the vehicle.
+[*] [b]Works directly[/b]: dragging, Take All, eating and drinking and loading ammo. For crafting and building, take the items out first.
+[*] [b]Still locked[/b]: capsules packed in the last 5 seconds or so, and capsules waiting for an admin.
+[*] [b]Capsules that don't weigh their cargo[/b]: cargo still comes out only when you unpack the vehicle.
 [/list]
 === 🧰 Already-unpacked capsules
 [list]
-[*] [b]Unpacks only once[/b]: after a normal unpack the loaded capsule is gone (replaced by an empty one of the same type when the option is on).
-[*] [b]An unpacked capsule turns up again[/b] (the server rolled back to a save from before the unpack, or an admin already restored the vehicle): its tooltip shows its state, and throwing it shows "This capsule was already unpacked" with the record and the capsule number.
-[*] [b]Vehicle missing[/b]: give the number to an admin; they can see where the capsule went.
-[*] [b]Cargo still inside[/b]: it is a second copy; once the server knows the vehicle is in the world, it swaps the capsule for an empty one of the same type.
-[*] [b]Rollback and no vehicle found[/b]: if the server rolled back to a save from before the unpack and the vehicle can't be found nearby, the capsule is put on hold for an admin instead (see "Unconfirmed after a crash"); its cargo is not cleared.
-[*] [b]"This capsule needs an admin"[/b]: the server stopped before the capsule's last change was saved. Give the number to an admin (see "Unconfirmed after a crash").
+[*] [b]Unpacks only once[/b]: after a normal unpack the loaded capsule is gone.
+[*] [b]"This capsule was already unpacked"[/b]: the server rolled back to a save from before the unpack, or an admin already restored the vehicle. If the vehicle is missing, give the capsule number to an admin, who can see where it went.
+[*] [b]Cargo still inside[/b]: it is a second copy. Once the server knows the vehicle is in the world, it swaps the capsule for an empty one of the same type.
+[*] [b]"This capsule needs an admin"[/b]: give the number to an admin, see "Unconfirmed after a crash".
 [/list]
 === 🧰 Tooltip and 3D preview
 [h3]Tooltip[/h3]
 {{img:10-capsule-tooltip-en.jpg}}
 [list]
-[*] [b]Where[/b]: hover a capsule and an extra box appears under the vanilla tooltip.
-[*] [b]It lists[/b]: the type (look and sounds), the vehicle name, type, paint, condition (engine and body), fuel, battery, missing parts, mods, cargo (count and the first items) and who packed it.
-[*] [b]Loading[/b]: the data comes from the server, so it says "Reading vehicle condition..." for a moment.
-[*] [b]Capsules on the ground[/b]: walk closer to see the details.
-[*] [b]Other states[/b]: an empty capsule tells you its type and how to pack, with a "!" line when an admin switched its type off; already unpacked, restored by an admin, unconfirmed after a crash, or data missing on this server are all spelled out.
-[*] [b]Does it come back[/b]: every capsule and Pal Sphere, empty or loaded, has a line saying whether the empty one comes back to your inventory after unpacking or release. When it does the line is grey, for example "After unpacking, the empty capsule comes back to your inventory."; when the server turns "Return an empty capsule" (capsules) or "Return an empty Pal Sphere" (Pal Spheres) off it is in the warning colour, for example "Single use: unpacking the vehicle uses up this capsule (server setting)."
+[*] [b]How[/b]: hover a capsule. For one on the ground, walk closer.
+[*] [b]Do you get it back?[/b] The tooltip says whether the empty capsule or Pal Sphere comes back to your inventory after unpacking or release. A warning that says "Single use", "no empty capsule comes back" or "no empty one comes back" means it is used up.
 [/list]
 [h3]Pal Spheres holding an animal[/h3]
 {{img:11-sphere-tooltip-en.jpg}}
 [list]
-[*] [b]It lists[/b]: the tier, the animal's kind and breed, name, sex, age, weight, health, milk (when it can be milked), wool (when it has some), whether it is wild, and who caught it.
+[*] [b]Milk and wool[/b]: only listed when the animal can be milked or has wool.
 [*] [b]Pregnancy and fertilization[/b]: as in vanilla, only shown to players with Husbandry level 3 or higher.
-[*] [b]Empty Pal Spheres[/b]: the tooltip says "Empty Pal Sphere. Catch an animal from its animal menu, or throw it at one with Throw to Capture; a wild one may break free." With "Pal Sphere lost on a failed catch" on, a warning line adds "If a wild animal breaks free, this Pal Sphere is lost (server setting)."
-[*] [b]Time stands still[/b]: empty and loaded Pal Spheres both end with a grey line, "Time stands still inside a Pal Sphere: the animal won't grow or get hungry or thirsty, and a pregnancy pauses."
 [/list]
 [h3]3D preview[/h3]
-{{img:12-preview-en.jpg}}
+{{img:vehicle-preview-en.gif}}
+[i]Drag to turn the vehicle around. The list next to it shows this vehicle's real state[/i]
 [list]
-[*] [b]Open it[/b]: right-click a capsule and choose "Preview vehicle".
-[*] [b]Controls[/b]: left-drag to rotate, right-drag to pan, scroll to zoom, double-click to reset, or use the front, side and top view buttons.
-[*] [b]It shows the model, not this vehicle[/b]: the preview draws the vehicle type's default look with every optional part, not this vehicle's actual paint and parts; the list next to it shows this vehicle's real state.
+[*] [b]Open it[/b]: right-click a loaded capsule and choose "Preview vehicle". Pal Spheres have no preview.
+[*] [b]Controls[/b]: left-drag to rotate, right-drag to pan, scroll to zoom, double-click to reset.
+[*] [b]It shows the model, not this vehicle[/b]: the 3D view draws the vehicle type's default look with every optional part, not this vehicle's actual paint and parts.
 [/list]
 === 🧰 Trading vehicles and animals in the Economy Center
 {{img:16-economy-en.jpg}}
 [list]
-[*] [b]Needs a recent Minidoracat Economy[/b]: a loaded capsule can be listed on the market or put up for auction, cargo included. Older Economy versions still refuse loaded capsules.
-[*] [b]What buyers see[/b]: market and auction listings show the vehicle and its condition (engine and body, fuel, battery, number of missing parts, number of cargo items).
-[*] [b]The buyer gets that very vehicle[/b]: the capsule they receive is the same as the original, with the same number and the same cargo; thrown, it's that vehicle, and the cargo goes back into its containers.
-[*] [b]Vehicles claimed in Vehicle Manager[/b]: only the owner can list one. When the buyer gets the capsule (or unpacks it), the claim moves to them; a buyer with no claim slot left gets it released instead, so they claim the vehicle after unpacking. A cancelled or unsold capsule goes back to the seller, still claimed by them. If Vehicle Manager can't move the claim right away, the capsule can't be unpacked or listed until it does; the screen says so, try again later. The server needs a recent Vehicle Manager too, or claimed vehicles can't be listed.
-[*] [b]Not sold[/b]: when the seller cancels or an auction ends without a winner, the capsule comes back unchanged.
-[*] [b]One capsule per listing[/b]: every capsule holds a different vehicle, so each one is its own listing; buy requests can't take them and the shop doesn't buy them.
-[*] [b]When listing is refused[/b]: in the first seconds after packing, while a record is unconfirmed after a crash, or when the cargo holds something the Economy Center can't carry (for example written paper, mixed liquids, a radio with a disc inside, or more than 300 cargo items). The item picker says why; unpack, take that item out and pack again.
-[*] [b]Weapon attachments[/b]: attachments come off when the capsule is listed and stay in the weapon's container, so the buyer gets the weapon and its attachments separately. Items that come with their own parts (such as skateboards from the skateboard mod) keep them with a recent Minidoracat Economy.
-[*] [b]When cargo can't be rebuilt[/b]: if something in the cargo can no longer be rebuilt during the trade (for example its mod was removed), that delivery doesn't go through, so nobody gets a capsule with something missing; a capsule in the mailbox stays there to claim once it can be rebuilt in full.
+[*] [b]What you can sell[/b]: loaded capsules (cargo included) and loaded Pal Spheres can be listed on the market or put up for auction.
+[*] [b]Needs a recent Minidoracat Economy[/b]: older versions refuse loaded capsules.
+[*] [b]The buyer gets that very vehicle or animal[/b]: same number, and the cargo or the animal is just as it was when listed.
+[*] [b]One per listing[/b]: buy requests can't take them and the shop doesn't buy them.
+[*] [b]Not sold[/b]: when the seller cancels or an auction ends without a winner, it comes back unchanged.
+[*] [b]Pregnancy[/b]: not shown on the listing.
 [/list]
-[h3]Pal Spheres holding an animal[/h3]
+[h3]When listing is refused[/h3]
+The item picker says why.
 [list]
-[*] [b]Listed and auctioned the same way[/b]: with a recent Minidoracat Economy, a Pal Sphere holding an animal can be listed on the market or put up for auction. Empty Pal Spheres are ordinary goods, like empty capsules.
-[*] [b]What buyers see[/b]: the tier, the name, and the animal's kind and breed, sex, age, weight, health, milk, wool and whether it is wild; pregnancy is not shown on the listing.
-[*] [b]The buyer gets that very animal[/b]: the Pal Sphere they receive has the same number; released, it's that animal, in the same state as when it was listed.
-[*] [b]One Pal Sphere per listing[/b]: as with loaded capsules, buy requests can't take them and the shop doesn't buy them; listing is refused in the first seconds after catching and while a record is unconfirmed after a crash.
-[*] [b]Not sold[/b]: the Pal Sphere comes back unchanged.
+[*] [b]In the first seconds after packing[/b]: wait a moment, then list it.
+[*] [b]Unconfirmed after a crash[/b]: an admin has to settle it first, see "Unconfirmed after a crash".
+[*] [b]Cargo the Economy Center can't carry[/b]: for example written paper, mixed liquids, a radio with a disc inside, or more than 300 cargo items. Unpack, take that item out and pack again.
+[/list]
+[h3]Vehicles claimed in Vehicle Manager[/h3]
+[list]
+[*] [b]Who can list one[/b]: only the owner. The server needs a recent Vehicle Manager too.
+[*] [b]After the sale[/b]: the claim moves to the buyer when they get the capsule. A buyer with no claim slot left gets it released instead, and claims the vehicle after unpacking.
+[*] [b]The screen says the claim hasn't moved yet[/b]: the capsule can't be unpacked or listed for now, so try again later.
+[/list]
+[h3]Vehicles claimed in Another Vehicle Claim System (AVCS)[/h3]
+[list]
+[*] [b]Selling it or giving it away[/b]: remove the claim in AVCS first, then pack the vehicle.
+[*] [b]If you don't[/b]: the claim doesn't move with the capsule. After unpacking, the vehicle still belongs to its original owner, and the new holder may be unable to pack it again.
+[/list]
+[h3]Cargo exceptions[/h3]
+[list]
+[*] [b]Weapon attachments[/b]: come off when the capsule is listed and stay in the weapon's container. Items that come with their own parts, such as skateboards from the skateboard mod, keep them.
+[*] [b]When cargo can't be rebuilt[/b] (its mod was removed, for example): that delivery doesn't go through. A capsule in the mailbox stays there until it can be rebuilt in full.
 [/list]
 === 🧰 Performance
 [list]
-[*] [b]Packed vehicles are not in the world[/b]: the game spends no time on them each frame. The more vehicles you pack, and the heavier they are (KI5's vehicles, for example), the smoother things get nearby.
-[*] [b]Why KI5's vehicles are heavy[/b]: their doors, windows and armor are rigged models whose bones are recalculated every frame, even while parked, so one costs several times a vanilla vehicle.
-[*] [b]What packing can't fix[/b]: vehicles being driven and vehicles that aren't packed cost the same as before, and the moment a vehicle is unpacked may hitch briefly.
+[*] [b]Packed vehicles are not in the world[/b]: the more vehicles you pack, and the heavier they are (KI5's vehicles, for example), the smoother things get nearby.
+[*] [b]What packing can't fix[/b]: vehicles being driven and vehicles that aren't packed cost the same as before. The moment a vehicle is unpacked may hitch briefly.
 [/list]
 === ⚙️ Sandbox options and defaults
 The options are on the sandbox pages "Minidoracat Pack & Throw", "Minidoracat Pack & Throw - Types", "Minidoracat Pack & Throw - Crafting" and "Minidoracat Pack & Throw - Loot"; the admin panel's "Settings", "Types", "Crafting" and "Loot" tabs edit these same options.
 [h3]Minidoracat Pack & Throw[/h3]
 [table]
 [tr][th]Option[/th][th]Default[/th][th]Notes[/th][/tr]
-[tr][td]Return an empty capsule[/td][td]On[/td][td]After a capsule unpacks, an empty capsule of the same type goes back into the thrower's inventory. Every capsule tooltip says whether it comes back, in the warning colour when it doesn't[/td][/tr]
-[tr][td]Return an empty Pal Sphere[/td][td]On[/td][td]After a Pal Sphere releases its animal, an empty Pal Sphere of the same tier goes back into your inventory. Every Pal Sphere tooltip says whether it comes back, in the warning colour when it doesn't[/td][/tr]
+[tr][td]Return an empty capsule[/td][td]On[/td][td]After a capsule unpacks, an empty capsule of the same type goes back into the thrower's inventory[/td][/tr]
+[tr][td]Return an empty Pal Sphere[/td][td]On[/td][td]After a Pal Sphere releases its animal, an empty Pal Sphere of the same tier goes back into your inventory[/td][/tr]
 [tr][td]Who can pack vehicles[/td][td]Key holders[/td][td]The key in the inventory or in the ignition; vehicles that never come with a key (plain trailers, burnt wrecks) can be packed by anyone; can be set to "Anyone" or "Admins only"[/td][/tr]
 [tr][td]Zombie attraction radius of the capsule sound[/td][td]0 tiles (0–50)[/td][td]0 means the capsule's pop attracts no zombies[/td][/tr]
 [tr][td]Allow taking cargo out of capsules[/td][td]Off[/td][td]When on, players can take cargo out of a loaded capsule without unpacking the vehicle, but can't put anything in; a capsule packed in the last ~5 seconds or left unconfirmed by a crash stays locked[/td][/tr]
@@ -434,31 +385,27 @@ The options are on the sandbox pages "Minidoracat Pack & Throw", "Minidoracat Pa
 [/list]
 === ⚙️ Admin panel
 {{img:14-admin-records-en.jpg}}
+[i]Older version shown: there is now a "Crafting" tab between "Types" and "Loot"[/i]
 [list]
-[*] [b]Opening it[/b]: admins see a Pack & Throw button on the family toolbar that opens "Pack & Throw Admin".
+[*] [b]Opening it[/b]: admins press the Pack & Throw button on the family toolbar. Regular players don't see it.
 [*] [b]Hiding the button[/b]: it can be hidden in the options.
-[*] [b]Who sees it[/b]: admins; regular players don't see it.
 [/list]
 [h3]Records[/h3]
 [list]
-[*] [b]Search[/b]: by capsule number or player name.
-[*] [b]Filter by state[/b]: packed, unpacked, restored, voided, unconfirmed after a crash, not seen for 7 days.
-[*] [b]Select a record[/b]: see its timeline (every pack, unpack, refusal, restore and verdict with time and player), its cargo list, its recorded spot and when and where the capsule was last seen.
+[*] [b]Search[/b]: by capsule number or player name, and you can filter by state.
+[*] [b]Select a record[/b]: see its timeline, cargo list, recorded spot, and when and where the capsule was last seen.
 [*] [b]Go to the recorded spot[/b]: teleports you next to the record's location, so you can check on site whether the vehicle is there.
 [*] [b]Go to the last sighting[/b]: teleports you to where the server last saw the capsule (on a player, on the ground, in a container or in a vehicle). When a player says a capsule is lost, start looking there.
-[*] [b]When sightings are noted[/b]: capsules on players and on the ground near them are noted all the time; one in a container or vehicle is noted when someone opens that container.
-[*] [b]Not seen for 7 days[/b]: packed capsules nobody has been near for over 7 days; they may be forgotten somewhere or lost.
-[*] [b]Everything is logged[/b]: every pack, unpack, refusal, restore and verdict is written to the capsule records and the server log.
+[*] [b]When "last seen" updates[/b]: all the time for capsules on players and on the ground near them. One in a container or vehicle updates only when someone opens that container, and who took it afterwards is not known.
+[*] [b]Not seen for 7 days[/b]: packed capsules nobody has been near for over 7 days. They may be forgotten somewhere or lost.
+[*] [b]Server log[/b]: every pack, unpack, refusal, restore and verdict is written there too.
 [/list]
 [h3]Settings, Types, Crafting and Loot[/h3]
 [list]
-[*] [b]Settings[/b]: the general sandbox options of this mod can be changed here (return an empty capsule, return an empty Pal Sphere, who can pack, the zombie attraction radius of the capsule sound, taking cargo out of capsules, capsule weight includes cargo, allow catching animals, wild catch base chance, Pal Sphere lost on a failed catch, injured bonus, young bonus, unaware bonus, days to keep closed records); they take effect as soon as you press "Apply". Long lists scroll, and "Discard changes" and "Apply" stay at the bottom.
-[*] [b]Types[/b]: one row per capsule type and per Pal Sphere tier with its "Use" (capsules pack vehicles, Pal Spheres catch animals) and "Loot" switches.
-[*] [b]Preview[/b]: press a row's "Preview": the panel steps aside and a capsule of that type is thrown beside you (the Sci-Fi effect for a Pal Sphere), seen by you only. It works before you press "Apply" too.
-[*] [b]List...[/b]: with Minidoracat Economy installed, opens a product draft for that empty capsule or Pal Sphere on the Economy Center's shop page; set the price there. One already on sale is skipped.
-[*] [b]Crafting[/b]: one row per capsule type and per Pal Sphere tier with "Disabled", "Easy", "Standard" and "Hard"; point at a difficulty to see that recipe's parts, tools and skills, and each row says what the picked difficulty takes in skills and time. A type or tier switched off in the "Types" tab says it never shows in the crafting window, and you can still pick its difficulty ahead.
-[*] [b]Loot[/b]: the on/off switch and weight of each of the seven locations (four for capsules, three for Pal Spheres); after "Apply", newly opened containers follow the new settings right away.
-[*] [b]Permission[/b]: these are the same values as the vanilla sandbox options; changing them needs the right to change sandbox settings.
+[*] [b]What they change[/b]: the same values as in "Sandbox options and defaults", effective as soon as you press "Apply". You need the right to change sandbox settings.
+[*] [b]Preview[/b] (Types tab): throws a capsule of that type beside you, seen by you only. It works before you press "Apply" too.
+[*] [b]List...[/b] (Types tab): with Minidoracat Economy installed, opens a product draft for that empty capsule or Pal Sphere in the Economy Center, where you set the price. One already on sale is skipped.
+[*] [b]Recipe details[/b] (Crafting tab): hover a difficulty to see its parts, tools and skills.
 [/list]
 === ⚙️ Restoring a vehicle or an animal
 [list]
@@ -467,36 +414,32 @@ The options are on the sandbox pages "Minidoracat Pack & Throw", "Minidoracat Pa
 [/list]
 [h3]How to restore[/h3]
 {{img:15-admin-restore-en.jpg}}
+[i]Older version shown, without the "Crafting" tab. Restoring works the same way[/i]
 [olist]
-[*] Select the capsule in the records and use "Go to the recorded spot" first.
-[*] Press "Restore vehicle". The panel steps aside and a white frame shows on the ground: that's the recorded spot (where the vehicle was last packed or unpacked).
-[*] Move the mouse to where the vehicle should go: its ground turns green where it fits, red with the reason where it doesn't. Clicking the white frame restores it at the recorded spot.
-[*] Left-click and confirm, and the vehicle appears there facing away from you, with its saved condition. Right-click cancels and the panel comes back.
+[*] Select the capsule in the records, press "Go to the recorded spot" and check whether the vehicle is there.
+[*] Press "Restore vehicle". The white frame on the ground is where the vehicle was last packed or unpacked.
+[*] Move the mouse to where the vehicle should go. Green means it fits. Clicking the white frame restores it at the recorded spot.
+[*] Left-click and confirm. Right-click cancels.
 [/olist]
-Records that are unconfirmed after a crash need "I checked on site" ticked first. When you're too far from the recorded spot the white frame isn't shown, and the tooltip asks you to use "Go to the recorded spot" first.
-[list]
-[*] [b]Go to the recorded spot[/b]: teleports you east of the spot, two tiles clear of the vehicle's ground, so clicking the white frame right away isn't blocked by you.
-[/list]
+No white frame means you are too far away, so use "Go to the recorded spot" first. Records that are unconfirmed after a crash need "I checked on site" ticked first.
 [h3]Restore rules[/h3]
 [list]
-[*] [b]The cargo doesn't come back[/b]: the cargo lived inside the capsule and is gone with it. The record lists the cargo types and counts; whether to hand anything out is up to the admin, and you can leave a note (for example "replaced the water bottles").
-[*] [b]Still have the original capsule? Try "Press the Button" first[/b]: once an admin confirms a vehicle restore, the original capsule stops working and any cargo left inside becomes inaccessible. No confirmation, no vehicle restore.
-[*] [b]Refused if the vehicle exists[/b]: if the server can find the recorded vehicle in the world, the restore is refused.
-[*] [b]Not while trading[/b]: a capsule that is listed or up for auction in the Economy Center can't be restored; the seller cancels the listing first, or the auction ends. A sold capsule still waiting for Vehicle Manager to move its claim to the buyer can be restored; the vehicle comes back claimed by the seller.
-[*] [b]Someone else's safehouse[/b]: a restore onto a spot in someone else's safehouse is refused ("The chosen spot is in someone else's safehouse. Pick another one."); admins with the vanilla safehouse permission are exempt.
+[*] [b]The cargo doesn't come back[/b]: the record lists the cargo types and counts. Whether to hand anything out is up to the admin, and you can leave a note (for example "replaced the water bottles").
+[*] [b]Still have the original capsule? Try "Press the Button" first[/b]: after a restore the original capsule stops working, and any cargo left inside can't be taken out.
+[*] [b]Refused if the vehicle exists[/b]: the server only finds vehicles that are loaded nearby, so check on site first.
+[*] [b]Not while trading[/b]: if the capsule is listed or up for auction, the seller cancels the listing first, or the auction ends.
+[*] [b]Sold, but the claim hasn't moved to the buyer yet[/b]: it can be restored, and the vehicle comes back claimed by the seller.
+[*] [b]Someone else's safehouse[/b]: you can't restore onto a spot there. Admins with the vanilla safehouse permission are exempt.
 [/list]
 [h3]Restoring an animal[/h3]
 [list]
-[*] [b]The button[/b]: for the record of a Pal Sphere holding an animal the button reads "Restore animal" and works like restoring a vehicle.
-[*] [b]Landing spot[/b]: the cursor marks a single square and the white frame is the recorded spot; as when releasing an animal, water or under a vehicle won't do, and indoors is fine.
-[*] [b]Written back[/b]: the animal appears with its recorded state; the time in the Pal Sphere doesn't count here either.
-[*] [b]Refused if the animal exists[/b]: if the server can find that animal near its recorded spot, the restore is refused; it only finds loaded animals, so check on site before deciding.
-[*] [b]Go to the recorded spot[/b]: teleports you two tiles east of the spot.
+[*] [b]How[/b]: select the Pal Sphere's record and press "Restore animal". It works like restoring a vehicle and needs just one free square, see "Releasing an animal".
+[*] [b]Refused if the animal exists[/b]: the server only finds loaded animals, so check on site first.
 [/list]
 === ⚙️ Unconfirmed after a crash
 [list]
-[*] [b]How it happens[/b]: the server marks a record as saved about 5 seconds after a pack or unpack. If the server crashes within those seconds, the record shows as "Unconfirmed (crash)" after the restart.
-[*] [b]What the player sees[/b]: the capsule can't be unpacked for now, and the player sees "This capsule needs an admin".
+[*] [b]How it happens[/b]: if the server crashes within about 5 seconds of a pack or unpack, the record shows as "Unconfirmed (crash)" after the restart.
+[*] [b]What the player sees[/b]: the capsule can't be unpacked for now and says "This capsule needs an admin".
 [/list]
 [h3]Deciding[/h3]
 Select the record, check on site, tick "I checked on site", then press:
@@ -506,12 +449,12 @@ Select the record, check on site, tick "I checked on site", then press:
 [/list]
 [h3]Extra cargo[/h3]
 [list]
-[*] [b]Confirmed saved[/b]: when a record is confirmed saved and the vehicle has been unpacked, the server clears the extra cargo out of that capsule and swaps it for an empty one.
-[*] [b]Unconfirmed is left alone[/b]: unconfirmed capsules are not touched, because their cargo may be the only copy.
+[*] [b]Confirmed saved[/b]: if the vehicle has been unpacked too, the server clears the extra cargo out of that capsule and swaps it for an empty one.
+[*] [b]Unconfirmed is left alone[/b]: the cargo inside may be the only copy.
 [/list]
 [h3]Rolled-back saves[/h3]
 [list]
-[*] [b]Back on hold[/b]: when the server goes back to a save from before an unpack and the vehicle can't be found nearby, the record goes back to "Unconfirmed (crash)" (the timeline says "Older save, needs a check") and the capsule and its cargo are left alone.
+[*] [b]Back on hold[/b]: when the server goes back to a save from before an unpack and the vehicle can't be found nearby, the record goes back to "Unconfirmed (crash)". The capsule and its cargo are left alone.
 [*] [b]The vehicle really isn't there[/b]: press "Car is gone", so the player throws the capsule again.
 [*] [b]The vehicle is there[/b]: press "Car is there, close"; the extra cargo is cleared afterwards.
 [/list]
@@ -525,20 +468,10 @@ Select the record, check on site, tick "I checked on site", then press:
 [/list]
 === ⚠️ Known limitations
 [list]
-[*] [b]3D preview[/b]: draws the vehicle type's default look, not the actual paint and parts.
-[*] [b]"Timed action instant"[/b]: with this admin power on, packing, catching, pressing and releasing finish at once and a thrown capsule has no throwing animation (the capsule still flies and unpacks).
-[*] [b]Can't be packed[/b]: vehicles that are towing or being towed, carry animals in a trailer, have the engine running, have someone inside, or are Tesla Collection cars with a charge cable plugged in.
-[*] [b]Animals that can't be caught[/b]: dead, on a butcher hook, being carried, in a hutch or a trailer, or tied with a rope.
-[*] [b]Throw to capture[/b]: a target that moves more than a square away from where you aimed between release and landing is missed; an empty capsule only takes vehicles and an empty Pal Sphere only animals, so with both at the spot each takes its own.
-[*] [b]Animal timers[/b]: time stands still in a Pal Sphere; after release the milking and petting intervals, the eggs laid that day and breeding cooldowns start over, and a wild animal's herd is not kept.
-[*] [b]Animal coat (multiplayer)[/b]: vanilla lets each player's game pick the pattern, so after release different players may see different patterns.
-[*] [b]Where it unpacks or appears[/b]: vehicles can't unpack indoors. A thrown capsule must land within about 8 tiles and in sight. Pressing the button normally places the vehicle within 3 tiles of the capsule, up to 8 for oversized vehicles. A released animal appears next to you (the square you face first, indoors is fine), and not while you are in a vehicle.
-[*] [b]Vehicle mod removed[/b]: capsules holding its vehicles can't unpack (the tooltip says the server doesn't have this vehicle type); they work again once the vehicle mod is back.
-[*] [b]Economy Center[/b]: loaded capsules can only be listed or auctioned: buy requests can't take them and the shop doesn't buy them, and a capsule whose cargo holds something the Economy Center can't carry has to be unpacked first. A vehicle claimed in Vehicle Manager can only be listed by its owner, and the claim moves to the buyer. A recent Minidoracat Economy is needed; older versions refuse loaded capsules.
-[*] [b]Capsule and Pal Sphere name[/b]: "Type: vehicle" or "Tier: animal" appears once the inventory or loot window lists it; Economy Center lists title it with the item's own name (for example "Steam Capsule (Loaded)" or "Mega Sphere (Loaded)") and put the vehicle or animal on the next line.
-[*] [b]Restoring[/b]: brings back the vehicle, not the cargo; the server only finds vehicles that are loaded nearby, so check on site before deciding.
-[*] [b]"Last seen"[/b]: only records the moment the server saw the capsule: one in a container or vehicle updates when someone opens that container, and who took it afterwards or where it went is not known.
-[*] [b]After unpacking[/b]: this mod doesn't track the vehicle; use Vehicle Manager for owners and locations.
+[*] [b]"Timed action instant"[/b]: with this admin power on, packing, catching, pressing and releasing finish at once, and a thrown capsule has no throwing animation.
+[*] [b]"This server has no such vehicle type"[/b]: its vehicle mod was removed, so the capsule can't unpack. It works again once the vehicle mod is back.
+[*] [b]Names[/b]: "Type: vehicle" or "Tier: animal" appears once the inventory or loot window lists the item. The Economy Center puts the vehicle or animal name on the second line.
+[*] [b]After unpacking[/b]: this mod doesn't track the vehicle. Use Vehicle Manager for owners and locations.
 [/list]
 === ❓ FAQ
 [h3]Removing this mod?[/h3]
@@ -550,90 +483,63 @@ Select the record, check on site, tick "I checked on site", then press:
 [list]
 [*] Check bodies, the ground and the vehicle containers first.
 [*] If it's really gone, give an admin the capsule number (shown in the tooltip or dialog) or your name.
-[*] The admin can see where the capsule went and restore the vehicle (the cargo doesn't come back).
+[*] The admin can see where the capsule went and restore the vehicle (the cargo doesn't come back). See "Restoring a vehicle or an animal".
+[/list]
+[h3]I can't pick up the capsule?[/h3]
+[list]
+[*] The cargo is too heavy. Right-click the capsule on the ground, choose "Press the Button", aim at open ground nearby and left-click when the outline is green.
+[*] Servers can turn off the sandbox option "Capsule weight includes cargo". Capsules packed after that weigh only themselves.
+[/list]
+[h3]I threw it and no vehicle appeared?[/h3]
+[list]
+[*] The spot was blocked when it landed, and the capsule is lying there. See "Blocked on landing" in "Throwing and pressing".
 [/list]
 [h3]Can I make capsules or Pal Spheres myself?[/h3]
 [list]
-[*] Only if the server picks a difficulty for it (all disabled by default; the admin panel's "Crafting" tab or the sandbox page "Minidoracat Pack & Throw - Crafting").
-[*] Then stand next to a table or similar surface and find the recipes in the crafting window's "Pack & Throw" category; parts and skills are under "Crafting" in "Getting capsules and Pal Spheres".
+[*] Crafting is off by default and the server has to turn it on. Parts and skills are under "Crafting" in "Getting capsules and Pal Spheres".
+[/list]
+[h3]Can I pack someone else's vehicle?[/h3]
+[list]
+[*] A vehicle claimed in Vehicle Manager: only if the owner shared Tow with you.
+[*] A vehicle claimed in Another Vehicle Claim System: only if its settings allow you, and the server's own packing rules still apply.
+[*] Other vehicles depend on the server. By default you can if you have the vehicle's key. See "Who can pack" in "Packing a vehicle".
+[/list]
+[h3]Why can't I catch this animal?[/h3]
+[list]
+[*] Hover the option and read the reason in the tooltip. The requirements are in "Catching an animal with a Pal Sphere".
+[*] "An admin switched off packing animals": the server has "Allow catching animals" off.
+[*] "An admin switched off catching wild animals": the server set "Wild catch base chance" to 0.
+[/list]
+[h3]How do I catch wild animals more easily?[/h3]
+[list]
+[*] Use a better Pal Sphere, or go for an injured or young animal.
+[*] Strike while it hasn't noticed you: sneak, or get behind it.
+[/list]
+[h3]Do animals grow or get hungry inside a Pal Sphere?[/h3]
+[list]
+[*] No, time stands still inside. See "What is not kept" in "Catching an animal with a Pal Sphere".
+[*] A wild animal that became tame when caught starts getting hungry and thirsty after release, like one picked up in vanilla (vanilla wild animals never get hungry or thirsty).
+[/list]
+[h3]Does it work with Project Viewpoint?[/h3]
+[list]
+[*] Yes, tested in single player with Project Viewpoint 0.1.7.
+[*] In the 3D view you don't see the capsule fly or its smoke. Sounds and the flash still work.
+[*] The menu you get when aiming at a vehicle has no "Pack into Capsule", so use "Throw to Capture" from your inventory.
 [/list]
 [h3]What happens to capsules after a server crash?[/h3]
 [list]
 [*] Mostly nothing.
-[*] If the crash came within a few seconds of a pack or unpack, the capsule says it needs an admin; give the number to an admin.
-[*] After the admin checks on site, the vehicle and the capsule end up in the right state, with no extra vehicle and no second copy of the cargo.
+[*] If the crash came within a few seconds of a pack or unpack, an admin has to confirm it. See "Unconfirmed after a crash".
 [/list]
 [h3]Do the records keep growing?[/h3]
 [list]
 [*] Closed records are deleted after 30 days by default (sandbox option, 1–90 days). Packed records and records awaiting confirmation after a crash are kept.
 [*] Each location holds up to 513 record and index files per world. After an upgrade, both locations may contain files.
 [/list]
-[h3]Can I sell a loaded capsule to someone?[/h3]
-[list]
-[*] Yes. List it on the Economy Center market or put it up for auction: the buyer gets the same capsule (same number, same cargo), and thrown it's that vehicle.
-[*] You can also drop the capsule on the ground and let them pick it up.
-[/list]
-[h3]Why can't I take things out of a capsule?[/h3]
-[list]
-[*] By design you unpack the vehicle to get them, so a crash can never create a second copy of the cargo.
-[*] Servers can turn on the sandbox option "Allow taking cargo out of capsules" to let players take things out directly; a capsule waiting for an admin still stays locked.
-[/list]
-[h3]I can't pick up the capsule?[/h3]
-[list]
-[*] The cargo is too heavy. Right-click the capsule on the ground and choose "Press the Button" to unpack it right there.
-[*] Servers can turn off the sandbox option "Capsule weight includes cargo": capsules packed after that weigh only themselves.
-[/list]
-[h3]Can I pack someone else's vehicle?[/h3]
-[list]
-[*] A vehicle claimed in Vehicle Manager: only if the owner shared Tow with you (admins need override on).
-[*] Other vehicles depend on the server: by default you need the vehicle's key (not for plain trailers and burnt wrecks, which never have one), and admins always can.
-[/list]
-[h3]I threw it and no vehicle appeared?[/h3]
-[list]
-[*] The landing spot was blocked when it landed; a window shows the reason and the capsule is on the landing spot.
-[*] Pick a clear spot and press the button on the ground, or pick it up and throw again.
-[/list]
 [h3]Is it safe in multiplayer?[/h3]
 [list]
 [*] Packing, unpacking and restoring are all validated by the server.
 [*] The vehicle data lives only on the server, and the capsule itself only carries its name.
-[/list]
-[h3]Do animals grow or get hungry inside a Pal Sphere?[/h3]
-[list]
-[*] No. Time stands still inside a Pal Sphere: the animal doesn't grow or get hungry or thirsty, and a pregnancy pauses; it comes out just as it went in.
-[*] Hunger, thirst, health and genetic disorders come back exactly as they were when it was caught. A wild animal that became tame when caught starts getting hungry and thirsty after release, like one picked up in vanilla (vanilla wild animals never get hungry or thirsty).
-[*] Only a few vanilla timers start over: the milking and petting intervals, the eggs laid today, and breeding cooldowns.
-[/list]
-[h3]Does a caught wild animal become mine?[/h3]
-[list]
-[*] One that can be domesticated (a wild rabbit, for example) becomes tame, just like picking it up in vanilla.
-[*] Animals that can't be domesticated, such as deer, stay wild.
-[/list]
-[h3]Why can't I catch this animal?[/h3]
-[list]
-[*] Hover the option and read the tooltip: the server may have "Allow catching animals" off or "Wild catch base chance" at 0, you may have no empty Pal Sphere, or the animal is being carried, in a hutch or a trailer, or tied with a rope.
-[*] Animals need a Pal Sphere; an empty capsule only takes vehicles, and aimed at an animal it says "capsules can't take animals; use a Pal Sphere".
-[/list]
-[h3]Why can't I release my animal?[/h3]
-[list]
-[*] If none of the eight squares around you works (water, under a vehicle, a tree, something in the way, or someone else's safehouse) it says "no free square next to you" and the Pal Sphere stays in your inventory; try somewhere more open.
-[*] You can't release in a vehicle; get out first.
-[/list]
-[h3]Why did a wild animal get away when I hit it?[/h3]
-[list]
-[*] Wild animals have a catch chance (the base chance is a server setting, 50% by default, plus bonuses for the Pal Sphere tier and the animal's state): a hit or a finished menu catch can still fail. The tooltip shows "Success chance" before you try.
-[*] To improve your odds: use a better Pal Sphere, catch an injured or young animal, or strike while it hasn't noticed you (sneak, or get behind it).
-[*] The animal stays where it is and by default the empty Pal Sphere is not used up; pick it up and try again. With "Pal Sphere lost on a failed catch" on the sphere goes too, and the tooltip says so first. Tame animals and vehicles are not affected.
-[/list]
-[h3]Why did my throw miss?[/h3]
-[list]
-[*] The target moved away while the capsule or Pal Sphere was in the air (more than a square from where you aimed), or in that moment it died, was picked up, or someone got into the vehicle. The screen tells you why.
-[*] The empty capsule or Pal Sphere lies on the landing spot (at your feet if that spot is in someone else's safehouse); pick it up and throw again. Aim where the animal is heading, or wait until it stops.
-[/list]
-[h3]Why can't I pack this in a safehouse?[/h3]
-[list]
-[*] It's someone else's safehouse: on a multiplayer server, vehicles and animals in someone else's safehouse can't be packed or captured, and nothing can be released there.
-[*] The owner, members, staff with the vanilla safehouse permission and safehouse war time are exempt, as in vanilla; in your own safehouse you pack and release as usual.
 [/list]
 === 💬 Feedback
 [list]

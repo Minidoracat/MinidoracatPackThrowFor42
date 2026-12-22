@@ -1,61 +1,54 @@
 version=1
 id=3820790323
 title=[B42] Pack & Throw by Minidoracat
-description=[h1]🚗 Minidoracat Pack & Throw[/h1]
-description=[h3]By Minidoracat[/h3]
+description=[b]Pack a parked vehicle into a capsule, carry it with you, and throw it to get it back just as it was.[/b]
+description=Animals go into Pal Spheres, and the one you release is the one you caught.
 description=
-description=[hr][/hr]
+description=[img]https://images.steamusercontent.com/ugc/17890739853478469853/4DFF6B809B981A4917F8C4C9317A93D915DE7F43/[/img]
+description=[i]Throw the capsule, it lands in a puff of smoke, and there's your vehicle.[/i] ▶ [url=https://youtu.be/pjXA6gT_hfs]Watch the trailer[/url]
 description=
-description=Pack a parked vehicle into a capsule and catch animals in Pal Spheres, then bring them back just as they were. Packed vehicles are not in the world, so heavy vehicles such as KI5's can be packed away to lighten the load.
-description=The Pal Sphere names and looks are a tribute to Palworld; this mod is not affiliated with Pocketpair.
+description=Required: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url] | Single player and multiplayer | Can be added mid-save
+description=⚠️ [b]Before you remove this mod, take every vehicle out of its capsule and every animal out of its Pal Sphere[/b], or they disappear with it.
 description=
-description=[h2]📦 Requirements[/h2]
-description=[list]
-description=[*] [b]Required:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url]
-description=[*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url] (a claimed vehicle can only be packed by its owner and players they shared Tow with)
-description=[*] [b]Optional:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url] (admins can list empty capsules and Pal Spheres in the Economy Center; capsules holding a vehicle and Pal Spheres holding an animal can be listed or auctioned, and the listing shows the vehicle's condition or the animal's details)
-description=[*] [b]Compatible:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url] (a vehicle claimed there can only be packed by its owner and the players it allows)
-description=[*] [b]Add/remove mid-save:[/b] safe to add; read the guide before removing it: packed vehicles and animals vanish with their capsules and Pal Spheres, and after reinstalling only the vehicles and animals can be restored
-description=[*] [b]Languages:[/b] 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
-description=[/list]
+description=[h2]✨ Highlights[/h2]
+description=[h3]The whole vehicle, exactly as it was[/h3]
+description=Paint, mods, fuel and cargo all stay. Packing vehicles away also helps a crowded base run smoother.
 description=
-description=[h2]🚀 Quick Start[/h2]
+description=[h3]Pal Spheres for animals[/h3]
+description=[img]https://images.steamusercontent.com/ugc/10787312476102853384/681C0CBAD09491CCC350F2790E31D7F626B343F7/[/img]
+description=Capsules only take vehicles and Pal Spheres only take animals. Breed, age and pregnancy progress are kept, and time stands still inside the sphere.
+description=
+description=[h3]No need to walk up: throw it[/h3]
+description=Throw an empty capsule at a vehicle or an empty Pal Sphere at an animal and in it goes. Wild animals may break free, and you see the success chance before you throw.
+description=
+description=[h2]🚀 Getting started[/h2]
 description=[olist]
-description=[*] Get empty capsules and Pal Spheres: loot mechanic shops, car supply stores, barns, pet stores and hunting lockers, or get them from an admin or the Economy Center; when the server turns crafting on, you can also make them from vanilla parts at a table
-description=[*] Park, turn the engine off and make sure nobody is inside, then right-click the vehicle and choose [b]Pack into Capsule[/b]; right-click a live animal, open its submenu and choose [b]Catch in Pal Sphere[/b]; or right-click an empty capsule or Pal Sphere in your inventory and choose [b]Throw to Capture[/b]
-description=[*] Choose [b]Throw Capsule[/b] and click a landing spot. Too heavy? Right-click the capsule on the ground, choose [b]Press the Button[/b] and click an open spot. Your character steps aside first.
-description=[*] For an animal, right-click the Pal Sphere holding it in your inventory and choose [b]Release[/b]; the animal appears right next to you
+description=[*] [b]Find empty ones:[/b] capsules at mechanic shops, car supply stores and gas station repair bays; Pal Spheres in barns, pet stores and hunting lockers
+description=[*] [b]Pack a vehicle:[/b] engine off, everyone out, an empty capsule on you; right-click the vehicle → "Pack into Capsule", then pick up the capsule about 10 seconds later
+description=[*] [b]Catch an animal:[/b] with an empty Pal Sphere on you, right-click the animal → its submenu → "Catch in Pal Sphere", then pick up the sphere where the animal stood
+description=[*] [b]Take them out:[/b] in your inventory, right-click the capsule → "Throw Capsule", aim at open ground and left-click when the outline is green; for an animal, right-click the Pal Sphere → "Release"
 description=[/olist]
 description=
-description=[h2]✨ Features[/h2]
-description=[list]
-description=[*] [b]Pack vehicles in capsules[/b]: right-click a vehicle to pack it; seven capsule types, each with its own smoke and sounds
-description=[*] [b]Catch animals in Pal Spheres[/b]: right-click an animal to catch it, and release it right next to you
-description=[*] [b]Four Pal Sphere tiers[/b]: better tiers catch better, and the wild catch chance is shown before you try
-description=[*] [b]Throw to capture[/b]: throw an empty capsule at a vehicle or an empty Pal Sphere at an animal, even a wild one that runs from you
-description=[*] [b]Kept as they were[/b]: a vehicle's mods, condition and cargo, an animal's breed, age, genes and pregnancy
-description=[*] [b]Tooltip and 3D preview[/b]: hover a capsule or Pal Sphere to see a vehicle's condition or an animal's details, and spin a 3D view of a vehicle
-description=[*] [b]Safehouse protection[/b]: vehicles and animals in someone else's safehouse can't be packed, and nothing can be released there
-description=[*] [b]Admin recovery[/b]: admins can trace and restore lost animals and vehicles, but not cargo.
-description=[/list]
-description=📖 [b]Packing vehicles, catching and releasing animals, throwing to capture, safehouses, server settings, admin recovery and FAQ:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820792446]Pack & Throw Mod Guide: Packing, Unpacking & Recovery[/url]
+description=[h2]❓ Common questions[/h2]
+description=[b]The capsule is too heavy to pick up?[/b] The cargo's weight counts too (servers can turn that off). Right-click it on the ground → "Press the Button", aim at open ground nearby and left-click when the outline is green.
+description=[b]Do I need the car key to pack?[/b] In multiplayer yes, by default; a key left in the ignition counts, and the server can open it to anyone. Not in single player, and not for plain trailers that never have a key.
+description=[b]Can I pack a trailer?[/b] Yes, once it's unhitched. If there are animals inside, take them out first.
+description=[b]My capsule is gone. What now?[/b] An admin can see where it was last seen and restore the vehicle, but not the cargo that was in it.
+description=[b]Does it work with Project Viewpoint?[/b] Yes (tested in single player). In 3D view you won't see the flight or the smoke; pack vehicles with "Throw to Capture".
 description=
-description=[h2]🔗 All Minidoracat Mods[/h2]
-description=Browse the rest in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]Minidoracat collection[/url] and subscribe to what you need.
-description=Author's server: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Minidoracat B42 PVE Server mod collection[/url] (hosted in Taiwan, pure PVE).
+description=[h2]➕ Also included[/h2]
+description=Seven capsule types, each with its own smoke and sounds; a 3D preview of packed vehicles; vehicles and animals in someone else's safehouse can't be taken; servers can turn on crafting.
+description=📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820792446]Full guide: crafting parts, wild catch chances, server options, admin restore[/url]
 description=
-description=[h2]💬 Feedback[/h2]
-description=[list]
-description=[*] GitHub Issues: https://github.com/Minidoracat/MinidoracatPackThrowFor42/issues
-description=[*] Discord: https://discord.gg/Gur2V67
-description=[/list]
+description=[h2]📦 Optional mods and languages[/h2]
+description=Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3813972279]Minidoracat Vehicle Manager[/url] (packing a claimed vehicle takes the owner's permission, not the key)
+description=Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3801482125]Minidoracat Economy[/url] (list or auction packed vehicles and caught animals)
+description=Compatible: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3672982692]Another Vehicle Claim System[/url] (claims don't move with the capsule: before you sell a vehicle or give it away, remove the claim, then pack it)
+description=Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
 description=
-description=[h2]☕ Support[/h2]
-description=If this helps, please give it a 👍 here and a ⭐ on GitHub so more players can find it.
-description=The mod is always free. If you like it, you can buy me a coffee; donations go toward servers and mod development. The source is on GitHub.
-description=[url=https://ko-fi.com/minidoracat][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_kofi.png[/img][/url] [url=https://github.com/Minidoracat/MinidoracatPackThrowFor42][img]https://raw.githubusercontent.com/Minidoracat/workshop-resources/refs/heads/main/badges/badge_github.png[/img][/url]
-description=
-description=[b]#Minidoracat[/b]
+description=🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3809297109]All Minidoracat mods[/url] | [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3855020552]Mod collection of the author's server[/url] (hosted in Taiwan, pure PVE)
+description=💬 [url=https://github.com/Minidoracat/MinidoracatPackThrowFor42/issues]Report a problem (GitHub)[/url] | [url=https://discord.gg/Gur2V67]Discord[/url]
+description=☕ If it helps, please leave a 👍 on this page. The mod is always free; you can also [url=https://ko-fi.com/minidoracat]buy me a coffee[/url].
 description=
 description=Workshop ID: 3820790323
 description=Mod ID: MinidoracatPackThrowFor42
