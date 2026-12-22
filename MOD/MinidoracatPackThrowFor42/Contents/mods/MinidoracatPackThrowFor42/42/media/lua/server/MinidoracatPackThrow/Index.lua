@@ -231,14 +231,16 @@ local skipped = {} -- failed buckets wait until the next retention pass, not the
 
 -- Closed records (unpacked and settled, restored, void) whose last event is older than `days`: dropped, at most
 -- maxBuckets buckets per call so a long backlog is spread over ticks. Packed and uncertain records always stay:
--- they are the only way to restore a vehicle. Returns true when nothing is left to drop.
-function Index.prune(now, days, maxBuckets)
+-- they are the only way to restore a vehicle. So does a record in `held` (capsuleId -> true): somebody has that capsule
+-- and it is checked first (Guard). Returns true when nothing is left to drop.
+function Index.prune(now, days, maxBuckets, held)
     Index.load()
     local cutoff = now - days * 86400000
     local byBucket, count, more = {}, 0, false
+    held = held or {}
     for id, row in pairs(rows) do
         local b = Store.bucketOf(id)
-        if not byBucket[b] and not skipped[b] and expired(row, cutoff) then
+        if not byBucket[b] and not skipped[b] and not held[id] and expired(row, cutoff) then
             if count < maxBuckets then
                 byBucket[b], count = true, count + 1
             else
@@ -255,7 +257,7 @@ function Index.prune(now, days, maxBuckets)
             order, dirty = nil, true
             local candidates = {}
             for id in pairs(recs) do
-                if expired(rows[id], cutoff) then candidates[#candidates + 1] = id end
+                if not held[id] and expired(rows[id], cutoff) then candidates[#candidates + 1] = id end
             end
             if #candidates > 0 then
                 local gone = Store.drop(candidates)

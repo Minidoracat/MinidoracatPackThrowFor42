@@ -60,6 +60,7 @@ end
 -- Work on records since `since` (ms) counts against this tick. Work nobody can wait for is counted, never held back.
 function Store.spend(since) spent = spent + math.max(0, getTimestampMs() - since) end
 function Store.spare() return spent < Store.BUDGET_MS end
+function Store.spent() return spent end
 function Store.tickDone() spent = 0 end
 
 -- This world's folder: one per dedicated (or hosted) server, one per single-player save.
@@ -434,15 +435,13 @@ function Store.status(capsuleId)
     return status[capsuleId]
 end
 
--- Whether Store.status answers without reading a file.
-function Store.known(capsuleId) return status[capsuleId] ~= nil end
-
 -- Writes the record into its bucket and reads it back. Returns true, or nil plus a reason ("MODDATA_UNSUPPORTED"
--- with the bad path, "WRITE_FAILED", "CORRUPT"). A newer sighting still waiting for its turn goes along (snap.seen).
+-- with the bad path, "WRITE_FAILED", "CORRUPT"). A sighting still waiting for its turn goes along: it is always the
+-- latest word on where the capsule is.
 -- quiet: see Store.listeners.
 function Store.write(capsuleId, snap, quiet)
-    local t0, at = getTimestampMs(), sightings[capsuleId]
-    if at and (type(snap.seen) ~= "table" or (tonumber(snap.seen.t) or 0) < at.t) then snap.seen = at end
+    local t0 = getTimestampMs()
+    snap.seen = sightings[capsuleId] or snap.seen
     local text, bad = Json.encode(snap)
     if not text then return nil, "MODDATA_UNSUPPORTED", bad end
     local ok, why = rewrite(Store.bucketOf(capsuleId), { [capsuleId] = text })

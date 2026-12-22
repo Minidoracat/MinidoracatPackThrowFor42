@@ -125,7 +125,7 @@ function Query.ask(player, ids)
     if type(ids) ~= "table" then return end
     local name = player:getUsername()
     local a = asks[name] or { name = name, ids = {}, has = {} }
-    a.player = player
+    if a.player ~= player then a.player, a.ids, a.has = player, {}, {} end -- back under the same name: asks afresh
     for i = 1, math.min(#ids, Query.MAX_IDS) do
         local id = tonumber(ids[i])
         if id and not a.has[id] and #a.ids < Query.QUEUE_MAX then

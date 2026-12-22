@@ -49,7 +49,7 @@ local function store(reply)
     cache[id], asked[id] = reply, nil
     if reply.ok and (reply.script or reply.kind == "animal") then names[id] = Info.thingName(reply) end
     notify(id)
-    if waiting[id] then
+    if waiting[id] and reply.ok then
         waiting[id] = nil
         ISInventoryPage.renderDirty = true -- the windows refresh once; the hook below names the capsule
     end
@@ -105,8 +105,8 @@ end
 -- The cached reply, or nil while it is being fetched (MP: queued for the next batch; an old FAR stays until the new
 -- answer). In SP the answer is computed in place, so it is returned right away.
 function Info.get(id)
-    local r = cache[id]
-    if r and not (r.why == "FAR" and getTimestampMs() - r.at > Info.FAR_MS) then return r end
+    local r, now = cache[id], getTimestampMs()
+    if r and not (r.why == "FAR" and (now < r.at or now - r.at > Info.FAR_MS)) then return r end
     if not isClient() then
         local player = getSpecificPlayer(0)
         if player and M.Query then -- SP: the server code is loaded in the same Lua state
@@ -115,7 +115,7 @@ function Info.get(id)
         return cache[id]
     end
     if not asked[id] then
-        asked[id] = getTimestampMs()
+        asked[id] = now
         enqueue(id)
     end
     return r

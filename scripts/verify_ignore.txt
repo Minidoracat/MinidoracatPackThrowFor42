@@ -1,4 +1,0 @@
-# 18c：M.isAdmin 在伺服器上多半在收到玩家指令當下呼叫（Commands、AdminCommands、Admin、PlayerCommands 的
-# Rules.mayPack／captureWhyNot），那時連線一定在；延後的呼叫有兩個：丟出抓取落地（Throw.capture，Throw.land 先問）
-# 與分到後面 tick 才回的查詢（Query.drain），都先用 M.isOnline 掃 getOnlinePlayers，斷線的人直接跳過（2026-12-22 讀碼確認）。
-checkPermissions in shared/MinidoracatPackThrow/Core.lua:

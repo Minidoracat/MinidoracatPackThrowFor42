@@ -150,15 +150,17 @@ function M.cargoItems(capsule)
     return out
 end
 
--- Same rule as VehicleManager O.isAdmin: Capability.ManipulateVehicle on a dedicated server; SP host is admin.
+-- Same rule as VehicleManager O.isAdmin: Capability.ManipulateVehicle on a dedicated server; SP host is admin. The
+-- character's own role, not checkPermissions: that answers yes once the connection is gone (LuaManager.java:3182-3190),
+-- and the character outlives it (UdpEngine.removeConnection; with a PvP cooldown for 2 x SafetyDisconnectDelay s).
 function M.isAdmin(player)
     if player == nil then return false end
     if not isServer() then return not isClient() end
-    if Capability == nil then return false end
-    return checkPermissions(player, Capability.ManipulateVehicle) == true
+    local role = player:getRole()
+    return role ~= nil and Capability ~= nil and role:hasCapability(Capability.ManipulateVehicle) == true
 end
 
--- Server: still connected. Anything done for a player after their command came in has to ask first: a player who left
+-- Server: still in the world. Anything done for a player after their command came in has to ask first: a player who left
 -- keeps a usable object (inventory, last position), but it is saved already.
 function M.isOnline(player)
     if not isServer() then return true end
