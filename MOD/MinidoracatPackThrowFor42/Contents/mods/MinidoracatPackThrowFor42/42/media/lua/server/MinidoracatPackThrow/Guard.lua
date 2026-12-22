@@ -1,6 +1,7 @@
 -- Pack & Throw: server guards over loaded capsules, driven by one OnTickEvenPaused handler.
---   * Store.settleDue every tick. OnTick stops on an empty dedicated server with PauseEmpty; OnTickEvenPaused fires
---     at the top of IngameState.updateInternal, before the pause check (IngameState.java:1347 vs 1517-1520).
+--   * Store.settleDue every tick (every other one while commands use the ticks up). OnTick stops on an empty
+--     dedicated server with PauseEmpty; OnTickEvenPaused fires at the top of IngameState.updateInternal, before the
+--     pause check (IngameState.java:1347 vs 1517-1520).
 --   * Every PASS_MS, for loaded capsules in online players' inventories (any depth, one engine search) and on the
 --     ground around them: a stale record (UNPACKED and settled, or VOID) means the cargo is a second copy -> replace
 --     with an empty capsule (Guard.stale: an unpack newer than the world save is cleared only when its car is loaded,
@@ -381,6 +382,7 @@ local function runJobs(fresh)
     return Store.spent() > before or getTimestampMs() - start >= Store.BUDGET_MS
 end
 
+-- gave: the last tick's work was no job though there was no time for one as well. This tick is the jobs' turn.
 local nextPass, nextPrune, lastStep, gave = 0, nil, 0, false
 
 local function work(now)
@@ -391,7 +393,12 @@ local function work(now)
         local ok, err = pcall(function() if Index then Index.load() end end)
         if not ok then M.log("index load failed: " .. tostring(err)) end
     end
-    Store.settleDue(now)
+    -- commands may have used up this tick already: then a record that is due and a job take turns, one a tick
+    local busy = not Store.spare()
+    if not (busy and gave) and Store.settleDue(now) and busy then
+        gave = true
+        return
+    end
     if Query then Query.drain() end -- first: somebody is looking at these capsules
     local fresh = #jobs == 0 and now >= nextPass
     if fresh then

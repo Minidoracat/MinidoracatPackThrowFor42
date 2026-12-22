@@ -6927,6 +6927,7 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
         online = {}
         run(20)
         for b = 131, 136 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
+        Store.tickDone() -- 準備資料的時間不算進第一個 tick
         capsuleOf(crowd, idOf(130, 1))
         nowMs = nowMs + Store.SETTLE_MS
         online = { crowd }
@@ -6937,6 +6938,38 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
         quiet = false
         check(settled == 6 and judged and judged.ev == "SUSPECT" and longest <= 100,
             "六顆同時到期確認、又輪到一顆要判定的冷桶：1 秒內都做完，最長的一個 tick " .. longest .. " ms")
+    end
+
+    do -- 有人連著 8 個 tick 都在重寫冷桶（例如上架），這時又有到期確認和一顆要判定的冷桶：指令之外只多做一件
+        quiet = true
+        files = {}
+        forget()
+        local buyer = newPlayer("buyer", false)
+        for b = 150, 160 do
+            local rows = {}
+            for k = 1, 19 do rows[k] = { idOf(b, k), rec(b == 150 and "UNPACKED" or "PACKED") } end
+            if b == 151 or b == 152 then rows[1][2].settled = false end
+            put(b, rows)
+        end
+        restart()
+        online = {}
+        run(20)
+        for b = 151, 152 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
+        Store.tickDone()
+        capsuleOf(buyer, idOf(150, 1))
+        nowMs = nowMs + Store.SETTLE_MS
+        online = { buyer }
+        local nextCold = 153
+        longest = run(8, function()
+            Store.event(idOf(nextCold, 1), Store.read(idOf(nextCold, 1)), "CARGO_TAKEN", buyer)
+            nextCold = nextCold + 1
+        end)
+        local settled = 0
+        for b = 151, 152 do if Store.read(idOf(b, 1)).settled then settled = settled + 1 end end
+        local judged = Store.read(idOf(150, 1)).history[2]
+        quiet = false
+        check(settled == 2 and judged and judged.ev == "SUSPECT" and longest <= 100,
+            "連著 8 個 tick 都有人重寫一個冷桶：兩筆到期確認與一顆要判定的膠囊照樣做完，最長的一個 tick " .. longest .. " ms")
     end
 
     do -- 伺服器慢到 1.5 秒才一個 tick，每個 tick 又都有位置要寫（寫不進去、一直重排）：盤點照樣輪得到
