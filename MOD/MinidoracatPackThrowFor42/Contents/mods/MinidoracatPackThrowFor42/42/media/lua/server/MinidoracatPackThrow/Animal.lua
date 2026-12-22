@@ -3,12 +3,14 @@
 -- container item always weighs its contents (AGENTS.md). Ported from the feasibility spike vcap-animal-*-1012b.
 -- Not written back (no Lua setter; reset or recomputed): lastMilkTimer, eggsToday, clutchSize, petTimer,
 -- lastPregnancyTime, lastImpregnateTime, milkRemoved, migrationGroup. In MP every client rolls its own coat colour
--- (vanilla); the server keeps the stored one.
+-- (vanilla); the server keeps the stored one. A baby's link to its mother (motherId, attachBackToMother: neither readable
+-- nor writable from Lua) travels as the mother's animal id in modData (MOTHER) and goes back through waitForMother.
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
 local M = MinidoracatPackThrow
 local Animal = {}
 M.Animal = Animal
+local MOTHER = "MinidoracatPackThrowMother" -- modData key on a baby: its mother's animal id
 
 local function allele(x)
     return { v = x:getCurrentValue(), r = x:getTrueRatioValue(), dom = x:isDominant(), used = x:isUsed(),
@@ -35,6 +37,8 @@ function Animal.capture(a, player)
         local t = type(v)
         if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then md[k] = v end
     end
+    local mom = a:getMother()
+    if mom then md[MOTHER] = mom:getAnimalID() end -- no link (mother away since the world was loaded): the id left on it
     local vis = a:getAnimalVisual()
     return {
         type = a:getAnimalType(), breed = a:getBreed():getName(), female = a:isFemale(),
@@ -49,6 +53,29 @@ function Animal.capture(a, player)
         accept = player and a:getAcceptanceLevel(player) or nil,
         genome = genome(a), disorders = dis, modData = md,
     }
+end
+
+-- Leaves the mother's id on her babies, called before she goes into a sphere: once the world is loaded again a baby whose
+-- mother is away has no getMother() to read when it is caught too.
+function Animal.markBabies(mom)
+    local list = mom:getBabies()
+    for i = 0, (list and list:size() or 0) - 1 do list:get(i):getModData()[MOTHER] = mom:getAnimalID() end
+end
+
+-- Makes the new baby `a` wait for the mother with this animal id, like one vanilla has just put down: the engine links
+-- them once both are loaded (IsoAnimal.reattachBackToMom, IsoAnimal.java:552-597). Only the vanilla animal item writes
+-- attachBackToMother, and only from a mother object (AnimalInventoryItem.java:91-121), so a stand-in that is its own
+-- mother takes the id from it and hands it on through copyFrom, which leaves a:getMother() nil (IsoAnimal.java:2077-2095).
+-- At 0, 0, 0 the stand-in never joins the world (IsoGameCharacter.java:806-808). copyFrom replaces a's data, genome and
+-- modData: call this before anything is written to a.
+local function waitForMother(a, id, s)
+    local standIn = IsoAnimal.new(getCell(), 0, 0, 0, s.type, s.breed)
+    if not standIn:getAnimalType() then return end -- a map with water at 0, 0 (see restore): released without the link
+    standIn:setAnimalID(id)
+    standIn:setMother(standIn)
+    instanceItem("Base.Animal"):setAnimal(standIn)
+    a:copyFrom(standIn)
+    standIn:remove()
 end
 
 local function setAllele(x, s)
@@ -69,6 +96,8 @@ end
 function Animal.restore(s, sq, player)
     local a = IsoAnimal.new(getCell(), sq:getX(), sq:getY(), sq:getZ(), s.type, s.breed)
     if not a:getAnimalType() then return nil, "BLOCKED" end
+    local mother = s.modData and s.modData[MOTHER]
+    if mother then waitForMother(a, mother, s) end
     a:setFemale(s.female == true)
     local list = a:getFullGenomeList()
     for i = 0, list:size() - 1 do

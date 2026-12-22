@@ -132,6 +132,7 @@ function Pack.packAnimal(player, animal, opts)
     Store.schedule(capsuleId)
     local empty = useUp(player, opts.capsule)
     sq:AddWorldInventoryItem(capsule, 0.5, 0.5, 0)
+    M.Animal.markBabies(animal)
     animal:remove()
     M.Fx.broadcast("pack", { x = x, y = y, z = z, style = t.index, capsuleId = opts.capsule and opts.capsule:getID() })
     writeLine(M.LOG_PREFIX .. "PACKED capsule=" .. capsuleId .. " state=PACKED by=" .. by .. " x=" .. x .. " y=" .. y

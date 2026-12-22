@@ -3623,6 +3623,143 @@ local function wildCases(live, packer)
         .. table.concat(missing, ",", 1, math.min(#missing, 12)) .. "）")
 end
 
+-- A baby and its mother through spheres (issue #5), run inside animals(): live is its fake animal, packer a player next
+-- to it. The fakes below do what the engine does with the link (IsoAnimal.java:552-597, 2077-2095, 3117-3130,
+-- AnimalInventoryItem.java:91-121); `attach`, `mother` and `motherId` stand for its fields, hidden from Lua in the game.
+function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個上限
+    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、水上的替身、寫不進紀錄）")
+    local A, Pack, KEY = M.Animal, M.Pack, "MinidoracatPackThrowMother"
+    local savedAnimal, savedItem = IsoAnimal, instanceItem
+    local world, made, water = {}, {}, false
+    local spot = { getX = function() return 101 end, getY = function() return 201 end, getZ = function() return 0 end,
+        AddWorldInventoryItem = function() end }
+    local function setMother(self, mom)
+        self.mother = mom
+        mom.babies = mom.babies or {}
+        for i, b in ipairs(mom.babies) do if b == self or b.id == self.id then table.remove(mom.babies, i) break end end
+        mom.babies[#mom.babies + 1] = self
+    end
+    local function dress(a, id)
+        a.id, a.md, a.attach, a.item = id, {}, 0, 0
+        function a:getAnimalID() return self.id end
+        function a:setAnimalID(v) self.id = v end
+        function a:getMother() return self.mother end
+        function a:getBabies() return self.babies and javaList(self.babies) end
+        function a:getModData() return self.md end
+        function a:remove() self.gone = true; world[self.id] = world[self.id] ~= self and world[self.id] or nil end
+        a.setMother = setMother
+        return a
+    end
+    local function born(id, mom)
+        local a = dress(live({ square = spot }), id)
+        if mom then a:setMother(mom); a.motherId = mom.id end
+        world[id] = a
+        return a
+    end
+    IsoAnimal = { new = function(_, x, y, z, t)
+        local function sink(o) return setmetatable(o, { __index = function() return function() end end }) end
+        local a = dress(live({ square = spot }), -1)
+        a.at, a.writes, a.setWild = x .. "," .. y .. "," .. z, 0, nil
+        local d, stats, vis = sink(a:getData()), sink(a:getStats()), sink(a:getAnimalVisual())
+        made[#made + 1] = a
+        function a:getAnimalType() if not (water and x == 0) then return t end end
+        function a:getFullGenomeList() return javaList({}) end
+        function a:getGeneticDisorder() return sink({ size = function() return 0 end }) end
+        function a:getData() return d end
+        function a:getStats() return stats end
+        function a:getAnimalVisual() return vis end
+        function a:copyFrom(o)
+            self.copiedAfter, self.id, self.attach, self.md = self.writes, o.id, o.attach, {}
+            for k, v in pairs(o.md) do self.md[k] = v end
+        end
+        function a:addToWorld() world[self.id] = self end
+        return setmetatable(a, { __index = function(_, k)
+            if k:find("^set") then return function(self) self.writes = self.writes + 1 end end
+        end })
+    end }
+    instanceItem = function(t)
+        if t ~= "Base.Animal" then return savedItem(t) end
+        return { setAnimal = function(_, a) a.item = 99; if a.mother then a.attach = a.mother.id end end }
+    end
+    -- the engine's tick: a baby without a mother in the world looks for the id it waits for
+    local function tick()
+        for _, a in pairs(world) do
+            if a.attach == 0 and (not a.mother or a.mother.gone) and (a.motherId or 0) > 0 then a.attach = a.motherId end
+            local mom = a.attach > 0 and world[a.attach]
+            if mom then a:setMother(mom); a.attach, a.motherId = 0, mom.id end
+        end
+    end
+    -- the world saved and loaded: links are gone, the ids and modData stay
+    local function reload()
+        for _, a in pairs(world) do
+            if a.mother then a.attach = a.mother.id end
+            a.mother, a.motherId, a.babies = nil, nil, nil
+        end
+    end
+    local function pack(a)
+        quiet = true
+        local r = Pack.packAnimal(packer, a, { typeId = "SphereBasic" })
+        quiet = false
+        return r.ok and Json.decode(Json.encode(Store.read(r.capsuleId).animal))
+    end
+    local function release(s) return A.restore(s, spot, packer) end
+    local function pair(id) local mom = born(id); return mom, born(id + 1, mom) end
+    local function linked(id)
+        tick()
+        local mom, calf = world[id], world[id + 1]
+        return calf ~= nil and mom ~= nil and calf.mother == mom and #mom.babies == 1 and mom.babies[1] == calf
+    end
+    local function again(id) release(pack(world[id])); return linked(id) end -- the mother once more
+
+    local mom, calf = pair(100)
+    release(pack(mom))
+    check(linked(100) and #made == 1 and again(100), "只收母獸：外面的幼崽自己認回，放出母獸不用替身")
+    mom, calf = pair(200)
+    local s = pack(calf)
+    made = {}
+    local out = release(s)
+    check(s.modData[KEY] == 200 and out.id == 201 and out.mother == nil and out.attach == 200 and out.item == 0
+        and out.copiedAfter == 0 and #made == 2 and made[2].at == "0,0,0" and made[2].gone and world[200] == mom,
+        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身在 0,0,0 建、馬上移除，寫欄位之前就抄完")
+    check(linked(200) and again(200), "只收幼崽：接回；母獸再收放一次仍接著")
+    mom, calf = pair(300)
+    local sm, sc = pack(mom), pack(calf)
+    release(sm); release(sc)
+    check(linked(300) and again(300), "兩隻都收、先放母獸：接回；母獸再收放一次仍接著")
+    mom, calf = pair(400)
+    sm, sc = pack(mom), pack(calf)
+    release(sc)
+    tick()
+    local waiting = world[401].mother == nil
+    reload()
+    release(sm)
+    check(waiting and linked(400) and again(400), "兩隻都收、先放幼崽、存檔重開再放母獸：接回；母獸再收放一次仍接著")
+    mom, calf = pair(500)
+    sm = pack(mom)
+    reload()
+    sc = pack(world[501])
+    release(sc)
+    sc = pack(world[501]) -- caught again while it waits
+    release(sc); release(sm)
+    check(sm.modData[KEY] == nil and sc.modData[KEY] == 500 and linked(500),
+        "收母獸、存檔重開、收幼崽（讀不到母親）、放出後等媽媽時再收一次：靠留在幼崽身上的編號接回")
+    made = {}
+    release(pack(born(600)))
+    check(#made == 1 and world[600].attach == 0, "沒有母親的動物：不建替身、不等誰")
+    mom, calf = pair(700)
+    sc = pack(calf)
+    water = true
+    out = release(sc)
+    water = false
+    check(out.id == 701 and out.attach == 0 and world[701] == out, "0,0 是水的地圖：替身建不起來，幼崽照樣放出（沒有母親）")
+    mom, calf = pair(800)
+    dropWrites = true
+    local lost = pack(mom)
+    dropWrites = false
+    check(lost == false and calf.md[KEY] == nil and calf.mother == mom and not mom.gone, "紀錄寫不進去：母獸與幼崽都不動")
+    IsoAnimal, instanceItem = savedAnimal, savedItem
+end
+
 local function animals() -- 獨立函式：主程式的 local 已接近 200 個上限
     require "MinidoracatPackThrow/Pack"
     do -- an earlier case replaced Unpack.spawn for good: put the real one back (modules hold the M.Unpack table)
@@ -3663,6 +3800,8 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         function a:getHoursSurvived() return 960.5 end
         function a:getHealth() return o.health or 1 end
         function a:isBaby() return o.baby == true end
+        function a:getMother() end
+        function a:getBabies() end
         function a:isAlerted() return o.alerted ~= false end -- alerted unless a case says otherwise (no Unaware bonus)
         function a:getForwardDirectionX() return o.fx or 0 end
         function a:getForwardDirectionY() return o.fy or -1 end
@@ -3863,6 +4002,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     check(packFx and packFx.capsuleId == empty.id and packFx.x == 101,
         "收的煙霧帶用掉那顆的編號（丟出抓取時就是飛出去那顆，客戶端用它收掉飛行，不靠同一格）")
     wildCases(live, packer)
+    motherCases(live, packer)
 
     -- unpack by the existing claim / spawn / event path
     local capsule = packer.inv:AddItem(ground[1])
