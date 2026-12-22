@@ -528,7 +528,7 @@ function Store.settle(capsuleId)
     return true
 end
 
--- Settles every record that is due. Called every tick (Guard.lua).
+-- Settles the records that are due: one, and more while the tick has time (Store.spare). Called every tick (Guard.lua).
 function Store.settleDue(now)
     local due
     for id, at in pairs(pending) do
@@ -537,8 +537,10 @@ function Store.settleDue(now)
             due[#due + 1] = id
         end
     end
-    if not due then return end
-    for _, id in ipairs(due) do Store.settle(id) end
+    for i, id in ipairs(due or {}) do
+        if i > 1 and not Store.spare() then return end
+        Store.settle(id)
+    end
 end
 
 -- ---------------------------------------------------------------- unpack marks (ModData)

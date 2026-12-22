@@ -6912,12 +6912,12 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
             "30 秒一直滿載、12 筆交易寫不進去（試了 " .. tries .. " 次）：別顆的「最後看到」照樣寫了，最長 " .. longest .. " ms")
     end
 
-    do -- 三顆同時到期確認，又輪到一顆世界回溯的冷桶：不能疊在同一個 tick
+    do -- 六顆同時到期確認，又輪到一顆世界回溯的冷桶：不能都疊在同一個 tick
         quiet = true
         files = {}
         forget()
         local crowd = newPlayer("crowd", false)
-        for b = 130, 133 do
+        for b = 130, 136 do
             local rows = {}
             for k = 1, 19 do rows[k] = { idOf(b, k), rec(b == 130 and "UNPACKED" or "PACKED") } end
             if b > 130 then rows[1][2].settled = nil end
@@ -6926,17 +6926,44 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
         restart()
         online = {}
         run(20)
-        for b = 131, 133 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
+        for b = 131, 136 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
         capsuleOf(crowd, idOf(130, 1))
         nowMs = nowMs + Store.SETTLE_MS
         online = { crowd }
         longest = run(10)
         local settled = 0
-        for b = 131, 133 do if Store.read(idOf(b, 1)).settled then settled = settled + 1 end end
+        for b = 131, 136 do if Store.read(idOf(b, 1)).settled then settled = settled + 1 end end
         local judged = Store.read(idOf(130, 1)).history[2]
         quiet = false
-        check(settled == 3 and judged and judged.ev == "SUSPECT" and longest <= 100,
-            "三顆同時到期確認、又輪到一顆要判定的冷桶：都做完，最長的一個 tick " .. longest .. " ms")
+        check(settled == 6 and judged and judged.ev == "SUSPECT" and longest <= 100,
+            "六顆同時到期確認、又輪到一顆要判定的冷桶：1 秒內都做完，最長的一個 tick " .. longest .. " ms")
+    end
+
+    do -- 伺服器慢到 1.5 秒才一個 tick，每個 tick 又都有位置要寫（寫不進去、一直重排）：盤點照樣輪得到
+        quiet = true
+        files = {}
+        forget()
+        local slow, okWriter = newPlayer("slow", false), getFileWriter
+        put(140, { { idOf(140, 1), rec("UNPACKED") } })
+        put(141, { { idOf(141, 1), rec("PACKED") } })
+        restart()
+        online = {}
+        run(20)
+        capsuleOf(slow, idOf(140, 1))
+        online = { slow }
+        getFileWriter = function(path, ...)
+            if string.find(path, "b141", 1, true) then return nil end
+            return okWriter(path, ...)
+        end
+        for i = 1, 10 do
+            nowMs = nowMs + 1500
+            Store.seen(idOf(141, 1), { where = "ground", x = i, y = 1, z = 0 })
+            Guard.tick()
+        end
+        getFileWriter = okWriter
+        local h = Store.read(idOf(140, 1)).history
+        quiet = false
+        check(h[2] and h[2].ev == "SUSPECT", "慢到 1.5 秒一個 tick、每次都有位置要寫：盤點照樣輪得到")
     end
 
     do -- 狀態都已經知道的膠囊（剛被查過），第一次清點貨物也要分開做：清點不讀檔，但貨物多時一樣花時間
@@ -6951,8 +6978,10 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
             put(b, { { cap.id, rec("PACKED", { sealed = { thing.id }, seen = { t = nowMs, where = "player", by = "hauler", x = 1, y = 1, z = 0 } }) } })
         end
         restart()
-        for b = 1, 40 do Store.status(idOf(b, 1)) end
+        put(41, { { idOf(41, 1), rec("PACKED") } })
+        for b = 1, 41 do Store.status(idOf(b, 1)) end
         Store.tickDone()
+        Store.seen(idOf(41, 1), { where = "ground", x = 1, y = 1, z = 0 }) -- 清點用掉的 tick 不能再加寫這一筆
         online = {}
         nowMs = nowMs + Guard.PASS_MS
         online = { hauler }
@@ -6961,8 +6990,8 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
         longest = run(100)
         M.cargoItems = saved.cargoItems
         quiet = false
-        check(walked >= 40 and longest <= 100, "40 顆都查過狀態、每顆清點要 8 ms：清了 " .. walked .. " 次，最長的一個 tick "
-            .. longest .. " ms")
+        check(walked >= 40 and Store.read(idOf(41, 1)).seen and longest <= 30, "40 顆都查過狀態、每顆清點要 8 ms，還有一筆位置要寫：清了 "
+            .. walked .. " 次，最長的一個 tick " .. longest .. " ms")
     end
     online = { w.p }
 
@@ -7053,10 +7082,35 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     sendServerCommand = function(_, cmd, args) if cmd == "queryChanged" then told[#told + 1] = args.open end end
     local ext4 = M.Trade.escrow(cap, owner, "market", "L-3")
     local countOk = ext4 ~= nil and ext4.view.cargo == 0 and Store.read(id).history[2].ev == "CARGO_TAKEN"
+        and item.container == owner.inv
     Store.setState(id, Store.read(id), "RESTORED", owner)
     sendServerCommand = saved.send
     SandboxVars = nil
     local openOk = told[1] == true and told[#told] == false
+    files[Store.path(70, "b")] = nil
+    -- 補記剛好寫不進去：先不讓上架，不能讓買家看到舊的件數；下一次就成
+    SandboxVars = { MinidoracatPackThrow = { AllowCargoTakeOut = true } }
+    cap = forSale(rec("PACKED", { sealed = { item.id }, manifest = { ["Base.Pencil"] = 1 } }))
+    local opens = 0
+    getFileWriter = function(...) opens = opens + 1; if opens > 1 then return failing(...) end end
+    local ext5, why5 = M.Trade.escrow(cap, owner, "market", "L-4")
+    getFileWriter = failing
+    local ext6 = M.Trade.escrow(cap, owner, "market", "L-4")
+    local retryOk = ext5 == nil and why5.code == "OTHER" and ext6 ~= nil and ext6.view.cargo == 0
+    -- 盤點時補記寫不進去：下一次盤點就再試，不用等 30 秒
+    files[Store.path(70, "b")] = nil
+    cap = forSale(rec("PACKED", { sealed = { item.id }, manifest = { ["Base.Pencil"] = 1 } }))
+    getFileWriter = function() return nil end
+    guardPass(owner)
+    getFileWriter = failing
+    guardPass(owner)
+    local again1 = #Store.read(id).sealed == 0
+    -- 不能拿貨的伺服器：上架不會順手把賣家身上的東西搬進待售的膠囊（放回去是盤點的事，放回之後才重新驗貨）
+    SandboxVars = nil
+    files[Store.path(70, "b")] = nil
+    cap = forSale(rec("PACKED", { sealed = { item.id }, manifest = { ["Base.Pencil"] = 1 } }))
+    local ext7 = M.Trade.escrow(cap, owner, "market", "L-5")
+    local stillOk = ext7 ~= nil and item.container == owner.inv and #cap.inv.list == 0
     files[Store.path(70, "b")] = nil
     MinidoracatEconomy = savedEco
     local twice = {}
@@ -7082,6 +7136,8 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(relistOk, "修好之後照常上架：配件拆一次；排著的舊位置與往回跳的時鐘都蓋不掉「市場保管中」")
     check(unsoldOk, "上架時寫不進去：補寫的位置是賣家身上，不是「市場保管中」")
     check(countOk, "拿走貨物後立刻上架：先補記 CARGO_TAKEN，買家看到 0 件貨物")
+    check(retryOk and again1, "拿走貨物的補記寫不進去：先拒絕上架，下一次就成；盤點也是下一次就補記")
+    check(stillOk, "不能拿貨的伺服器：上架不會把賣家身上的東西搬進待售的膠囊")
     check(openOk, "紀錄改寫時告訴客戶端還能不能拿貨：拿走一件之後照樣可以，管理員補回之後不行")
 
     -- 排隊中的「最後看到」跟著先發生的寫入一起記

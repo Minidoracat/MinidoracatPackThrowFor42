@@ -358,8 +358,11 @@ function Trade.escrow(item, player, channel, ref)
     local ok, detail, vm = Trade.check(item, player)
     if not ok then return nil, detail end
     local eco, id = economy(), item:getID()
-    -- the listing counts cargo by the record: what left the capsule since the last pass goes into it first
-    if player then M.Guard.check(player, item, false) end
+    -- the listing counts cargo by the record: what was taken out since the last pass is dropped from it first
+    local st = Store.status(id)
+    if player and st and st.sealed and M.Rules.cargoOpen(st) and not M.Guard.sync(player, item, id, st.sealed) then
+        return nil, { code = "OTHER" }
+    end
     local snap = Store.read(id)
     if not snap then return nil, { code = "NO_RECORD" } end
     -- The capsule's own weight comes from its script: on a dedicated server this mod's items have no display name (the

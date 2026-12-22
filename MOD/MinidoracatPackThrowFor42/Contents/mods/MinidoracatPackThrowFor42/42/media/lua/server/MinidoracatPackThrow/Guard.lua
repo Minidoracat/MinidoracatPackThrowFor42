@@ -174,8 +174,8 @@ end
 
 -- Taking out is allowed: drop what left from the record. sealed keeps the ids still inside (any depth), manifest is
 -- counted again from the top level like Snapshot.capture; the history names what left (fullType when the player
--- carries it, "#id" when it went elsewhere).
-local function sync(player, capsule, capsuleId, sealed)
+-- carries it, "#id" when it went elsewhere). Moves nothing. Returns false when the record could not be written.
+function Guard.sync(player, capsule, capsuleId, sealed)
     local cargo = M.cargoItems(capsule)
     local here = idsIn(cargo, {})
     local kept, taken = {}, {}
@@ -188,15 +188,15 @@ local function sync(player, capsule, capsuleId, sealed)
             taken[name] = (taken[name] or 0) + 1
         end
     end
-    if #kept == #sealed then return end
+    if #kept == #sealed then return true end
     local snap = Store.read(capsuleId)
-    if not snap then return end
+    if not snap then return false end
     local manifest = {}
     for _, it in ipairs(cargo) do manifest[it:getFullType()] = (manifest[it:getFullType()] or 0) + 1 end
     local parts = {}
     for name, n in pairs(taken) do parts[#parts + 1] = name .. "*" .. n end
     snap.sealed, snap.manifest = kept, manifest
-    Store.event(capsuleId, snap, "CARGO_TAKEN", player, { items = table.concat(parts, ",") })
+    return Store.event(capsuleId, snap, "CARGO_TAKEN", player, { items = table.concat(parts, ",") }) == true
 end
 
 -- What moving cargo in or out changes, read without touching each item: how many items the capsule's container holds
@@ -237,8 +237,12 @@ function Guard.check(player, capsule, ground)
     if st.light or not st.sealed or #st.sealed == 0 then return end
     local sign, now, mark = fingerprint(capsule), getTimestampMs(), marks[capsuleId]
     if mark and mark.sign == sign and mark.sealed == #st.sealed and now - mark.walked < Guard.FULL_MS then return end
-    local keep = M.Rules.cargoOpen(st) and sync or lock
-    keep(player, capsule, capsuleId, st.sealed)
+    if not M.Rules.cargoOpen(st) then
+        lock(player, capsule, capsuleId, st.sealed)
+    elseif not Guard.sync(player, capsule, capsuleId, st.sealed) then
+        doubt[capsuleId] = pass
+        return
+    end
     local cur = Store.status(capsuleId) -- lock may have put cargo back, sync rewritten the record
     marks[capsuleId] = { sign = fingerprint(capsule), sealed = cur and cur.sealed and #cur.sealed or 0,
         walked = mark and now or now - math.abs(capsuleId) % Guard.FULL_MS }
@@ -357,7 +361,7 @@ end
 
 -- Does the pass's jobs in order while the tick has time, and in any case up to the first that works on a record file.
 -- Walking cargo is no record work but takes time as well: BUDGET_MS by the clock ends the turn too.
--- fresh: the pass was listed in this tick. Returns whether a record file was worked on.
+-- fresh: the pass was listed in this tick. Returns whether that was enough for this tick.
 local function runJobs(fresh)
     local start, before, player, there = getTimestampMs(), Store.spent(), nil, false
     while done < #jobs and (Store.spare() or Store.spent() == before) and getTimestampMs() - start < Store.BUDGET_MS do
@@ -374,10 +378,10 @@ local function runJobs(fresh)
         end
     end
     if done == #jobs then jobs, done = {}, 0 end
-    return Store.spent() > before
+    return Store.spent() > before or getTimestampMs() - start >= Store.BUDGET_MS
 end
 
-local nextPass, nextPrune, lastStep, full = 0, nil, 0, false
+local nextPass, nextPrune, lastStep, gave = 0, nil, 0, false
 
 local function work(now)
     local Index, Query = M.Index, M.Query -- loaded with the other server files, after this one
@@ -389,9 +393,6 @@ local function work(now)
     end
     Store.settleDue(now)
     if Query then Query.drain() end -- first: somebody is looking at these capsules
-    -- capsules settling together fill a tick on their own: the rest waits for the next tick, never for two in a row
-    full = not full and Store.spent() >= 2 * Store.BUDGET_MS
-    if full then return end
     local fresh = #jobs == 0 and now >= nextPass
     if fresh then
         local held, complete
@@ -405,8 +406,10 @@ local function work(now)
         end
     end
     local since = now < lastStep and Guard.STARVE_MS or now - lastStep
-    -- jobs that work on a file in every tick never leave time for a sighting: once in STARVE_MS it takes their place
-    if since >= Guard.STARVE_MS and Store.writeSighting() then
+    -- jobs that work on a file in every tick never leave time for a sighting: once in STARVE_MS it takes their place,
+    -- never in two ticks in a row (a server may be slower than one tick in STARVE_MS)
+    gave = not gave and since >= Guard.STARVE_MS and Store.writeSighting()
+    if gave then
         lastStep = now
         return
     end
