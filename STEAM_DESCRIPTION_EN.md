@@ -2,7 +2,7 @@
 Animals go into Pal Spheres, and the one you release is the one you caught.
 
 [img]https://images.steamusercontent.com/ugc/17890739853478469853/4DFF6B809B981A4917F8C4C9317A93D915DE7F43/[/img]
-[i]Throw the capsule, it lands in a puff of smoke, and there's your vehicle.[/i] ▶ [url=https://youtu.be/pjXA6gT_hfs]Watch the trailer[/url]
+[i]Throw the capsule, it lands in a puff of smoke, and there's your vehicle.[/i] ▶ [url=https://youtu.be/pjXA6gT_hfs]Watch the trailer[/url] | [url=https://youtu.be/2I7lWow8HbY]한국어[/url] | [url=https://youtu.be/0kBrYTKt32M]Español[/url]
 
 Required: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3789836701]Minidoracat UI Library[/url] | Single player and multiplayer | Can be added mid-save
 ⚠️ [b]Before you remove this mod, take every vehicle out of its capsule and every animal out of its Pal Sphere[/b], or they disappear with it.
