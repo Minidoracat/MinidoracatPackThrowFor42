@@ -56,11 +56,12 @@ local function store(reply)
 end
 
 -- Forgets a summary (the server wrote that snapshot). Also called directly in SP (server/Query.lua listener). The
--- name it held stays known: what a packed capsule holds never changes.
-function Info.drop(id)
+-- name it held stays known: what a packed capsule holds never changes. open: its cargo may still be taken out.
+function Info.drop(id, open)
     id = tonumber(id)
     if not id then return end
     cache[id], asked[id] = nil, nil
+    if not open and M.CargoLock then M.CargoLock.close(id) end
     notify(id)
 end
 M.QueryChanged = Info.drop
@@ -150,7 +151,7 @@ Events.OnServerCommand.Add(function(module, command, args)
             if type(r) == "table" then store(r) end
         end
     elseif command == "queryChanged" then
-        Info.drop(args.id)
+        Info.drop(args.id, args.open)
     end
 end)
 

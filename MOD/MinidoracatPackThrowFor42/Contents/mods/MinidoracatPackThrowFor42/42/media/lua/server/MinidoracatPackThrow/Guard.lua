@@ -16,9 +16,8 @@
 --   * Record retention (Index.prune) right after start, then every PRUNE_MS: one bucket in the very tick a pass was
 --     listed, and never a record whose capsule that pass met. A stale record nobody has judged yet may be the only copy.
 --   * Record files are read and written on the server's one thread, so this is spread: a pass is a list of jobs, one per
---     player and capsule, done in order over as many ticks as their record work needs (Store.spare); the next pass is
---     listed when the list is empty. A player joining with 63 capsules in 53 record files used to stop the server for
---     2-3 s.
+--     player and capsule, done in order over as many ticks as they need (Store.spare); the next pass is listed when the
+--     list is empty. A player joining with 63 capsules in 53 record files used to stop the server for 2-3 s.
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
 require "MinidoracatPackThrow/Rules"
@@ -53,9 +52,10 @@ local function listing(capsule)
 end
 
 local jobs, done = {}, 0 -- the pass being done: { id, player, capsule, ground } in order, and how many are done
--- capsuleId -> true: a capsule whose check failed, or whose SUSPECT could not be written. Every pass asks again, wherever
+-- capsuleId -> the pass in which its check failed or its record could not be written. The next pass asks again, wherever
 -- the capsule is by then, and retention leaves its record alone.
-local doubt = {}
+local doubt, pass = {}, 0
+Guard.doubt = doubt
 
 -- Puts an empty capsule of the same type where `capsule` is (same container, or the same square) and deletes it with
 -- its cargo.
@@ -96,7 +96,7 @@ local function secondCopy(player, capsuleId, snap)
         Store.mark(capsuleId)
         return true
     end
-    if not Store.suspect(capsuleId, snap, player) then doubt[capsuleId] = true end
+    if not Store.suspect(capsuleId, snap, player) then doubt[capsuleId] = pass end
     return false
 end
 
@@ -229,8 +229,11 @@ function Guard.check(player, capsule, ground)
         if snap and Store.isStale(snap) then Guard.stale(player, capsule, capsuleId, snap, "scan") end
         return
     end
-    -- unwritten, or a claim waiting on VM: retried next pass
-    if M.Trade and not M.Trade.landed(capsule, player, ground and "ground" or "inv") then return end
+    if M.Trade then
+        local ended, why = M.Trade.landed(capsule, player, ground and "ground" or "inv")
+        if why == "WRITE_FAILED" then doubt[capsuleId] = pass end
+        if not ended then return end -- unwritten, or a claim waiting on VM: retried next pass
+    end
     if st.light or not st.sealed or #st.sealed == 0 then return end
     local sign, now, mark = fingerprint(capsule), getTimestampMs(), marks[capsuleId]
     if mark and mark.sign == sign and mark.sealed == #st.sealed and now - mark.walked < Guard.FULL_MS then return end
@@ -276,8 +279,13 @@ end
 local function met(job)
     local player, capsule = job.player, job.capsule
     if job.ground then
-        local sq = capsule:getWorldItem() and capsule:getWorldItem():getSquare()
-        return sq and { where = "ground", x = sq:getX(), y = sq:getY(), z = sq:getZ() }
+        -- a capsule deleted from the map, or whose chunk was unloaded, keeps both links (IsoChunk.java:3282-3298 leaves
+        -- even the old square's list): it is there when it lies on the square loaded at that place now
+        local wo = capsule:getWorldItem()
+        local sq = wo and wo:getSquare()
+        if not sq or wo:getWorldObjectIndex() < 0 then return nil end
+        local at = { where = "ground", x = sq:getX(), y = sq:getY(), z = sq:getZ() }
+        return getCell():getGridSquare(at.x, at.y, at.z) == sq and at or nil
     end
     local inv, c = player:getInventory(), capsule:getContainer()
     while c and c ~= inv do
@@ -290,9 +298,11 @@ end
 
 -- Checks the job's capsule and notes its sighting (where the admin panel's "go to the last sighting" leads). When it
 -- moved on, or its player left (`there` = false), before its turn came, the record alone is judged: nobody else may look
--- at that capsule before retention does.
+-- at that capsule before retention does. A record that failed in this pass is left for the next one: a capsule on the
+-- ground has a job for each player around it.
 function Guard.run(job, there)
     local id = job.id
+    if doubt[id] == pass then return end
     doubt[id] = nil
     if there and met(job) then
         Guard.check(job.player, job.capsule, job.ground)
@@ -327,6 +337,7 @@ end
 -- The next pass: its jobs, the ids it met (retention leaves those records alone), and whether every player was searched.
 local function listPass()
     local list, held, complete = {}, {}, true
+    pass = pass + 1
     for _, p in ipairs(players()) do
         local ok, err = pcall(Guard.jobs, p, list)
         if not ok then
@@ -345,10 +356,11 @@ local function listPass()
 end
 
 -- Does the pass's jobs in order while the tick has time, and in any case up to the first that works on a record file.
+-- Walking cargo is no record work but takes time as well: BUDGET_MS by the clock ends the turn too.
 -- fresh: the pass was listed in this tick. Returns whether a record file was worked on.
 local function runJobs(fresh)
-    local before, player, there = Store.spent(), nil, false
-    while done < #jobs and (Store.spare() or Store.spent() == before) do
+    local start, before, player, there = getTimestampMs(), Store.spent(), nil, false
+    while done < #jobs and (Store.spare() or Store.spent() == before) and getTimestampMs() - start < Store.BUDGET_MS do
         done = done + 1
         local job = jobs[done]
         if job.player ~= player then
@@ -357,7 +369,7 @@ local function runJobs(fresh)
         end
         local ok, err = pcall(Guard.run, job, there)
         if not ok then
-            doubt[job.id] = true
+            doubt[job.id] = pass
             M.log("guard check of capsule " .. tostring(job.id) .. " failed: " .. tostring(err))
         end
     end
@@ -365,7 +377,7 @@ local function runJobs(fresh)
     return Store.spent() > before
 end
 
-local nextPass, nextPrune, lastStep = 0, nil, 0
+local nextPass, nextPrune, lastStep, full = 0, nil, 0, false
 
 local function work(now)
     local Index, Query = M.Index, M.Query -- loaded with the other server files, after this one
@@ -377,6 +389,9 @@ local function work(now)
     end
     Store.settleDue(now)
     if Query then Query.drain() end -- first: somebody is looking at these capsules
+    -- capsules settling together fill a tick on their own: the rest waits for the next tick, never for two in a row
+    full = not full and Store.spent() >= 2 * Store.BUDGET_MS
+    if full then return end
     local fresh = #jobs == 0 and now >= nextPass
     if fresh then
         local held, complete
@@ -389,10 +404,14 @@ local function work(now)
             return -- one bucket is enough for a tick: the jobs start in the next
         end
     end
-    if runJobs(fresh) then return end
-    if now < lastStep or now - lastStep >= (Store.spare() and Guard.STEP_MS or Guard.STARVE_MS) then
-        if Store.writeSighting() then lastStep = now end
+    local since = now < lastStep and Guard.STARVE_MS or now - lastStep
+    -- jobs that work on a file in every tick never leave time for a sighting: once in STARVE_MS it takes their place
+    if since >= Guard.STARVE_MS and Store.writeSighting() then
+        lastStep = now
+        return
     end
+    if runJobs(fresh) or since < Guard.STEP_MS or not Store.spare() then return end
+    if Store.writeSighting() then lastStep = now end
 end
 
 function Guard.tick()

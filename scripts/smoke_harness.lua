@@ -224,7 +224,9 @@ local function newPlayer(name, admin)
 end
 -- 一位玩家的整次盤點，當場做完（正式碼把同一串工作分到各 tick：Guard.tick）
 function guardPass(p)
-    for _, job in ipairs(MinidoracatPackThrow.Guard.jobs(p, {})) do MinidoracatPackThrow.Guard.run(job, true) end
+    local G = MinidoracatPackThrow.Guard
+    for _, job in ipairs(G.jobs(p, {})) do G.run(job, true) end
+    for id in pairs(G.doubt) do G.doubt[id] = -1 end -- 這次盤點失敗的，下一次盤點再試
 end
 -- 假世界：已載入的車（sqlId）與已載入的格子
 local loadedCars, loadedSquares = {}, {}
@@ -2929,7 +2931,8 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     fresh = trade(cap, seller, buyer)
     local savedCell = getCell
     local floor = { getX = function() return 100 end, getY = function() return 200 end, getZ = function() return 0 end }
-    local onFloor = { getItem = function() return fresh end, getSquare = function() return floor end }
+    local onFloor = { getItem = function() return fresh end, getSquare = function() return floor end,
+        getWorldObjectIndex = function() return 0 end }
     function floor:getWorldObjects() return javaList({ onFloor }) end
     function fresh:getWorldItem() return self.container == nil and onFloor or nil end
     getCell = function()
@@ -5407,6 +5410,19 @@ local function shellCases() -- 獨立函式：主程式的 local 已接近 200 �
     check(#page.removed == 3 and page.removed[1] == light.inv and page.removed[2] == sphere.inv
         and page.removed[3] == bare.inv and #page.buttonPool == 3,
         "不列：貨物在貨物倉的膠囊、帕魯球、車上沒有貨物的膠囊；按鈕從容器欄拿掉、放回按鈕池")
+    -- 拿貨的許可：連續拿貨時紀錄一直改寫、摘要還在重問，不能中斷；改寫後不能再拿（管理員補回）就立刻關上
+    local savedInfo, vars, answer = M.Info, SandboxVars, { ok = true, state = "PACKED", settled = true }
+    SandboxVars = { MinidoracatPackThrow = { AllowCargoTakeOut = true } }
+    loadfile(MEDIA .. "/client/MinidoracatPackThrow/Info.lua")()
+    M.Info.get = function() return answer end
+    local granted = M.CargoLock.open(heavy.inv)
+    answer = nil
+    M.Info.drop(heavy:getID(), true)
+    local going = M.CargoLock.open(heavy.inv)
+    M.Info.drop(heavy:getID(), false)
+    local closed = not M.CargoLock.open(heavy.inv)
+    M.Info, SandboxVars = savedInfo, vars
+    check(granted and going and closed, "可以拿貨的膠囊：拿到一半重問摘要不中斷；紀錄改成不能拿就立刻擋下，不等新的摘要")
     Events, ISInventoryTransferAction, ISInventoryPaneContextMenu = saved.Events, saved.xfer, saved.menu
     for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
 end
@@ -6603,7 +6619,7 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
         return writer(path, ...)
     end
     Store.read(idOf(104, 1)) -- 發現桶壞了：另一顆從來沒讀過
-    run(100, function() Store.spend(nowMs - Store.BUDGET_MS) end)
+    run(100, function() Store.spend(nowMs - 2 * Store.BUDGET_MS) end)
     getFileWriter = writer
     local pruned = 0
     for b = 100, 102 do if Store.peek(idOf(b, 1)) == nil then pruned = pruned + 1 end end
@@ -6757,7 +6773,8 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     local lying, okWriter, attempts, most = instanceItem(M.TYPES[1].loaded), getFileWriter, 0, 0
     lying.id = idOf(30, 1)
     local under = { getX = function() return 100 end, getY = function() return 200 end, getZ = function() return 0 end }
-    local onFloor = { getItem = function() return lying end, getSquare = function() return under end }
+    local onFloor = { getItem = function() return lying end, getSquare = function() return under end,
+        getWorldObjectIndex = function() return 0 end }
     function under:getWorldObjects() return javaList({ onFloor }) end
     function lying:getWorldItem() return onFloor end
     local square = loadedSquares["100,200"]
@@ -6774,9 +6791,9 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     end
     getFileWriter, loadedSquares["100,200"] = okWriter, square
     quiet = false
-    check(attempts > 0 and most <= 2 and longest <= 100 and Store.peek(idOf(32, 1)) == nil,
-        "收不了尾的交易旁站五個人：一個 tick 最多試 " .. most .. " 次，最長 " .. longest .. " ms，別桶的過期紀錄照樣清掉")
-    quiet = true
+    check(attempts >= 10 and attempts <= 26 and most <= 2 and longest <= 100 and Store.peek(idOf(32, 1)) == nil,
+        "收不了尾的交易旁站五個人：6 秒兩筆一共試 " .. attempts .. " 次（每次盤點各試一次收尾、一次位置，不隨人數增加），一個 tick 最多 "
+        .. most .. " 次，最長 " .. longest .. " ms，別桶的過期紀錄照樣清掉")
 
     -- 清理一桶一桶進行時有人連入：他身上的唯一一份不能在下一次盤點之前被清掉
     quiet = true
@@ -6802,6 +6819,151 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     quiet = false
     check(#kept > 0 and #kept < 60 and lost == 0, "清理到一半（已清 " .. (60 - #kept) .. " 桶）有人帶著 " .. #kept
         .. " 顆連入：被清掉或沒記 SUSPECT 的 " .. lost .. " 筆")
+
+    do -- 上一份清單還沒做完時有人連入、問到膠囊的內容，下一次盤點之前就把它收起來離線：清理要等判定過
+        quiet = true
+        nowMs = nowMs + 2 * Guard.PRUNE_MS
+        w = world(1)[1]
+        for b = 200, 203 do put(b, { { idOf(b, 1), rec("UNPACKED", ended) } }) end
+        restart()
+        online = { w.p }
+        run(3) -- 列好清單、清掉第一桶
+        local visitor, told, mine = newPlayer("visitor", false), nil, nil
+        for b = 200, 203 do mine = Store.peek(idOf(b, 1)) and idOf(b, 1) or mine end
+        local only = capsuleOf(visitor, mine)
+        online = { w.p, visitor }
+        sendServerCommand = function(to, _, _, args) if to == visitor then told = args.items[1] end end
+        Query.ask(visitor, { only.id })
+        Query.drain()
+        sendServerCommand = saved.send
+        visitor.inv:Remove(only)
+        online = { w.p }
+        run(400)
+        local r, others = Store.read(only.id), 0
+        for b = 200, 203 do if b ~= mine % 256 and Store.peek(idOf(b, 1)) then others = others + 1 end end
+        quiet = false
+        check(told and told.ok and r and r.settled ~= true and r.history[2].ev == "SUSPECT" and others == 0,
+            "兩次盤點之間連入、問完就收起來離線：唯一一份沒被清掉、補記 SUSPECT，別桶的過期紀錄照樣清掉")
+    end
+
+    do -- 地上的膠囊排著隊時從地圖上消失（被刪掉，或那塊地圖卸載）：物品上的舊連結還在，不能搬貨物、換空膠囊、記位置
+        quiet = true
+        files = {}
+        forget()
+        local scout, mine, index = newPlayer("scout", false), instanceItem("Base.Pencil"), 0
+        scout.inv:AddItem(mine)
+        local lost, spot, at = instanceItem(M.TYPES[1].loaded), nil, loadedSquares["100,200"]
+        spot = { getX = function() return 100 end, getY = function() return 200 end, getZ = function() return 0 end }
+        local wo = { getItem = function() return lost end, getSquare = function() return spot end,
+            getWorldObjectIndex = function() return index end }
+        local made = 0
+        function spot:getWorldObjects() return javaList({ wo }) end
+        function spot:transmitRemoveItemFromSquare() end
+        function spot:AddWorldInventoryItem() made = made + 1 end
+        function lost:getWorldItem() return wo end
+        function lost:setWorldItem() end
+        local held = true
+        for i, state in ipairs({ "PACKED", "UNPACKED" }) do
+            for k, gone in ipairs({ "刪掉", "卸載" }) do
+                lost.id = idOf(39 + i, k)
+                Store.write(lost.id, rec(state, { sealed = { mine.id } }))
+                index, loadedSquares["100,200"] = 0, spot
+                local job = Guard.jobs(scout, {})[1]
+                if gone == "刪掉" then index = -1 else loadedSquares["100,200"] = nil end
+                Guard.run(job, true)
+                local s = Store.read(lost.id)
+                held = held and job.id == lost.id and mine.container == scout.inv and made == 0 and not Store.writeSighting()
+                    and (state == "PACKED" and #s.history == 1 or state == "UNPACKED" and s.history[2].ev == "SUSPECT")
+            end
+        end
+        lost.id = idOf(45, 1)
+        Store.write(lost.id, rec("PACKED", { sealed = { mine.id } }))
+        index, loadedSquares["100,200"] = 0, spot
+        Guard.run(Guard.jobs(scout, {})[1], true)
+        loadedSquares["100,200"] = at
+        quiet = false
+        check(held and mine.container == lost.inv and Store.writeSighting(),
+            "排著隊時地上的膠囊被刪掉、地圖卸載：不搬貨物、不生空膠囊、不記位置，過期紀錄照樣判定；還在地上的照常放回貨物")
+        files = {}
+        forget()
+    end
+
+    do -- 每個 tick 都滿載、身上 12 顆的交易一直寫不進去：別顆的「最後看到」照樣輪得到
+        quiet = true
+        local busy, okWriter = newPlayer("busy", false), getFileWriter
+        for b = 150, 161 do
+            put(b, { { idOf(b, 1), rec("PACKED", { escrow = { active = true, last = {} } }) } })
+            capsuleOf(busy, idOf(b, 1))
+        end
+        put(170, { { idOf(170, 1), rec("PACKED") } })
+        capsuleOf(busy, idOf(170, 1))
+        restart()
+        online = { busy }
+        local tries = 0
+        getFileWriter = function(path, ...)
+            if string.find(path, "b1[56]%d") then tries, nowMs = tries + 1, nowMs + WRITE; return nil end
+            return okWriter(path, ...)
+        end
+        longest = run(300, function() Store.spend(nowMs - Store.BUDGET_MS) end)
+        getFileWriter = okWriter
+        local at = Store.read(idOf(170, 1)).seen
+        quiet = false
+        check(tries >= 12 and at and at.by == "busy" and longest <= 100,
+            "30 秒一直滿載、12 筆交易寫不進去（試了 " .. tries .. " 次）：別顆的「最後看到」照樣寫了，最長 " .. longest .. " ms")
+    end
+
+    do -- 三顆同時到期確認，又輪到一顆世界回溯的冷桶：不能疊在同一個 tick
+        quiet = true
+        files = {}
+        forget()
+        local crowd = newPlayer("crowd", false)
+        for b = 130, 133 do
+            local rows = {}
+            for k = 1, 19 do rows[k] = { idOf(b, k), rec(b == 130 and "UNPACKED" or "PACKED") } end
+            if b > 130 then rows[1][2].settled = nil end
+            put(b, rows)
+        end
+        restart()
+        online = {}
+        run(20)
+        for b = 131, 133 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
+        capsuleOf(crowd, idOf(130, 1))
+        nowMs = nowMs + Store.SETTLE_MS
+        online = { crowd }
+        longest = run(10)
+        local settled = 0
+        for b = 131, 133 do if Store.read(idOf(b, 1)).settled then settled = settled + 1 end end
+        local judged = Store.read(idOf(130, 1)).history[2]
+        quiet = false
+        check(settled == 3 and judged and judged.ev == "SUSPECT" and longest <= 100,
+            "三顆同時到期確認、又輪到一顆要判定的冷桶：都做完，最長的一個 tick " .. longest .. " ms")
+    end
+
+    do -- 狀態都已經知道的膠囊（剛被查過），第一次清點貨物也要分開做：清點不讀檔，但貨物多時一樣花時間
+        quiet = true
+        files = {}
+        forget()
+        local hauler = newPlayer("hauler", false)
+        for b = 1, 40 do
+            local cap = capsuleOf(hauler, idOf(b, 1))
+            local thing = instanceItem("Base.Pencil")
+            cap.inv:AddItem(thing)
+            put(b, { { cap.id, rec("PACKED", { sealed = { thing.id }, seen = { t = nowMs, where = "player", by = "hauler", x = 1, y = 1, z = 0 } }) } })
+        end
+        restart()
+        for b = 1, 40 do Store.status(idOf(b, 1)) end
+        Store.tickDone()
+        online = {}
+        nowMs = nowMs + Guard.PASS_MS
+        online = { hauler }
+        local walked = 0
+        M.cargoItems = function(c) walked, nowMs = walked + 1, nowMs + 8; return saved.cargoItems(c) end
+        longest = run(100)
+        M.cargoItems = saved.cargoItems
+        quiet = false
+        check(walked >= 40 and longest <= 100, "40 顆都查過狀態、每顆清點要 8 ms：清了 " .. walked .. " 次，最長的一個 tick "
+            .. longest .. " ms")
+    end
     online = { w.p }
 
     -- 同桶別人的紀錄壞掉（檔頭與筆數都完整，索引看不出來）：自己那筆還看得到，但不能憑它搬、刪、改寫任何東西
@@ -6866,6 +7028,36 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     local relistOk = ext2 ~= nil and detached == 1 and kept2.escrow.active and kept2.seen.where == "economy"
         and not Store.writeSighting()
     files[Store.path(70, "b")] = nil
+    -- 上架時剛好寫不進去、賣家接著離線：之後補寫的位置不能是「市場保管中」
+    local function forSale(mine)
+        local c = damaged(mine)
+        function c:getScriptItem() return { getActualWeight = function() return 0.5 end } end
+        function c:getContentsWeight() return 1 end
+        files[Store.path(70, "a")] = good
+        forget()
+        return c
+    end
+    local failing = getFileWriter
+    cap = forSale(rec("PACKED"))
+    getFileWriter = function() return nil end
+    local ext3 = M.Trade.escrow(cap, owner, "market", "L-2")
+    getFileWriter = failing
+    while Store.writeSighting() do end
+    local stayed = Store.read(id)
+    local unsoldOk = ext3 == nil and stayed.seen and stayed.seen.where == "player" and stayed.seen.by == "owner"
+    files[Store.path(70, "b")] = nil
+    -- 拿走貨物之後、下一次盤點之前就上架：買家看到的件數是膠囊裡真正有的
+    SandboxVars = { MinidoracatPackThrow = { AllowCargoTakeOut = true } }
+    cap = forSale(rec("PACKED", { sealed = { item.id }, manifest = { ["Base.Pencil"] = 1 } }))
+    local told = {}
+    sendServerCommand = function(_, cmd, args) if cmd == "queryChanged" then told[#told + 1] = args.open end end
+    local ext4 = M.Trade.escrow(cap, owner, "market", "L-3")
+    local countOk = ext4 ~= nil and ext4.view.cargo == 0 and Store.read(id).history[2].ev == "CARGO_TAKEN"
+    Store.setState(id, Store.read(id), "RESTORED", owner)
+    sendServerCommand = saved.send
+    SandboxVars = nil
+    local openOk = told[1] == true and told[#told] == false
+    files[Store.path(70, "b")] = nil
     MinidoracatEconomy = savedEco
     local twice = {}
     for i, pair in ipairs({ { "PACKED", "VOID" }, { "VOID", "PACKED" } }) do
@@ -6888,6 +7080,9 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(claimOk and staleOk and seenOk, "壞桶：不能展開、過期副本不換成空膠囊、「最後看到」不寫")
     check(escrowOk, "壞桶：市場清單列得出來，上架被拒（NO_RECORD），不拆配件、貨物與檔案不動")
     check(relistOk, "修好之後照常上架：配件拆一次；排著的舊位置與往回跳的時鐘都蓋不掉「市場保管中」")
+    check(unsoldOk, "上架時寫不進去：補寫的位置是賣家身上，不是「市場保管中」")
+    check(countOk, "拿走貨物後立刻上架：先補記 CARGO_TAKEN，買家看到 0 件貨物")
+    check(openOk, "紀錄改寫時告訴客戶端還能不能拿貨：拿走一件之後照樣可以，管理員補回之後不行")
 
     -- 排隊中的「最後看到」跟著先發生的寫入一起記
     quiet = true
@@ -6962,6 +7157,21 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     Query.ask(again, { ask[2] })
     for _ = 1, 5 do Store.tickDone(); Query.drain() end
     local fresh = #out == 1 and #out[1] == 1 and out[1][1].id == ask[2]
+    -- 同名重連後的第一個請求沒有任何編號：不能卡住之後的查詢
+    Store.spend(nowMs - 1000)
+    Query.ask(again, ask)
+    again = newPlayer("me", false)
+    for k = 1, 5 do again.inv:AddItem(mine[k]) end
+    online = { again }
+    sendServerCommand = function(to, _, cmd, args) if to == again and cmd == "query" then out[#out + 1] = args.items end end
+    out = {}
+    Query.ask(again, { "bad" })
+    Store.tickDone()
+    Query.drain()
+    local silent = #out == 0
+    Query.ask(again, { ask[3] })
+    Query.drain()
+    local unstuck = silent and #out == 1 and out[1][1].id == ask[3] and out[1][1].ok
     -- PvP 登出冷卻：連線已經沒了，角色還在世界上。原版 checkPermissions 查不到連線就回 true，不能因此變成管理員
     out = {}
     local savedPerm = checkPermissions
@@ -6977,6 +7187,7 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(held == 0 and #got == 5 and far == "FAR", "額度用完先不回、之後補送；同一顆只回一次；排隊時移走的回 FAR")
     check(not ghost and back, "排著查詢就斷線：不回、不記「最後看到」；同名重連只回新問的那顆")
     check(fresh, "舊角色的查詢一次都還沒處理就同名重連：只回新角色問的那顆")
+    check(unstuck, "同名重連後先送一個空的請求：不回覆、不出錯，下一個照常回")
     check(denied, "連線剛斷、角色還在：不會被當成管理員查到遠處的膠囊")
 
     files, getOnlinePlayers, getFileReader, getFileWriter = saved.files, saved.online, saved.reader, saved.writer

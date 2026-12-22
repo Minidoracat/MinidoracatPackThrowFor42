@@ -29,8 +29,10 @@ end
 local function takeOut() return M.Rules.sandbox().AllowCargoTakeOut == true end
 
 -- capsuleId -> may its cargo leave, from the last answer. Kept while Info asks again after the server rewrote the
--- record (every take does), so a loot-all queue is not cut off halfway.
+-- record (every take does), so a loot-all queue is not cut off halfway; a write that ends it closes it (Info.drop).
 local open = {}
+
+function CargoLock.close(capsuleId) open[capsuleId] = nil end
 
 -- True when every loaded capsule around `container` lets its cargo out. Closed until the first answer arrives.
 function CargoLock.open(container)

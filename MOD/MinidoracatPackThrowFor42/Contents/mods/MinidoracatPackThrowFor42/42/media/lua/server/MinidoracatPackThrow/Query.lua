@@ -6,6 +6,7 @@
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
 require "MinidoracatPackThrow/Animal"
+require "MinidoracatPackThrow/Rules"
 require "MinidoracatPackThrow/Store"
 local M = MinidoracatPackThrow
 local Store = M.Store
@@ -101,7 +102,11 @@ local function answer(player, id)
     if not at and not M.isAdmin(player) then return { ok = false, id = id, why = "FAR" } end
     local snap, why = Store.peek(id)
     if not snap then return { ok = false, id = id, why = why } end
-    if at then Store.seen(id, at) end
+    if at then
+        Store.seen(id, at)
+        -- it may be put away before the next pass lists it: retention has to wait until the record was judged
+        if Store.isStale(snap) then M.Guard.doubt[id] = M.Guard.doubt[id] or 0 end
+    end
     return Query.summary(id, snap, breeding(player))
 end
 
@@ -143,7 +148,7 @@ function Query.drain()
     local replies, n = {}, 0
     while #turn > 0 and n < Query.MAX_IDS and Store.spare() do
         local a = table.remove(turn, 1)
-        if not M.isOnline(a.player) then
+        if #a.ids == 0 or not M.isOnline(a.player) then -- no ids: back under the same name, asking for nothing
             a.ids = {}
         else
             n = n + 1
@@ -180,14 +185,16 @@ Events.OnClientCommand.Add(function(module, command, player, args)
 end)
 
 -- A written record changed what clients may have cached (state, settled). Quiet writes (a sighting) change nothing
--- they show. SP has no clients to tell: the client cache there is cleared by the same listener through
+-- they show. `open` says whether cargo may be taken out now: the new summary can take a while, and a client goes by the
+-- old one until then. SP has no clients to tell: the client cache there is cleared by the same listener through
 -- M.QueryChanged (client Info.lua).
-Store.listeners[#Store.listeners + 1] = function(capsuleId, _, written, quiet)
+Store.listeners[#Store.listeners + 1] = function(capsuleId, snap, written, quiet)
     if not written or quiet then return end
+    local open = M.Rules.cargoOpen(snap)
     if isServer() then
-        sendServerCommand(M.MODULE, "queryChanged", { id = capsuleId })
+        sendServerCommand(M.MODULE, "queryChanged", { id = capsuleId, open = open })
     elseif M.QueryChanged then
-        M.QueryChanged(capsuleId)
+        M.QueryChanged(capsuleId, open)
     end
 end
 

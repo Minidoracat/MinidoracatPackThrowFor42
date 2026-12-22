@@ -358,6 +358,8 @@ function Trade.escrow(item, player, channel, ref)
     local ok, detail, vm = Trade.check(item, player)
     if not ok then return nil, detail end
     local eco, id = economy(), item:getID()
+    -- the listing counts cargo by the record: what left the capsule since the last pass goes into it first
+    if player then M.Guard.check(player, item, false) end
     local snap = Store.read(id)
     if not snap then return nil, { code = "NO_RECORD" } end
     -- The capsule's own weight comes from its script: on a dedicated server this mod's items have no display name (the
@@ -382,6 +384,8 @@ function Trade.escrow(item, player, channel, ref)
         vm = vm or nil }
     Store.seen(id, { where = "economy", by = by }) -- written along with the event
     if not Store.event(id, snap, "ESCROW", player, { why = tostring(channel) .. " " .. tostring(ref) }) then
+        local at = player and M.Query.near(player, id)
+        if at then Store.seen(id, at) end -- not in the market after all
         if moved > 0 then M.Snapshot.storeCargo(item) end
         return nil, { code = "OTHER" }
     end
