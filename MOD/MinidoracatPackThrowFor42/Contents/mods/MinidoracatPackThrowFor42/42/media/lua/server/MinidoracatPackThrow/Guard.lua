@@ -382,7 +382,7 @@ local function runJobs(fresh)
     return Store.spent() > before or getTimestampMs() - start >= Store.BUDGET_MS
 end
 
--- gave: the last tick's work was no job though there was no time for one as well. This tick is the jobs' turn.
+-- gave: the last tick's work was no job though there was no time for one as well. This tick is the pass's turn.
 local nextPass, nextPrune, lastStep, gave = 0, nil, 0, false
 
 local function work(now)
@@ -393,9 +393,10 @@ local function work(now)
         local ok, err = pcall(function() if Index then Index.load() end end)
         if not ok then M.log("index load failed: " .. tostring(err)) end
     end
-    -- commands may have used up this tick already: then a record that is due and a job take turns, one a tick
-    local busy = not Store.spare()
-    if not (busy and gave) and Store.settleDue(now) and busy then
+    -- commands may have used up this tick already: then a record that is due and the pass take turns, one a tick
+    local busy, passTurn = not Store.spare(), gave
+    gave = false
+    if not (busy and passTurn) and Store.settleDue(now) and busy then
         gave = true
         return
     end
@@ -415,9 +416,8 @@ local function work(now)
     local since = now < lastStep and Guard.STARVE_MS or now - lastStep
     -- jobs that work on a file in every tick never leave time for a sighting: once in STARVE_MS it takes their place,
     -- never in two ticks in a row (a server may be slower than one tick in STARVE_MS)
-    gave = not gave and since >= Guard.STARVE_MS and Store.writeSighting()
-    if gave then
-        lastStep = now
+    if not passTurn and since >= Guard.STARVE_MS and Store.writeSighting() then
+        lastStep, gave = now, true
         return
     end
     if runJobs(fresh) or since < Guard.STEP_MS or not Store.spare() then return end

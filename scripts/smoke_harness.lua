@@ -6972,6 +6972,32 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
             "連著 8 個 tick 都有人重寫一個冷桶：兩筆到期確認與一顆要判定的膠囊照樣做完，最長的一個 tick " .. longest .. " ms")
     end
 
+    do -- 1.5 秒一個 tick、指令每次都用完額度，又有一長串過期資料待清：清理不能讓到期的確認一直等
+        quiet = true
+        files = {}
+        forget()
+        for b = 1, 40 do
+            put(b, { { idOf(b, 1), rec("UNPACKED", { t = old, history = { { ev = "PACKED", t = old }, { ev = "UNPACKED", t = old } } }) } })
+        end
+        for b = 170, 171 do put(b, { { idOf(b, 1), rec("PACKED", { settled = false }) } }) end
+        restart()
+        online = {}
+        nowMs = nowMs + Guard.PRUNE_MS -- 輪到下一次清理
+        for b = 170, 171 do Store.read(idOf(b, 1)); Store.schedule(idOf(b, 1)) end
+        nowMs = nowMs + Store.SETTLE_MS
+        for _ = 1, 8 do
+            nowMs = nowMs + 1500
+            Store.spend(nowMs - Store.BUDGET_MS)
+            Guard.tick()
+        end
+        local settled, left = 0, 0
+        for b = 170, 171 do if Store.read(idOf(b, 1)).settled then settled = settled + 1 end end
+        for b = 1, 40 do if Store.read(idOf(b, 1)) then left = left + 1 end end
+        quiet = false
+        check(settled == 2 and left > 0 and left < 40,
+            "慢到 1.5 秒一個 tick、指令一直用完額度、40 桶過期資料待清：8 個 tick 內確認了 " .. settled .. "/2 筆，還剩 " .. left .. " 桶沒清")
+    end
+
     do -- 伺服器慢到 1.5 秒才一個 tick，每個 tick 又都有位置要寫（寫不進去、一直重排）：盤點照樣輪得到
         quiet = true
         files = {}
