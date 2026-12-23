@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "%1, (%2, %3) konumunda geri getirilsin mi? Eski Pal Küresi onu bundan sonra asla serbest bırakamaz.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "hayvan #%1 sunucuda kayıtlı konumun yakınında",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "hayvan #%1 kayıtlı konumun yakınında değil",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "Bu sunucuda böyle bir hayvan türü yok (hayvan modu kaldırıldı mı?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "Kayıtlı hayvan hâlâ kayıtlı konumun yakınında: hâlâ dünyada.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Hayvan geri getirildi.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "Seçilen nokta başkasının sığınağında. Başka bir yer seç."

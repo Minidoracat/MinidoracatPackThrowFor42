@@ -1205,7 +1205,7 @@ check(inN and inE, "皮卡（2.2×5）朝北／朝東轉 ±0.2 rad，四角都�
 check(bN.y2 - bN.y1 > bN.x2 - bN.x1 and bE.x2 - bE.x1 > bE.y2 - bE.y1, "朝北長邊沿 y、朝東長邊沿 x")
 
 -- 假格子：預設空曠的戶外地面
-IsoFlagType = { solidfloor = "solidfloor", water = "water" }
+IsoFlagType = { solidfloor = "solidfloor" }
 for k in pairs(loadedSquares) do loadedSquares[k] = nil end
 local function fakeSquare(x, y)
     local s = { x = x, y = y, free = true, floor = true, outside = true, wallE = false, wallS = false }
@@ -1216,7 +1216,8 @@ local function fakeSquare(x, y)
     function s:getMovingObjects() return javaList(self.movers or {}) end
     function s:isFree(count) return self.free and self.floor and not self.tree and not (count and self.movers and #self.movers > 0) end
     function s:HasTree() return self.tree == true end
-    function s:has(flag) return (flag == "solidfloor" and self.floor) or (flag == "water" and self.water == true) end
+    function s:has(flag) return flag == "solidfloor" and self.floor end
+    function s:isWaterSquare() return self.water == true end -- the floor's FloorMaterial, what IsoAnimal.new asks
     function s:getAnimals() return javaList(self.animals or {}) end
     function s:getWorldObjects() return javaList({}) end
     function s:isOutside() return self.outside end
@@ -1267,7 +1268,7 @@ do -- 動物落點只看一格：水、車、樹、家具、沒地面擋；室�
         s[field] = old
         check(got == want, "動物落點：" .. label .. "（得到 " .. tostring(got) .. "）")
     end
-    with("water", true, "WATER", "水上不行（IsoAnimal.new 在水上不初始化）")
+    with("water", true, "WATER", "水上不行（IsoAnimal.new 在水上不初始化），和引擎一樣看地板材質，沒有水旗標也擋")
     with("vehicle", {}, "VEHICLE", "車底下不行")
     with("tree", true, "TREE", "樹不行")
     with("free", false, "SOLID", "家具不行")
@@ -3634,7 +3635,7 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     local savedServer = isServer
     isServer = function() return dedicated end
     local spot = { getX = function() return 101 end, getY = function() return 201 end, getZ = function() return 0 end,
-        AddWorldInventoryItem = function() end }
+        AddWorldInventoryItem = function() end, isWaterSquare = function() return false end }
     local function setMother(self, mom)
         self.mother = mom
         mom.babies = mom.babies or {}
@@ -3886,6 +3887,68 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     IsoAnimal, instanceItem, isServer = savedAnimal, savedItem, savedServer
 end
 
+-- An animal this server cannot build (issue #6), run inside animals(): record is a cow's, builds() counts every
+-- IsoAnimal.new, which puts what it is given in the world whether it can build it or not.
+function goneCases(record, admin, builds)
+    print("Gone：放不出來的動物（種類或品種不存在、水上）先擋再建，紀錄與帕魯球都在")
+    local Unpack, Ball = M.Unpack, M.FIRST_SPHERE
+    local me = newPlayer("releaser", false)
+    local ball = me.inv:AddItem(instanceItem(Ball.loaded))
+    local function stored(kind, breed, mother) -- a baby (mother): its stand-in would be an IsoAnimal.new too
+        local s = Json.copy(record)
+        s.type, s.breed, s.modData.MinidoracatPackThrowMother = kind, breed, mother
+        Store.write(ball.id, { kind = "animal", animal = s, state = "PACKED", settled = true, escrow = { last = { n = 5 } },
+            history = { { t = 1, ev = "PACKED", by = "releaser", x = 10, y = 10, z = 0, animal = 4321 } } })
+    end
+    local function try(release)
+        local before, was = builds(), Store.read(ball.id)
+        quiet = true
+        local ok, r = pcall(release)
+        quiet = false
+        local now = Store.read(ball.id)
+        return (ok and tostring(r.why) or "ERROR") .. "/" .. builds() - before .. "/" .. now.state
+            .. "/" .. tostring(me.inv:getItemWithIDRecursiv(ball.id) == ball) .. (diff(was, now) == nil and "/untouched" or "/written")
+    end
+    local function player() return try(function() return Unpack.unpack(me, ball, sq(10, 10), "E", {}) end) end
+    local function restore()
+        return try(function() return M.AdminCommands.handle(admin, "adminRestore", { id = ball.id, x = 12, y = 12, z = 0, dir = "E" }) end)
+    end
+    stored("horse", "holstein", 4320)
+    local kind, kindAdmin = player(), restore()
+    stored("cow", "gone", 4320)
+    local breed, breedAdmin = player(), restore()
+    stored("cow", "Holstein", 4320)
+    local case = player()
+    check(kind == "ANIMAL_MISSING/0/PACKED/true/untouched" and breed == kind and case == kind and kindAdmin == kind and breedAdmin == kind,
+        "種類、品種不存在（大小寫也要一樣）：玩家放出與管理員補回都是 ANIMAL_MISSING，一隻都沒建（母親的替身也沒有），球還在，"
+            .. "紀錄一個字都沒動（settled、交易資料、歷史：馬上關掉重開也不會變成待確認）（"
+            .. table.concat({ kind, breed, case, kindAdmin, breedAdmin }, " ") .. "）")
+    stored("horse", "holstein", 4320) -- not confirmed before a crash: that is what an admin has to look at first
+    local crashed = Store.read(ball.id)
+    crashed.settled = nil
+    Store.write(ball.id, crashed)
+    local uncertain, last = player(), Store.read(ball.id).history
+    last = last[#last]
+    check(uncertain == "UNCERTAIN/0/PACKED/true/written" and last.ev == "REJECTED" and last.why == "UNCERTAIN",
+        "種類不存在又是當機前沒確認的球：照舊回 UNCERTAIN（記 REJECTED），交給管理員（" .. uncertain .. "）")
+    stored(42, "holstein", 4320)
+    local number = player()
+    stored("cow", { "holstein" }, 4320)
+    local list = player()
+    check(number == "CORRUPT/0/PACKED/true/written" and list == number, "紀錄的種類、品種不是文字：CORRUPT，一隻都沒建（" .. number .. " " .. list .. "）")
+    stored("cow", "holstein", 4320)
+    sq(10, 10).water = true
+    local water = player()
+    sq(10, 10).water = nil
+    check(water == "BLOCKED/0/PACKED/true/written", "落在水上（略過落點檢查的路徑）：BLOCKED，一隻都沒建，紀錄仍是 PACKED、球還在（" .. water .. "）")
+    stored("horse", "holstein")
+    local refused = player()
+    AnimalDefinitions.animals.horse = { breeds = { holstein = {} } }
+    local back = player()
+    AnimalDefinitions.animals.horse = nil
+    check(refused == kind and back == "nil/1/UNPACKED/false/written", "動物 MOD 裝回來：被拒過的同一顆球照常放出（" .. back .. "）")
+end
+
 local function animals() -- 獨立函式：主程式的 local 已接近 200 個上限
     require "MinidoracatPackThrow/Pack"
     do -- an earlier case replaced Unpack.spawn for good: put the real one back (modules hold the M.Unpack table)
@@ -3897,6 +3960,12 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         M.AdminCommands, M.Trade
     local Ball = M.FIRST_SPHERE
     CharacterStat = { HUNGER = "HUNGER", THIRST = "THIRST" }
+    -- the Lua table the engine reads its kinds from, and its lookups: exact names (AnimalDefinitions.java:830-850)
+    AnimalDefinitions = { animals = { cow = { breeds = { holstein = {} } }, rabbit = { breeds = { swamp = {} } } } }
+    function AnimalDefinitions.getDef(kind)
+        local def = AnimalDefinitions.animals[kind]
+        return def and { getBreedByName = function(_, name) return def.breeds[name] end }
+    end
     fakeSquare(30, 40) -- an earlier case left a bare table there; findLoadedAnimal scans around (10, 10)
     local function allele(v, r, gd)
         return { getCurrentValue = function() return v end, getTrueRatioValue = function() return r end,
@@ -3972,7 +4041,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         "動物快照（基因、遺傳病、只留字串 key 基本值的 modData）存成 JSON 原樣讀回（" .. tostring(text and #text) .. " bytes）")
 
     -- restore order: every call on the rebuilt animal, in order
-    local order, water, spawned = {}, false, nil
+    local order, full, spawned, builds = {}, false, nil, 0
     local function rec(name, own)
         return setmetatable(own or {}, { __index = function(_, k)
             return function(_, v) order[#order + 1] = name .. "." .. k .. "(" .. tostring(v) .. ")" end
@@ -3996,6 +4065,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         end })
     end
     IsoAnimal = { new = function(_, x, y, z, t, b)
+        builds = builds + 1
         local a1, a2, data = storing("a1"), storing("a2"), rec("d")
         local gn = { getName = function() return "strength" end, getAllele1 = function() return a1 end,
             getAllele2 = function() return a2 end }
@@ -4003,7 +4073,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         for i, v in ipairs(initDisorders) do copy[i] = v end
         local dl = arrayList(copy)
         spawned = rec("an", { at = { x, y, z, t, b }, md = {}, dl = dl,
-            getAnimalType = function() return not water and t or nil end,
+            getAnimalType = function() return not full and t or nil end,
             getFullGenomeList = function() return javaList({ gn }) end,
             getGeneticDisorder = function() return dl end,
             getData = function() return data end, getStats = function() return rec("st") end,
@@ -4044,10 +4114,11 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         and o.wild < o.stress and o.milkOff < o.max1 and o.max1 < o.milk and o.milk < o.max2 and o.max2 < o.milkOn
         and o.milkOn < math.huge and order[#order] == "an.addToWorld(nil)",
         "寫回順序：基因→checkGeneticDisorder→年齡→存活時數→體型→體重；野生在壓力前；奶上限→奶量→奶上限→可擠奶；最後 addToWorld")
-    water, order = true, {}
+    full, order = true, {}
     local none, why = A.restore(back, sq(10, 10), packer)
-    water = false
-    check(none == nil and why == "BLOCKED" and at("an.addToWorld(nil)") == math.huge, "水上 IsoAnimal.new 沒初始化（沒有種類）：BLOCKED、不放進世界")
+    full = false
+    check(none == nil and why == "BLOCKED" and at("an.addToWorld(nil)") == math.huge,
+        "引擎自己沒建成（同編號的動物太多，IsoAnimal.new 刪掉它、沒有種類）：BLOCKED、不放進世界")
     -- genetic disorders: the released animal has exactly the stored ones, not the throwaway init genome's
     local function disordersAfter(mut)
         local s = Json.decode(text)
@@ -4129,6 +4200,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         "收的煙霧帶用掉那顆的編號（丟出抓取時就是飛出去那顆，客戶端用它收掉飛行，不靠同一格）")
     wildCases(live, packer)
     motherCases(live, packer)
+    goneCases(back, admin, function() return builds end)
 
     -- unpack by the existing claim / spawn / event path
     local capsule = packer.inv:AddItem(ground[1])
@@ -4227,11 +4299,11 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         Tooltip = { "Animal", "Name", "AgeDays", "Weight", "Milk", "Wild", "Empty", "EmptySphere", "SphereTime",
             "ReturnOn_Loaded", "ReturnOff_Loaded", "ReturnOn_LoadedSphere", "ReturnOff_LoadedSphere", "ReturnOn_Empty",
             "ReturnOff_Empty", "ReturnOn_EmptySphere", "ReturnOff_EmptySphere", "FailGone" },
-        IG_UI = { "PackAnimalFailed", "PackAnimalInfo", "Why_ANIMALS_OFF", "Why_NO_ANIMAL", "Why_ANIMAL_AWAY", "Why_ROPE",
+        IG_UI = { "PackAnimalFailed", "PackAnimalInfo", "Why_ANIMALS_OFF", "Why_NO_ANIMAL", "Why_ANIMAL_MISSING", "Why_ANIMAL_AWAY", "Why_ROPE",
             "Why_WATER", "HasSphereNo", "HasSphereKind", "TypeOffRowSphere", "Why_WRONG_ITEM", "Why_WRONG_ITEM_VEHICLE",
             "Why_WRONG_ITEM_RELEASE", "Why_NO_ROOM", "Why_IN_VEHICLE", "ChanceFactor", "FactorSep", "Factor_Injured",
             "Factor_Young", "Factor_Unaware", "Released", "SphereBack", "ReleaseFailed" },
-        UI = { "RestoreAnimal", "RestoreAnimalConfirm", "AnimalLoaded", "AnimalNotLoaded", "Why_ANIMAL_EXISTS", "RestoredAnimal" },
+        UI = { "RestoreAnimal", "RestoreAnimalConfirm", "AnimalLoaded", "AnimalNotLoaded", "Why_ANIMAL_EXISTS", "Why_ANIMAL_MISSING", "RestoredAnimal" },
         Sandbox = { "AllowAnimals", "AllowAnimals_tooltip", "LootSphereBarn", "LootSphereBarn_tooltip", "LootSphereBarnWeight",
             "LootSphereBarnWeight_tooltip", "LootSpherePet", "LootSpherePet_tooltip", "LootSpherePetWeight",
             "LootSpherePetWeight_tooltip", "LootSphereHunting", "LootSphereHunting_tooltip", "LootSphereHuntingWeight",
@@ -5330,6 +5402,11 @@ local function toastCases() -- 獨立函式：主程式的 local 已接近 200 �
     check(goneCapture.title == "IGUI_MinidoracatPackThrow_CaptureFailed"
         and goneCapture.message == "IGUI_MinidoracatPackThrow_Why_NO_CAPSULE",
         "抓取的膠囊已不在身上（NO_CAPSULE）：只寫原因，不寫「還在背包裡」：" .. tostring(goneCapture.message))
+    M.onServerCommand("landed", { ok = false, mode = "release", why = "ANIMAL_MISSING", kind = "animal", state = "PACKED", capsuleId = 5 })
+    local missingDlg = dialogs[#dialogs] or {}
+    check(missingDlg.title == "IGUI_MinidoracatPackThrow_ReleaseFailed"
+        and missingDlg.text == "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING",
+        "放出時伺服器沒有這種動物：對話框「沒有放出動物」＋專屬原因：" .. tostring(missingDlg.text))
     M.onServerCommand("landed", { ok = false, mode = "throw", why = "SAFEHOUSE", feet = true, dropped = true, capsuleId = 5 })
     M.onServerCommand("landed", { ok = false, mode = "throw", why = "SAFEHOUSE", feet = true, dropped = false, capsuleId = 5 })
     local feetDlg, keptDlg = dialogs[#dialogs - 1] or {}, dialogs[#dialogs] or {}

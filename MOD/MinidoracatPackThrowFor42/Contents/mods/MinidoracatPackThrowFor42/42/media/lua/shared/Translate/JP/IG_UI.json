@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "逃げられました（成功率 %1%%）",
     "IGUI_MinidoracatPackThrow_EscapedGone": "逃げられました（成功率 %1%%）。パルスフィアも消えました。",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "動物は死んでいるか、いなくなりました",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "このサーバーにはこの種類の動物がいません（動物MODが削除された？）",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "動物は抱えられているか、飼育小屋やトレーラーの中にいます",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "先にロープを外してください",
     "IGUI_MinidoracatPackThrow_Why_WATER": "水の上です",

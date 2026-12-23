@@ -718,8 +718,9 @@ end
 -- Unpack may only start from a PACKED record that is not uncertain; it is marked UNPACKED before the vehicle exists.
 -- Returns snap, or nil plus a reason:
 --   "STALE" (+ snap): the capsule's cargo is a second copy, the caller hands it to Guard.stale;
---   "UNCERTAIN" / "NOT_PACKED": REJECTED event, the capsule is left alone (its cargo may be the only copy).
-function Store.claim(capsuleId, player)
+--   "UNCERTAIN" / "NOT_PACKED": REJECTED event, the capsule is left alone (its cargo may be the only copy);
+--   what `refuse(snap)` answers (asked last, optional): the record stays as it was, `settled` and escrow included.
+function Store.claim(capsuleId, player, refuse)
     local snap, why = Store.read(capsuleId)
     if not snap then return nil, why end
     if Store.isStale(snap) then return nil, "STALE", snap end
@@ -729,6 +730,8 @@ function Store.claim(capsuleId, player)
         Store.event(capsuleId, snap, "REJECTED", player, { why = why })
         return nil, why
     end
+    why = refuse and refuse(snap)
+    if why then return nil, why end
     snap.state = "UNPACKED"
     snap.settled = nil
     snap.escrow = nil -- an Economy trade's cargo copy (Trade.lua) ends with the capsule

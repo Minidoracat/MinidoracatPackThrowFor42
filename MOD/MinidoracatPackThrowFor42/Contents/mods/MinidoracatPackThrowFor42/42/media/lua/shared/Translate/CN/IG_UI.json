@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "它挣脱了（成功率 %1%%）",
     "IGUI_MinidoracatPackThrow_EscapedGone": "它挣脱了（成功率 %1%%），帕鲁球也消失了。",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "动物已经死了或不见了",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "服务器找不到此种动物（动物 MOD 被移除了？）",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "动物被抱着，或在畜栏、拖车里",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "先解开绳索",
     "IGUI_MinidoracatPackThrow_Why_WATER": "水上",

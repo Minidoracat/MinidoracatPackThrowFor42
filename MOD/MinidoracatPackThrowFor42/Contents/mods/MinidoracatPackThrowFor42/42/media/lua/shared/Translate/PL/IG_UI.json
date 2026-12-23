@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "Wyrwało się (szansa powodzenia %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "Wyrwało się (szansa powodzenia %1%%), Pal Sfera przepadła.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "zwierzę nie żyje albo go nie ma",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "ten serwer nie ma takiego gatunku zwierzęcia (usunięto mod ze zwierzęciem?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "ktoś niesie zwierzę albo jest ono w zagrodzie lub przyczepie",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Najpierw zdejmij linę",
     "IGUI_MinidoracatPackThrow_Why_WATER": "woda",

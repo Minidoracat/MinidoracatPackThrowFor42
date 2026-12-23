@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "在 (%2, %3) 補回 %1？原本的帕魯球之後不能再放出。",
     "UI_MinidoracatPackThrow_AnimalLoaded": "伺服器在紀錄位置附近找得到動物 #%1",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "紀錄位置附近找不到動物 #%1",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "伺服器沒有這種動物（動物 MOD 被移除了？）。",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "伺服器在紀錄位置附近找得到那隻動物：牠還在世界上。",
     "UI_MinidoracatPackThrow_RestoredAnimal": "已補回動物。",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "選的位置在別人的安全屋裡，請換個地方。"

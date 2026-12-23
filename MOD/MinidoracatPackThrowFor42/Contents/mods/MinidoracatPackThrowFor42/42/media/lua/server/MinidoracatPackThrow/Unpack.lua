@@ -71,7 +71,7 @@ end
 function Unpack.spawn(snap, square, dir, opts, capsule, player)
     opts = opts or {}
     if snap.kind == "animal" then
-        if not (type(snap.animal) == "table" and snap.animal.type and snap.animal.breed) then
+        if not (type(snap.animal) == "table" and type(snap.animal.type) == "string" and type(snap.animal.breed) == "string") then
             M.log("animal record incomplete, not spawning")
             return nil, "CORRUPT"
         end
@@ -143,7 +143,7 @@ function Unpack.unpack(player, capsule, square, dir, opts)
         local ok, why = M.Trade.landed(capsule, player, nil)
         if not ok then return { ok = false, why = why } end
     end
-    local snap, why, stale = Store.claim(capsuleId, player)
+    local snap, why, stale = Store.claim(capsuleId, player, M.Animal.missing)
     if why == "STALE" then
         return { ok = false, why = Guard.stale(player, capsule, capsuleId, stale, "unpack") and "CLEARED" or "UNCERTAIN" }
     end

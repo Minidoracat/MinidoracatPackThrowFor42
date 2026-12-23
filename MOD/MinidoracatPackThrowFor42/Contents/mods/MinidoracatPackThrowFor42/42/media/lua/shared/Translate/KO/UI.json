@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "%1을(를) (%2, %3)에 복구하시겠습니까? 이전 팰 스피어에서는 이후 다시 꺼낼 수 없습니다.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "동물 #%1이(가) 서버에서 기록 위치 근처에 있음",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "동물 #%1이(가) 기록 위치 근처에 없음",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "이 서버에 해당 동물 종류가 없습니다 (동물 모드가 제거되었습니까?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "기록된 동물이 아직 기록 위치 근처에 있습니다. 동물은 아직 월드에 있습니다.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "동물을 복구했습니다.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "선택한 위치가 다른 사람의 은신처 안입니다. 다른 곳을 고르십시오."

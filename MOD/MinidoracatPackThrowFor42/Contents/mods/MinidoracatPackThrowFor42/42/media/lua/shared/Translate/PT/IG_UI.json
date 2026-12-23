@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "Ele escapou (chance de sucesso %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "Ele escapou (chance de sucesso %1%%) e a Esfera de Pal sumiu.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "o animal está morto ou sumiu",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "este servidor não tem esse tipo de animal (mod de animal removido?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "alguém está carregando o animal, ou ele está num gaiola ou reboque",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Tire a corda primeiro",
     "IGUI_MinidoracatPackThrow_Why_WATER": "água",

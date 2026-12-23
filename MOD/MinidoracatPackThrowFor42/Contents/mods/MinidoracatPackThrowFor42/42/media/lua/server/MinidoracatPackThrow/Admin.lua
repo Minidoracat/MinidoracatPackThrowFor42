@@ -85,6 +85,8 @@ function Admin.restore(admin, capsuleId, x, y, z, note, checked, dir)
     if not square then return fail("BLOCKED") end
     local sc = snap.kind ~= "animal" and getScriptManager():getVehicle(snap.script)
     if snap.kind ~= "animal" and not sc then return fail("SCRIPT_MISSING") end
+    local gone = M.Animal.missing(snap)
+    if gone then return fail(gone) end
     if dir then
         local why, box
         if snap.kind == "animal" then

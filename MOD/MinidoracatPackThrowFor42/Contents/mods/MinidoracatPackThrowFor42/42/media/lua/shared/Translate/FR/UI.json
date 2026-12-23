@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "Restaurer %1 en (%2, %3) ? L'ancienne Sphère de Pal ne pourra plus jamais le libérer.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "l'animal #%1 est près de son lieu enregistré sur le serveur",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "l'animal #%1 n'est pas près de son lieu enregistré",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "Ce serveur n'a pas ce type d'animal (mod d'animaux retiré ?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "L'animal enregistré est toujours près de son lieu enregistré : il est toujours dans le monde.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Animal restauré.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "L'endroit choisi est dans l'abri de quelqu'un d'autre. Choisissez-en un autre."

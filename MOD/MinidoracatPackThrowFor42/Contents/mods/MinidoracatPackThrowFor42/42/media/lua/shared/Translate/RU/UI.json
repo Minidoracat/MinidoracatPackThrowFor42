@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "Восстановить %1 в (%2, %3)? Старая Пал-сфера больше никогда не сможет выпустить это животное.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "животное #%1 на сервере рядом с записанным местом",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "животного #%1 нет рядом с записанным местом",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "На этом сервере нет такого вида животных (мод с животным удалён?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "Записанное животное всё ещё рядом с записанным местом: оно всё ещё в мире.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Животное восстановлено.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "Выбранное место в чужом убежище. Выберите другое."

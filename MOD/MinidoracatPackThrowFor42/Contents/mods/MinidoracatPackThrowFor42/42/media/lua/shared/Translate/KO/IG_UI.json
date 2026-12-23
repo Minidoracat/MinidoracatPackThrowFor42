@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "동물이 빠져나갔습니다 (성공 확률 %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "동물이 빠져나갔고 팰 스피어도 사라졌습니다 (성공 확률 %1%%).",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "동물이 죽었거나 사라졌습니다",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "이 서버에 해당 동물 종류가 없습니다 (동물 모드가 제거되었습니까?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "누군가 동물을 들고 있거나, 우리나 트레일러 안에 있습니다",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "먼저 밧줄을 푸십시오",
     "IGUI_MinidoracatPackThrow_Why_WATER": "물 위",

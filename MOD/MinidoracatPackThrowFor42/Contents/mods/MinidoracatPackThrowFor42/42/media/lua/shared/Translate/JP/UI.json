@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "%1 を (%2, %3) に復元しますか？元のパルスフィアからは以後出せなくなります。",
     "UI_MinidoracatPackThrow_AnimalLoaded": "動物 #%1 はサーバー上で記録位置の近くにいます",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "動物 #%1 は記録位置の近くにいません",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "このサーバーにはこの種類の動物がいません（動物MODが削除された？）。",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "記録された動物はまだ記録位置の近くにいます。動物はまだワールドにいます。",
     "UI_MinidoracatPackThrow_RestoredAnimal": "動物を復元しました。",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "選んだ場所は他人のセーフハウスの中です。別の場所を選んでください。"

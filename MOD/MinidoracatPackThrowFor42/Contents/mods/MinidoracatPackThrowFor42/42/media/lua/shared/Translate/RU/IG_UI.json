@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "Животное вырвалось (шанс успеха %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "Животное вырвалось (шанс успеха %1%%), Пал-сфера пропала.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "животное мертво или исчезло",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "на этом сервере нет такого вида животных (мод с животным удалён?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "животное несут на руках, или оно в курятнике или прицепе",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Сначала снимите верёвку",
     "IGUI_MinidoracatPackThrow_Why_WATER": "вода",

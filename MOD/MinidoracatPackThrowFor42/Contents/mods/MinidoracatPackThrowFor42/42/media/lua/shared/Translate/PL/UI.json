@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "Przywrócić %1 w (%2, %3)? Stara Pal Sfera nigdy potem nie będzie mogła go wypuścić.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "zwierzę #%1 jest na serwerze blisko zapisanego miejsca",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "zwierzęcia #%1 nie ma blisko zapisanego miejsca",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "Ten serwer nie ma takiego gatunku zwierzęcia (usunięto mod ze zwierzęciem?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "Zapisane zwierzę wciąż jest blisko zapisanego miejsca: wciąż jest w świecie.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Zwierzę przywrócone.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "Wybrane miejsce jest w cudzym schronieniu. Wybierz inne."

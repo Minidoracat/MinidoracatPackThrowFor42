@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "Restore %1 at (%2, %3)? The old Pal Sphere can never release it afterwards.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "animal #%1 is near its recorded spot on the server",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "animal #%1 is not near its recorded spot",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "This server has no such animal type (animal mod removed?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "The recorded animal is still near its recorded spot: it is still in the world.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Animal restored.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "The chosen spot is in someone else's safehouse. Pick another one."

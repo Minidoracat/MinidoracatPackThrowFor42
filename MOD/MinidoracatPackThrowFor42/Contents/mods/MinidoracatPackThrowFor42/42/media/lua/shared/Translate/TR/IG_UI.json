@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "Hayvan kurtuldu (başarı şansı %%%1)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "Hayvan kurtuldu (başarı şansı %%%1), Pal Küresi de kayboldu.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "hayvan ölü ya da artık yok",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "bu sunucuda böyle bir hayvan türü yok (hayvan modu kaldırıldı mı?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "hayvan birinin kucağında ya da kümeste veya römorkta",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Önce halatı çöz",
     "IGUI_MinidoracatPackThrow_Why_WATER": "su",

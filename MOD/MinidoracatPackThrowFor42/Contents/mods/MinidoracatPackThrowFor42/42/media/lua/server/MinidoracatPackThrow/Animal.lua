@@ -113,13 +113,27 @@ local function setAllele(x, s)
     x:setGeneticDisorder(s.gd)
 end
 
+-- "ANIMAL_MISSING" for an animal record whose kind or breed this server does not have (its mod is gone), else nil.
+-- IsoAnimal.new puts the animal in the world before it finds out it cannot build it (IsoAnimal.java:219-244), and a
+-- half-built one stops the whole world. Asked before the record changes (Store.claim, Admin.restore), so the same
+-- sphere works once the mod is back.
+function Animal.missing(snap)
+    local s = snap.kind == "animal" and snap.animal
+    if type(s) ~= "table" or type(s.type) ~= "string" or type(s.breed) ~= "string" then return nil end -- Unpack.spawn: CORRUPT
+    local def = AnimalDefinitions.getDef(s.type)
+    if def and def:getBreedByName(s.breed) then return nil end
+    M.log("no animal " .. s.type .. "/" .. s.breed .. " on this server, not spawning")
+    return "ANIMAL_MISSING"
+end
+
 -- Builds the animal on square sq and puts it in the world in this tick, so a client's first request already gets the
--- whole state. Returns the animal, or nil plus "BLOCKED" (IsoAnimal.new skips init on water: no animal type).
+-- whole state. Returns the animal, or nil plus "BLOCKED" (water, asked before anything is built: see Animal.missing).
 -- Order matters: genome before age (data.init uses genes); age before size and weight (setAgeDebug re-inits both,
 -- IsoAnimal.java:1608-1612); wild before stress (setWild(true) rolls stress 50-80, IsoAnimal.java:3214-3225);
 -- maxMilkActual before milk (setMilkQuantity clamps to it, and lowering milk while canHaveMilk stamps the last
 -- milking, AnimalData.java:1536-1549). No time passes in a capsule: nothing is simulated for the time away.
 function Animal.restore(s, sq, player)
+    if sq:isWaterSquare() then return nil, "BLOCKED" end -- IsoAnimal.checkForWater, IsoAnimal.java:295-297
     -- Before the animal itself: IsoAnimal.new already puts it on its square, and an error after that would leave it there
     -- with the sphere still full. The engine never links the id 0 (IsoAnimal.java:564-568).
     local mother = s.modData and s.modData[MOTHER]

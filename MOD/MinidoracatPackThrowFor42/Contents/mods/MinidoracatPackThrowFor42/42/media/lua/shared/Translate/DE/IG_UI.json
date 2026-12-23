@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "Es hat sich losgerissen (Erfolgschance %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "Es hat sich losgerissen (Erfolgschance %1%%), die Pal-Sphäre ist weg.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "das Tier ist tot oder weg",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "dieser Server hat diese Tierart nicht (Tier-Mod entfernt?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "das Tier wird getragen oder ist in einem Stall oder Anhänger",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Nimm zuerst das Seil ab",
     "IGUI_MinidoracatPackThrow_Why_WATER": "Wasser",

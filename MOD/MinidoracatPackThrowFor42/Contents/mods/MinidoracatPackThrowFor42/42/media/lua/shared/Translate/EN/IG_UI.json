@@ -91,6 +91,7 @@
     "IGUI_MinidoracatPackThrow_Why_ESCAPED": "It broke free (success chance %1%%)",
     "IGUI_MinidoracatPackThrow_EscapedGone": "It broke free (success chance %1%%) and the Pal Sphere is gone.",
     "IGUI_MinidoracatPackThrow_Why_NO_ANIMAL": "the animal is dead or gone",
+    "IGUI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "this server has no such animal type (animal mod removed?)",
     "IGUI_MinidoracatPackThrow_Why_ANIMAL_AWAY": "the animal is being carried, or is in a hutch or a trailer",
     "IGUI_MinidoracatPackThrow_Why_ROPE": "Untie the rope first",
     "IGUI_MinidoracatPackThrow_Why_WATER": "water",

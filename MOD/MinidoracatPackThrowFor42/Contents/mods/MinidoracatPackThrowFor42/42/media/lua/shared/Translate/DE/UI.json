@@ -142,6 +142,7 @@
     "UI_MinidoracatPackThrow_RestoreAnimalConfirm": "%1 bei (%2, %3) wiederherstellen? Die alte Pal-Sphäre kann es danach nie mehr freilassen.",
     "UI_MinidoracatPackThrow_AnimalLoaded": "Tier #%1 ist auf dem Server nahe der eingetragenen Stelle",
     "UI_MinidoracatPackThrow_AnimalNotLoaded": "Tier #%1 ist nicht nahe der eingetragenen Stelle",
+    "UI_MinidoracatPackThrow_Why_ANIMAL_MISSING": "Dieser Server hat diese Tierart nicht (Tier-Mod entfernt?).",
     "UI_MinidoracatPackThrow_Why_ANIMAL_EXISTS": "Das eingetragene Tier ist noch nahe der eingetragenen Stelle: Es ist noch in der Welt.",
     "UI_MinidoracatPackThrow_RestoredAnimal": "Tier wiederhergestellt.",
     "UI_MinidoracatPackThrow_Why_SAFEHOUSE": "Die gewählte Stelle liegt im Safehouse eines anderen. Wähl eine andere."
