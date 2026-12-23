@@ -1,19 +1,17 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.18[/h1]
-[i]2026-12-22[/i]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.19[/h1]
+[i]2026-12-23[/i]
 
 [b]English summary[/b]
 [list]
-[*] A player carrying many loaded capsules no longer freezes the whole server for about 2 seconds when joining right after a restart. Capsule names and contents fill in over the first few seconds.
-[*] The capsule tooltip now updates by itself after you take a capsule back, instead of still saying you need to get closer.
-[*] In singleplayer, opening a container full of loaded capsules no longer causes a hitch.
-[*] Listing a capsule right after taking cargo out of it now shows the correct number of items.
+[*] Baby animals that have been in a Pal Sphere now find their mother again after you release them near her, and can nurse from her.
+[*] It works whether you caught the mother, the baby or both, and even if you save and reload while the mother is in a trailer.
+[*] Babies that were already in a sphere before this update still won't find their mother.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]身上帶很多裝車膠囊的玩家，在伺服器剛開機後連入，會讓所有人一起停頓約 2 秒[/b]，現在不會了。剛連入的幾秒內，膠囊的名稱與內容會陸續補上。
-[*] [b]膠囊離開身邊時看過提示，拿回來之後還是顯示「靠近一點才看得到膠囊裡的東西」[/b]，現在會自動更新。
-[*] [b]單人遊戲打開放了很多裝車膠囊的容器時會頓一下[/b]，現在名稱改成陸續補上。
-[*] [b]強化多人伺服器收車時的權限驗證[/b]，一般玩家不用做任何事。
-[*] [b]允許從膠囊拿出貨物的伺服器上，剛拿走貨物就把膠囊上架，買家看到的件數還是舊的[/b]，現在會先更新再上架。
+[*] [b]幼崽進過帕魯球再放出，就找不到母親、也吃不到奶[/b]，現在放在母親附近，很快就會認回來。先收母親、先收幼崽或兩隻都收都可以；母親在拖車上時存檔重開，也認得回來。
+[list]
+[*] 更新前就收進帕魯球的幼崽不適用，放出後還是找不到母親。
+[/list]
 [/list]

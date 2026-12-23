@@ -127,5 +127,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Elige Pulsar el botón en una cápsula en el suelo. Tu personaje se apartará para dejar sitio al remolque grande y su carga."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Las crías que salen de una Esfera Pal vuelven a reconocer a su madre si está cerca y pueden mamar."
 }
