@@ -3627,7 +3627,7 @@ end
 -- to it. The fakes below do what the engine does with the link (IsoAnimal.java:552-597, 2077-2095, 3117-3130,
 -- AnimalInventoryItem.java:91-121); `attach`, `mother` and `motherId` stand for its fields, hidden from Lua in the game.
 function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個上限
-    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、一母兩崽、替身不進世界、寫不進紀錄）")
+    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、一母兩崽、替身不留在任何清單、寫不進紀錄）")
     local A, Pack, KEY = M.Animal, M.Pack, "MinidoracatPackThrowMother"
     local savedAnimal, savedItem = IsoAnimal, instanceItem
     local world, made, online, dedicated = {}, {}, {}, true -- online: AnimalInstanceManager, by online id
@@ -3667,6 +3667,9 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
         local a = dress(live({ square = spot }), -1)
         a.onSquare = cell ~= nil or x ~= 0 or y ~= 0 or z ~= 0 -- the constructor puts it there, not addToWorld
         a.oid, a.writes, a.setWild = dedicated and 100 + #made or 1, 0, nil
+        a.sounds, a.held = true, true -- SoundManager's emitters and SurvivorDesc.instance, both from the constructor
+        function a:getEmitter() return { unregister = function() self.sounds = false end } end
+        function a:getDescriptor() return { setInstance = function(_, v) self.held = v ~= nil end } end
         if dedicated then online[a.oid] = a end
         local d, stats, vis = sink(a:getData()), sink(a:getStats()), sink(a:getAnimalVisual())
         made[#made + 1] = a
@@ -3685,12 +3688,18 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
             if k:find("^set") then return function(self) self.writes = self.writes + 1 end end
         end })
     end }
-    local noItem = false
+    local noItem, badItem = false, false
     instanceItem = function(t)
         if t ~= "Base.Animal" then return savedItem(t) end
         if noItem then return nil end
-        return { setAnimal = function(_, a) a.item = 99; if a.mother then a.attach = a.mother.id end end }
+        return { setAnimal = function(_, a)
+            if badItem then error("bad item") end
+            a.item = 99
+            if a.mother then a.attach = a.mother.id end
+        end }
     end
+    -- nothing in the world, the lists or the sound system holds on to it
+    local function loose(a) return not a.onSquare and not a.sounds and not a.held and online[a.oid] ~= a end
     -- the engine's tick: a baby without a mother in the world looks for the id it waits for
     local function tick()
         for _, a in pairs(world) do
@@ -3729,9 +3738,9 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     made = {}
     local out = release(s)
     check(s.modData[KEY] == 200 and out.id == 201 and out.mother == nil and out.attach == 200 and out.item == 0
-        and out.copiedAfter == 0 and #made == 2 and out == made[2] and out.onSquare and not made[1].onSquare
-        and made[1].gone and online[made[1].oid] == nil and online[out.oid] == out and world[200] == mom,
-        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身不進世界、登錄收掉，寫欄位之前就抄完")
+        and out.copiedAfter == 0 and #made == 2 and out == made[2] and out.onSquare and out.sounds and out.held
+        and loose(made[1]) and online[out.oid] == out and world[200] == mom,
+        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身不留在任何清單，寫欄位之前就抄完")
     check(linked(200) and again(200), "只收幼崽：接回；母獸再收放一次仍接著")
     mom, calf = pair(300)
     local sm, sc = pack(mom), pack(calf)
@@ -3765,18 +3774,24 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     online[1] = twin -- in SP every animal has the online id 1; a hatched chick is the one listed there
     sc = pack(calf)
     online[1] = twin
+    made = {}
     release(sc)
-    check(online[1] == twin, "單人：替身不碰登錄表（列在預設編號 1 的那隻還在）")
+    check(online[1] == twin and loose(made[1]), "單人：替身不碰登錄表（列在預設編號 1 的那隻還在），也不留在音效裡")
     dedicated = true
     release(sm)
     tick()
     check(world[701].mother == world[700] and twin.mother == world[700] and #world[700].babies == 2, "一母兩崽：兩隻都接回")
     mom, calf = pair(750)
     sc = pack(calf)
-    made, noItem = {}, true
+    made, badItem = {}, true
     local ok = pcall(release, sc)
-    noItem = false
-    check(not ok and #made == 1 and not made[1].onSquare, "替身做不出來：在建立幼崽之前就停下，場上沒有多一隻")
+    badItem = false
+    check(not ok and #made == 1 and loose(made[1]), "替身做到一半出錯：在建立幼崽之前就停下，場上與登錄都沒有多一隻")
+    made, noItem, quiet = {}, true, true
+    local plain = release(sc)
+    noItem, quiet = false, false
+    check(#made == 1 and plain.id == 751 and plain.attach == 0 and plain.md[KEY] == 750,
+        "沒有 Base.Animal 物品：不建替身、照樣放出，編號留在幼崽身上")
     made = {}
     sc.modData[KEY] = 0
     release(sc)

@@ -66,17 +66,24 @@ end
 -- the engine links the two once both are loaded (IsoAnimal.reattachBackToMom, IsoAnimal.java:552-597). The id it waits
 -- for (attachBackToMother) has no Lua setter. Putting an animal into the vanilla animal item sets it from its mother
 -- object (AnimalInventoryItem.java:91-121), so this stand-in is its own mother; copyFrom hands on the id, not the mother
--- (IsoAnimal.java:2077-2095). With no cell and at 0, 0, 0 it is on no square and in no list of the world
--- (IsoGameCharacter.java:806-808, 839-842). Only a server also gives every new animal an online id
--- (IsoAnimal.java:1487-1489), and only there it has to go: in SP remove() would take out whatever is listed under the
--- default online id.
+-- (IsoAnimal.java:2077-2095). With no cell and at 0, 0, 0 the constructor puts it on no square and in no object list
+-- (IsoGameCharacter.java:806-808, 839-842). What it does register is undone first, so an error later leaves nothing:
+-- its sound emitters (FMODSoundEmitter.java:63-64) and descriptor (IsoPlayer.java:567) would hold on to it until the
+-- world closes, and a server lists it under a new online id (IsoAnimal.java:1487-1489). No remove() in SP: there it would
+-- take out whatever is listed under the default online id.
 local function waitingFor(id, s)
     local item = instanceItem("Base.Animal")
+    if not item then -- another mod took it away; the id stays on the baby for the next sphere
+        M.log("no Base.Animal item, baby released without its mother " .. id)
+        return
+    end
     local standIn = IsoAnimal.new(nil, 0, 0, 0, s.type, s.breed)
+    standIn:getEmitter():unregister()
+    standIn:getDescriptor():setInstance(nil)
+    if isServer() then standIn:remove() end
     standIn:setAnimalID(id)
     standIn:setMother(standIn)
     item:setAnimal(standIn)
-    if isServer() then standIn:remove() end
     return standIn
 end
 
