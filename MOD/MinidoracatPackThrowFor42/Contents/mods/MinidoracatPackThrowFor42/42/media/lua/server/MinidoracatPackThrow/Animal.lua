@@ -62,6 +62,23 @@ function Animal.markBabies(mom)
     for i = 0, (list and list:size() or 0) - 1 do list:get(i):getModData()[MOTHER] = mom:getAnimalID() end
 end
 
+-- The same for a mother that leaves in a trailer or in somebody's arms: no event tells, so every game minute the next
+-- BATCH loaded animals that have their mother get her id. It goes when they grow up (AnimalData.java:1380-1442).
+-- shortcut: with n animals loaded each one's turn comes every n / 50 game minutes; raise BATCH if herds reach thousands.
+local BATCH, at = 50, 0
+function Animal.markSome()
+    local list = getCell():getAnimals()
+    local n = list:size()
+    if at >= n then at = 0 end
+    for i = at, math.min(at + BATCH, n) - 1 do
+        local a = list:get(i)
+        local mom = a:getMother()
+        if mom then a:getModData()[MOTHER] = mom:getAnimalID() end
+    end
+    at = at + BATCH
+end
+Events.EveryOneMinute.Add(Animal.markSome)
+
 -- What a released baby copies (copyFrom) to wait for the mother with this animal id, like one vanilla has just put down:
 -- the engine links the two once both are loaded (IsoAnimal.reattachBackToMom, IsoAnimal.java:552-597). The id it waits
 -- for (attachBackToMother) has no Lua setter. Putting an animal into the vanilla animal item sets it from its mother

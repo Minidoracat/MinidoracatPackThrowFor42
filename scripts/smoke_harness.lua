@@ -3803,6 +3803,50 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     local lost = pack(mom)
     dropWrites = false
     check(lost == false and calf.md[KEY] == nil and calf.mother == mom and not mom.gone, "紀錄寫不進去：母獸與幼崽都不動")
+
+    -- the timed check: the cell lists what is in the world, by id
+    local savedCell, asked = getCell, 0
+    getCell = function()
+        local list = {}
+        for _, a in pairs(world) do list[#list + 1] = a end
+        table.sort(list, function(a, b) return a.id < b.id end)
+        return { getAnimals = function() return javaList(list) end }
+    end
+    local function only(from, pairsOf) -- a world of just these pairs; asked counts the animals looked at
+        for id in pairs(world) do world[id] = nil end
+        for i = 0, pairsOf - 1 do
+            local m, c = pair(from + i * 2)
+            for _, a in ipairs({ m, c }) do a.getMother = function(self) asked = asked + 1; return self.mother end end
+        end
+    end
+    local function marked()
+        local n = 0
+        for id, a in pairs(world) do if a.md[KEY] ~= nil then n = n + (a.mother and a.md[KEY] == id - 1 and 1 or 1000) end end
+        return n
+    end
+    only(5000, 60)
+    local turns = {}
+    for i = 1, 3 do asked = 0; A.markSome(); turns[i] = asked .. "/" .. marked() end
+    check(table.concat(turns, " ") == "50/25 50/50 20/60", "定時留編號：一次最多看 50 隻，三次看完 120 隻；只記有母親的（" .. table.concat(turns, " ") .. "）")
+    only(6000, 0)
+    A.markSome()
+    only(6000, 5)
+    A.markSome()
+    check(marked() == 5, "動物變少或一隻都沒有（換到別處）：下一次從頭看起，不會漏掉")
+    only(7000, 1)
+    mom, calf = world[7000], world[7001]
+    A.markSome()
+    world[7000] = nil -- into the trailer: off the map, never in a sphere
+    reload()
+    mom.babies = nil
+    sc = pack(calf)
+    release(sc)
+    tick()
+    waiting = world[7001].mother == nil
+    world[7000] = mom -- unloaded
+    check(calf.mother == nil and sc.modData[KEY] == 7000 and waiting and linked(7000),
+        "母獸在拖車上時存檔重開、只收沒進過球的幼崽：靠定時留的編號，母獸下車後接回")
+    getCell = savedCell
     IsoAnimal, instanceItem, isServer = savedAnimal, savedItem, savedServer
 end
 
