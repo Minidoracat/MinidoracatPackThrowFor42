@@ -21,7 +21,7 @@
     "Tooltip_MinidoracatPackThrow_Missing": "缺件",
     "Tooltip_MinidoracatPackThrow_Mods": "改装",
     "Tooltip_MinidoracatPackThrow_Cargo": "货物",
-    "Tooltip_MinidoracatPackThrow_CargoNone": "没有",
+    "Tooltip_MinidoracatPackThrow_CargoNone": "无",
     "Tooltip_MinidoracatPackThrow_CargoCount": "%1 件",
     "Tooltip_MinidoracatPackThrow_Row": "%1：%2",
     "Tooltip_MinidoracatPackThrow_MissingCount": "%1 个零件",
@@ -59,5 +59,5 @@
     "Tooltip_MinidoracatPackThrow_ReturnOff_Empty": "只能用一次：车展开后这颗胶囊会用掉（服务器设置）。",
     "Tooltip_MinidoracatPackThrow_ReturnOn_EmptySphere": "动物放出后，空帕鲁球会回到你的背包，可以再用。",
     "Tooltip_MinidoracatPackThrow_ReturnOff_EmptySphere": "只能用一次：动物放出后这颗帕鲁球会用掉（服务器设置）。",
-    "Tooltip_MinidoracatPackThrow_FailGone": "抓野生动物没抓到时，这颗帕鲁球会消失（服务器设置）。"
+    "Tooltip_MinidoracatPackThrow_FailGone": "抓野生动物若未抓到，这颗帕鲁球会消失（服务器设置）。"
 }
