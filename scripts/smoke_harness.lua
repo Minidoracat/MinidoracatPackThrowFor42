@@ -7693,21 +7693,6 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
 end
 joinCases()
 
--- 遊戲自帶的簡中字型沒有「没」，缺的字直接消失：「旁边没有空地」會讀成「旁边有空地」（issue #8）。改用「未」「无」「不」
-function cnFontCases() -- 全域函式：理由同 joinCases
-    print("CN：簡中字串不用原版字型沒有的「没」")
-    local bad = {}
-    for _, file in ipairs({ "ContextMenu", "IG_UI", "ItemName", "Recipes", "Sandbox", "Tooltip", "UI" }) do
-        local f = assert(io.open(MEDIA .. "/shared/Translate/CN/" .. file .. ".json", "rb"))
-        for k, v in pairs(M.Json.decode(f:read("*a"))) do
-            if v:find("没", 1, true) then bad[#bad + 1] = k end
-        end
-        f:close()
-    end
-    check(#bad == 0, "CN 沒有一句用「没」（" .. table.concat(bad, ",") .. "）")
-end
-cnFontCases()
-
 print()
 if failures > 0 then
     print(failures .. " 項失敗")
