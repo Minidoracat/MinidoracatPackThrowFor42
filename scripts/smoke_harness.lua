@@ -662,6 +662,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         v.getKeyId = function() return v.key end
         v.getSkinIndex = function() return 0 end
         v.exit = function() v.written = true end
+        v.updateTotalMass = function() v.mass = 500 + cargo * 1000 end -- the real one adds up what is in the containers now
         return v
     end
     local p = newPlayer("unpacker", false)
@@ -675,7 +676,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local fired, savedTrigger = {}, triggerEvent
     triggerEvent = function(name, v, spawnKey)
         fired[#fired + 1] = { name = name, v = v, key = spawnKey, restored = restored, nowKey = v:getKeyId(), cargo = cargo,
-            written = v.written }
+            written = v.written, mass = v.mass }
     end
     quiet = true
     addVehicleDebug = function() return spawned(-1) end
@@ -684,11 +685,16 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local car
     addVehicleDebug = function() car = spawned(41); return car end
     local placed = M.Unpack.unpack(p, kept, spot, "N", {})
+    local placedCar = car
+    cargo = 0 -- an admin restore: no capsule, no cargo
+    local back = M.Unpack.spawn(Store.read(kept.id), spot, "N")
     quiet = false
     triggerEvent = savedTrigger
-    check(firedRefused == 0 and #fired == 1 and fired[1].name == "OnMinidoracatPackThrowVehicleRestored" and fired[1].v == car
+    check(#fired == 2 and fired[1].mass == 1500 and fired[2].mass == 500 and fired[2].v == back,
+        "車重：貨物放回之後、車已還原事件之前重算一次（含貨物）；管理員補回沒有貨物也重算（issue #9）")
+    check(firedRefused == 0 and #fired == 2 and fired[1].name == "OnMinidoracatPackThrowVehicleRestored" and fired[1].v == placedCar
         and fired[1].key == 555 and fired[1].nowKey == 1 and fired[1].restored == 1 and fired[1].cargo == 1
-        and fired[1].written == false and car.written,
+        and fired[1].written == false and placedCar.written,
         "車已還原事件：放進世界的車在 restore、restoreCargo 之後、寫庫（exit）之前觸發一次，帶車與生車時的 keyId；沒放進世界的不觸發")
     check(refused.ok == false and refused.why == "BLOCKED" and restoredRefused == 0 and refusedRec.state == "PACKED"
         and refusedRec.history[#refusedRec.history].ev == "UNPACK_FAILED" and p.inv:getItemWithIDRecursiv(lost.id) == lost,
@@ -728,7 +734,8 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     function Part:getWindow() return nil end
     function Part:getLight() return nil end
     for _, f in ipairs({ "setSkinIndex", "setColorHSV", "setRust", "setBloodIntensity", "setEngineFeature",
-        "setHotwired", "setAlarmed", "setHeadlightsOn", "updatePartStats", "updateBulletStats", "doDamageOverlay", "exit" }) do
+        "setHotwired", "setAlarmed", "setHeadlightsOn", "updatePartStats", "updateBulletStats", "updateTotalMass",
+        "doDamageOverlay", "exit" }) do
         Car[f] = function() end
     end
     function Car:getScriptName() return "Base.PickUpTruck" end

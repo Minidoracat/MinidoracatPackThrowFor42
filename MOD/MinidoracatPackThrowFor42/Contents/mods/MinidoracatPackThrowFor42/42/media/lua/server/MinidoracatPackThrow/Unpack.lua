@@ -116,6 +116,8 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     Snapshot.restore(vehicle, snap, opts)
     local cargo = { home = 0, other = 0, ground = 0 }
     if capsule then cargo = Snapshot.restoreCargo(capsule, vehicle, snap) end
+    -- putting items into a container never updates the car's mass; only a part change, a reload or this does (BaseVehicle.java:9083)
+    vehicle:updateTotalMass()
     triggerEvent("OnMinidoracatPackThrowVehicleRestored", vehicle, spawnKey)
     if opts.persist ~= false then vehicle:exit(nil) end -- exit(null) only runs VehiclesDB2.updateVehicleAndTrailer (BaseVehicle.java:2543-2549)
     return vehicle, cargo
