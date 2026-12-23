@@ -79,6 +79,18 @@ function Pack.pack(player, vehicle, opts)
         skipped = table.concat(snap.skipped, ","), script = snap.script, type = t.id }
 end
 
+-- Can setWild(false) tame this kind? The engine has no getter; it reads this table once, the key in any case and the
+-- value as text, the last one wins, true when absent (AnimalDefinitions.java:186-188, 489-490).
+local function tameable(kind)
+    local tame = true
+    for k, v in pairs(AnimalDefinitions.animals[kind] or {}) do
+        if string.lower(tostring(k)) == "canbedomesticated" then
+            tame = string.trim(string.lower(tostring(v))) == "true"
+        end
+    end
+    return tame
+end
+
 -- Catches a live animal in a Pal Sphere: the record is { kind = "animal", animal = Animal.capture(...) } and the loaded
 -- sphere (empty inside, the animal lives only in the record) drops on the animal's square. The menu action
 -- (Play.packAnimal) and a thrown empty sphere share this. opts.capsule: the player's empty sphere, already checked by
@@ -86,10 +98,9 @@ end
 -- sphere; a capsule type, or a capsule as opts.capsule, is WRONG_ITEM); opts.range: as in Pack.pack.
 -- A wild animal rolls once every rule has passed, at Rules.captureChance's total: a miss touches nothing (no record;
 -- the empty sphere is used up only with WildCaptureFailConsumes on: consumed = true) and answers ESCAPED with that
--- chance. A caught one is tamed like vanilla
--- picking up (ISPickupAnimal.complete) when its kind can be (setWild(false) is a no-op for the others,
--- IsoAnimal.java:3214-3225). The animal is removed last, once record and
--- sphere are in place (IsoAnimal.remove deletes it and tells every client).
+-- chance. A caught one comes out tame like one vanilla picks up (ISPickupAnimal.complete: setWild(false)) when its kind
+-- can be; that is written in the record only. The animal itself stays as it was until record and sphere are in place
+-- and is removed last (IsoAnimal.remove deletes it and tells every client): a failed write leaves it wild, in its herd.
 -- Returns the vehicle result shape: { ok = true, capsuleId, x, y, z, type, kind = "animal", animal = { type, breed,
 -- name } } or { ok = false, why, path?, chance?, consumed? }.
 function Pack.packAnimal(player, animal, opts)
@@ -117,8 +128,8 @@ function Pack.packAnimal(player, animal, opts)
     if not Store.gen(Store.bucketOf(capsuleId)) then return { ok = false, why = "CORRUPT" } end
     local sq = animal:getSquare()
     local x, y, z = sq:getX(), sq:getY(), sq:getZ()
-    animal:setWild(false)
     local a = M.Animal.capture(animal, player)
+    a.wild = a.wild and not tameable(a.type) -- what setWild(false) would leave (IsoAnimal.java:3177-3188)
     local by = player:getUsername()
     local now = getTimestampMs()
     local snap = { kind = "animal", animal = a, state = "PACKED", packedBy = by,

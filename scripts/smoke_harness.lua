@@ -3536,9 +3536,9 @@ local function wildCases(live, packer)
     quiet = true
     local hit = Pack.packAnimal(packer, hare, { capsule = cap, typeId = "SphereBasic" })
     quiet = false
-    check(hit.ok and rolls[2] == 50 and hare.log[1] == "setWild:false" and hare.log[#hare.log] == "remove"
+    check(hit.ok and rolls[2] == 50 and #hare.log == 1 and hare.log[1] == "remove"
         and Store.read(hit.capsuleId).animal.wild == false and packer.inv:getItemWithIDRecursiv(cap.id) == nil,
-        "強制成功：照舊收好、setWild(false)、紀錄 wild=false、空膠囊用掉")
+        "強制成功：照舊收好、紀錄 wild=false、空膠囊用掉；動物本身只有最後的 remove")
     -- WildCaptureFailConsumes on: the forced miss takes the capsule this pack used (consumed = true); a refusal that
     -- is not the roll (WILD_OFF here) keeps it; off (above) nothing is used up
     SandboxVars.MinidoracatPackThrow.WildCaptureFailConsumes = true
@@ -3567,6 +3567,35 @@ local function wildCases(live, packer)
     local tame = Pack.packAnimal(packer, live({ square = spot }), { capsule = empty(), typeId = "SphereBasic" })
     quiet = false
     check(sure.ok and tame.ok and #rolls == 2, "成功率 100：最大的骰子也成功；家養動物不擲骰（強制失敗也照收）")
+    -- the record cannot be written (issue #7): the animal is exactly as it was, so the next try rolls again
+    forced(true)
+    local herd, cap4 = live({ wild = true, type = "rabbit", square = spot }), empty()
+    dropWrites, quiet = true, true
+    local lost = Pack.packAnimal(packer, herd, { capsule = cap4, typeId = "SphereBasic" })
+    dropWrites = false
+    local kept = herd.wild and herd.group == "herd" and herd.virtual == 7 and herd.stress == 23.5 and #herd.log == 0
+        and packer.inv:getItemWithIDRecursiv(cap4.id) == cap4
+    local retry = Pack.packAnimal(packer, herd, { capsule = cap4, typeId = "SphereBasic" })
+    quiet = false
+    check(lost.why == "WRITE_FAILED" and kept and #rolls == 4 and retry.ok and Store.read(retry.capsuleId).animal.wild == false,
+        "紀錄寫不進去：野生動物還是野生、還在群裡、壓力沒變、空膠囊還在；再收一次照樣擲骰，收好後紀錄 wild=false")
+    -- the record says what setWild(false) would leave: only a kind that can be domesticated comes out tame
+    local wilds = {}
+    quiet = true
+    for i, o in ipairs({ { type = "rabbit", breed = "swamp", wild = true }, { type = "doe", breed = "whitetailed", wild = true },
+        { type = "moose", breed = "northern", wild = true }, { type = "boar", breed = "razor", wild = true },
+        { type = "lynx", breed = "bobcat", wild = true },
+        { type = "rabbit", breed = "swamp" }, { type = "doe", breed = "whitetailed" } }) do
+        o.square = spot
+        local r, vanilla = Pack.packAnimal(packer, live(o), { capsule = empty(), typeId = "SphereBasic" }), live(o)
+        vanilla:setWild(false)
+        wilds[i] = (r.ok and tostring(Store.read(r.capsuleId).animal.wild) or "not caught: " .. tostring(r.why)) .. "/" .. tostring(vanilla.wild)
+    end
+    quiet = false
+    wilds = table.concat(wilds, " ")
+    check(wilds == "false/false true/true true/true false/false false/false false/false false/false",
+        "紀錄的 wild 和原版 setWild(false) 之後一樣：野兔變家養、鹿仍是野生（MOD 把欄位寫成別的大小寫、字串也一樣；寫了兩次以後面那次為準）、"
+            .. "定義表沒有這一列的照收、本來就家養的不變（" .. wilds .. "）")
     ZombRand, Rules.rollWild = savedRand, savedRoll
     SandboxVars = { MinidoracatPackThrow = {} }
 
@@ -3961,7 +3990,15 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     local Ball = M.FIRST_SPHERE
     CharacterStat = { HUNGER = "HUNGER", THIRST = "THIRST" }
     -- the Lua table the engine reads its kinds from, and its lookups: exact names (AnimalDefinitions.java:830-850)
-    AnimalDefinitions = { animals = { cow = { breeds = { holstein = {} } }, rabbit = { breeds = { swamp = {} } } } }
+    AnimalDefinitions = { animals = { cow = { breeds = { holstein = {} } }, rabbit = { breeds = { swamp = {} } },
+        doe = { breeds = { whitetailed = {} }, canBeDomesticated = false },
+        moose = { breeds = { northern = {} }, CanBeDomesticated = " False " }, -- any case, as text: AnimalDefinitions.java:186-490
+        -- the field twice: a game table keeps the order it was written in and the engine takes the last one
+        boar = setmetatable({ breeds = { razor = {} } }, { __pairs = function()
+            local i, keys = 0, { "canBeDomesticated", "CANBEDOMESTICATED" }
+            return function() i = i + 1; return keys[i], i == 2 and " True " end
+        end }) } }
+    string.trim = string.trim or function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end -- Kahlua: StringLib.java
     function AnimalDefinitions.getDef(kind)
         local def = AnimalDefinitions.animals[kind]
         return def and { getBreedByName = function(_, name) return def.breeds[name] end }
@@ -3983,14 +4020,14 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
             isFertilized = function() return false end, getFertilizedTime = function() return 0 end,
             getAttachedPlayer = function() return o.rope end, getAttachedTree = function() return nil end,
         }
-        local a = { log = {}, wild = o.wild == true,
+        local a = { log = {}, wild = o.wild == true, group = o.wild and "herd" or nil, virtual = o.wild and 7 or 0, stress = 23.5,
             md = { tag = "cow", num = 42.5, flag = true, fn = function() end, [3] = "numeric key" } }
         function a:getData() return d end
         function a:getGeneticDisorder() return javaList({ "dwarf" }) end
         function a:getModData() return self.md end
         function a:getAnimalVisual() return { getSkinTexture = function() return "CowHolstein01" end } end
-        function a:getAnimalType() return "cow" end
-        function a:getBreed() return { getName = function() return "holstein" end } end
+        function a:getAnimalType() return o.type or "cow" end
+        function a:getBreed() return { getName = function() return o.breed or "holstein" end } end
         function a:isFemale() return true end
         function a:getHoursSurvived() return 960.5 end
         function a:getHealth() return o.health or 1 end
@@ -4001,13 +4038,15 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
         function a:getForwardDirectionX() return o.fx or 0 end
         function a:getForwardDirectionY() return o.fy or -1 end
         function a:getStats() return { get = function(_, k) return k == "HUNGER" and 0.31 or 0.27 end } end
-        function a:getStress() return 23.5 end
+        function a:getStress() return self.stress end
         function a:getCustomName() return o.name end
         function a:getAnimalID() return 4321 end
         function a:isWild() return self.wild end
-        function a:setWild(b)
+        function a:setWild(b) -- IsoAnimal.java:3177-3188: group and virtual are its herd, stress is rolled again
             self.log[#self.log + 1] = "setWild:" .. tostring(b)
-            if not b then self.wild = false end
+            if not b and (o.type == "doe" or o.type == "moose") then return end -- adef.canBeDomesticated is false
+            if b then self.stress = 65 else self.group, self.virtual = nil, 0 end
+            self.wild = b
         end
         function a:getAcceptanceLevel() return 66.6 end
         function a:getFullGenomeList()
@@ -4172,7 +4211,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     files[broken] = saved
     Store._resetForTests()
     check(refused.why == "CORRUPT" and #wild.log == 0 and #ground == 0 and packer.inv:getCountTypeRecurse(Ball.empty) == 1,
-        "桶損毀時在馴化前拒絕，不消耗球")
+        "桶損毀時不碰動物就拒絕，不消耗球")
     dropWrites = true
     local lost = live({ square = spot })
     local failed = Pack.packAnimal(packer, lost, { capsule = empty, typeId = "SphereBasic" })
@@ -4184,7 +4223,7 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     M.Fx.broadcast = savedFxB
     quiet = false
     check(dead.ok == false and dead.why == "NO_ANIMAL" and failed.ok == false and failed.why == "WRITE_FAILED"
-        and #lost.log == 1 and afterFail.ground == 0 and afterFail.empties == 1,
+        and #lost.log == 0 and afterFail.ground == 0 and afterFail.empties == 1,
         "收不了的動物不動；紀錄寫不進去：動物留在世界、空膠囊不用掉、地上沒有膠囊")
     local stored = res.ok and Store.read(res.capsuleId) or {}
     check(res.ok and res.kind == "animal" and res.type == "SphereBasic" and res.animal.name == "Bessie" and res.animal.type == "cow"
@@ -4192,8 +4231,8 @@ local function animals() -- 獨立函式：主程式的 local 已接近 200 個�
     check(stored.kind == "animal" and stored.state == "PACKED" and stored.animal.animalId == 4321 and stored.animal.wild == false
         and stored.history[1].ev == "PACKED" and stored.history[1].animal == 4321 and stored.history[1].car == nil
         and stored.script == nil, "紀錄 kind=animal、animal＝快照、PACKED 事件記動物編號不記 car")
-    check(cow.log[1] == "setWild:false" and cow.log[#cow.log] == "remove" and cow.removedWith ~= nil
-        and cow.removedWith.kind == "animal", "快照前 setWild(false)（照原版抱起）；紀錄與地上的膠囊都在之後才 remove 動物")
+    check(#cow.log == 1 and cow.log[1] == "remove" and cow.removedWith ~= nil
+        and cow.removedWith.kind == "animal", "動物本身只有 remove，而且在紀錄與地上的膠囊都在之後")
     check(#ground == 1 and ground[1]:getFullType() == Ball.loaded and packer.inv:getCountTypeRecurse(Ball.empty) == 0,
         "裝好的帕魯球放在動物那一格，玩家的空帕魯球用掉")
     check(packFx and packFx.capsuleId == empty.id and packFx.x == 101,
