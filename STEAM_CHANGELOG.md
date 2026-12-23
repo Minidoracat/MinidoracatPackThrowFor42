@@ -1,17 +1,17 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.19[/h1]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.20[/h1]
 [i]2026-12-23[/i]
 
 [b]English summary[/b]
 [list]
-[*] Baby animals that have been in a Pal Sphere now find their mother again after you release them near her, and can nurse from her.
-[*] It works whether you caught the mother, the baby or both, and even if you save and reload while the mother is in a trailer.
-[*] Babies that were already in a sphere before this update still won't find their mother.
+[*] Releasing an animal whose mod was removed no longer freezes the server (or kicks you out of a single-player world). You now get a message, and the sphere keeps the animal.
+[*] Put the animal mod back and the same Pal Sphere works again. Admin restore is covered too.
+[*] If the server can't save while you catch a wild animal, that animal now stays exactly as it was, instead of becoming a guaranteed catch.
+[*] Simplified Chinese only: five failure titles no longer read as the opposite when no Chinese font pack is installed.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]幼崽進過帕魯球再放出，就找不到母親、也吃不到奶[/b]，現在放在母親附近，很快就會認回來。先收母親、先收幼崽或兩隻都收都可以；母親在拖車上時存檔重開，也認得回來。
-[list]
-[*] 更新前就收進帕魯球的幼崽不適用，放出後還是找不到母親。
-[/list]
+[*] [b]動物 MOD 移除後，放出那個 MOD 的動物會讓整個伺服器停住、之後的進度也存不到（單人會被踢出世界）[/b]，現在會說明「伺服器沒有這種動物」，帕魯球和裡面的動物都留著。把 MOD 裝回來，同一顆球就放得出來。管理員補回也一樣。
+[*] [b]收野生動物時伺服器剛好存不了檔，野兔會變成不是野生的，再丟一次必定抓到[/b]，現在沒收成就完全不變。
+[*] [b]簡體中文沒裝中文化包時，「没有放出动物」這類失敗標題會少掉「没」字，讀成相反的意思[/b]，現在五句標題都改用「未」。
 [/list]
