@@ -3627,10 +3627,12 @@ end
 -- to it. The fakes below do what the engine does with the link (IsoAnimal.java:552-597, 2077-2095, 3117-3130,
 -- AnimalInventoryItem.java:91-121); `attach`, `mother` and `motherId` stand for its fields, hidden from Lua in the game.
 function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個上限
-    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、水上的替身、寫不進紀錄）")
+    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、一母兩崽、替身不進世界、寫不進紀錄）")
     local A, Pack, KEY = M.Animal, M.Pack, "MinidoracatPackThrowMother"
     local savedAnimal, savedItem = IsoAnimal, instanceItem
-    local world, made, water = {}, {}, false
+    local world, made, online, dedicated = {}, {}, {}, true -- online: AnimalInstanceManager, by online id
+    local savedServer = isServer
+    isServer = function() return dedicated end
     local spot = { getX = function() return 101 end, getY = function() return 201 end, getZ = function() return 0 end,
         AddWorldInventoryItem = function() end }
     local function setMother(self, mom)
@@ -3646,7 +3648,11 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
         function a:getMother() return self.mother end
         function a:getBabies() return self.babies and javaList(self.babies) end
         function a:getModData() return self.md end
-        function a:remove() self.gone = true; world[self.id] = world[self.id] ~= self and world[self.id] or nil end
+        function a:remove()
+            self.gone = true
+            world[self.id] = world[self.id] ~= self and world[self.id] or nil
+            online[self.oid or 1] = nil
+        end
         a.setMother = setMother
         return a
     end
@@ -3656,13 +3662,15 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
         world[id] = a
         return a
     end
-    IsoAnimal = { new = function(_, x, y, z, t)
+    IsoAnimal = { new = function(cell, x, y, z, t)
         local function sink(o) return setmetatable(o, { __index = function() return function() end end }) end
         local a = dress(live({ square = spot }), -1)
-        a.at, a.writes, a.setWild = x .. "," .. y .. "," .. z, 0, nil
+        a.onSquare = cell ~= nil or x ~= 0 or y ~= 0 or z ~= 0 -- the constructor puts it there, not addToWorld
+        a.oid, a.writes, a.setWild = dedicated and 100 + #made or 1, 0, nil
+        if dedicated then online[a.oid] = a end
         local d, stats, vis = sink(a:getData()), sink(a:getStats()), sink(a:getAnimalVisual())
         made[#made + 1] = a
-        function a:getAnimalType() if not (water and x == 0) then return t end end
+        function a:getAnimalType() return t end
         function a:getFullGenomeList() return javaList({}) end
         function a:getGeneticDisorder() return sink({ size = function() return 0 end }) end
         function a:getData() return d end
@@ -3677,8 +3685,10 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
             if k:find("^set") then return function(self) self.writes = self.writes + 1 end end
         end })
     end }
+    local noItem = false
     instanceItem = function(t)
         if t ~= "Base.Animal" then return savedItem(t) end
+        if noItem then return nil end
         return { setAnimal = function(_, a) a.item = 99; if a.mother then a.attach = a.mother.id end end }
     end
     -- the engine's tick: a baby without a mother in the world looks for the id it waits for
@@ -3719,8 +3729,9 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     made = {}
     local out = release(s)
     check(s.modData[KEY] == 200 and out.id == 201 and out.mother == nil and out.attach == 200 and out.item == 0
-        and out.copiedAfter == 0 and #made == 2 and made[2].at == "0,0,0" and made[2].gone and world[200] == mom,
-        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身在 0,0,0 建、馬上移除，寫欄位之前就抄完")
+        and out.copiedAfter == 0 and #made == 2 and out == made[2] and out.onSquare and not made[1].onSquare
+        and made[1].gone and online[made[1].oid] == nil and online[out.oid] == out and world[200] == mom,
+        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身不進世界、登錄收掉，寫欄位之前就抄完")
     check(linked(200) and again(200), "只收幼崽：接回；母獸再收放一次仍接著")
     mom, calf = pair(300)
     local sm, sc = pack(mom), pack(calf)
@@ -3747,17 +3758,37 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     release(pack(born(600)))
     check(#made == 1 and world[600].attach == 0, "沒有母親的動物：不建替身、不等誰")
     mom, calf = pair(700)
+    local twin = born(702, mom)
+    sm = pack(mom)
+    check(calf.md[KEY] == 700 and twin.md[KEY] == 700, "一母兩崽：收母獸時兩隻都留編號")
+    dedicated = false
+    online[1] = twin -- in SP every animal has the online id 1; a hatched chick is the one listed there
     sc = pack(calf)
-    water = true
-    out = release(sc)
-    water = false
-    check(out.id == 701 and out.attach == 0 and world[701] == out, "0,0 是水的地圖：替身建不起來，幼崽照樣放出（沒有母親）")
+    online[1] = twin
+    release(sc)
+    check(online[1] == twin, "單人：替身不碰登錄表（列在預設編號 1 的那隻還在）")
+    dedicated = true
+    release(sm)
+    tick()
+    check(world[701].mother == world[700] and twin.mother == world[700] and #world[700].babies == 2, "一母兩崽：兩隻都接回")
+    mom, calf = pair(750)
+    sc = pack(calf)
+    made, noItem = {}, true
+    local ok = pcall(release, sc)
+    noItem = false
+    check(not ok and #made == 1 and not made[1].onSquare, "替身做不出來：在建立幼崽之前就停下，場上沒有多一隻")
+    made = {}
+    sc.modData[KEY] = 0
+    release(sc)
+    sc.modData[KEY] = true
+    local odd = release(sc)
+    check(#made == 2 and odd.id == 751 and odd.attach == 0, "編號是 0 或不是數字：不建替身，照樣放出")
     mom, calf = pair(800)
     dropWrites = true
     local lost = pack(mom)
     dropWrites = false
     check(lost == false and calf.md[KEY] == nil and calf.mother == mom and not mom.gone, "紀錄寫不進去：母獸與幼崽都不動")
-    IsoAnimal, instanceItem = savedAnimal, savedItem
+    IsoAnimal, instanceItem, isServer = savedAnimal, savedItem, savedServer
 end
 
 local function animals() -- 獨立函式：主程式的 local 已接近 200 個上限
