@@ -3627,7 +3627,7 @@ end
 -- to it. The fakes below do what the engine does with the link (IsoAnimal.java:552-597, 2077-2095, 3117-3130,
 -- AnimalInventoryItem.java:91-121); `attach`, `mother` and `motherId` stand for its fields, hidden from Lua in the game.
 function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個上限
-    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、一母兩崽、替身不留在任何清單、寫不進紀錄）")
+    print("Mother：幼崽的母親編號（四種收放順序、讀檔後再收、等媽媽時再收、一母兩崽、替身解除登記、寫不進紀錄、定時留編號）")
     local A, Pack, KEY = M.Animal, M.Pack, "MinidoracatPackThrowMother"
     local savedAnimal, savedItem = IsoAnimal, instanceItem
     local world, made, online, dedicated = {}, {}, {}, true -- online: AnimalInstanceManager, by online id
@@ -3806,8 +3806,8 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
 
     -- the timed check, through the event it hooks: a server and SP have it, an MP client does not
     local minute
-    local function hook(client)
-        minute = nil
+    local function hook(client, server)
+        minute, dedicated = nil, server
         local savedClient, savedEvent = isClient, rawget(Events, "EveryOneMinute")
         isClient = function() return client end
         Events.EveryOneMinute = { Add = function(fn) minute = fn end }
@@ -3815,20 +3815,19 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
         isClient, Events.EveryOneMinute, M.Animal = savedClient, savedEvent, A
         return minute ~= nil
     end
-    check(not hook(true) and hook(false), "定時留編號：伺服器與單人才掛，多人客戶端不掛")
-    -- the cell hands out a list of its own every time, in another order (a HashSet)
+    check(not hook(true, false) and hook(false, false) and hook(false, true), "定時留編號：單人與伺服器才掛，多人客戶端不掛")
+    -- getAnimals hands out a list of its own every time, in another order (a HashSet)
     local savedCell, asked, lists = getCell, 0, 0
-    getCell = function()
+    local cell = { getAnimals = function()
         local list = {}
         for _, a in pairs(world) do list[#list + 1] = a end
         lists = lists + 1
         local up = lists % 2 == 0
         table.sort(list, function(a, b) if up then return a.id < b.id end return a.id > b.id end)
-        return { getAnimals = function()
-            return { size = function() return #list end, isEmpty = function() return #list == 0 end,
-                poll = function() return table.remove(list, 1) end }
-        end }
-    end
+        return { size = function() return #list end, isEmpty = function() return #list == 0 end,
+            poll = function() return table.remove(list, 1) end }
+    end }
+    getCell = function() return cell end
     local function only(from, pairsOf) -- a world of just these pairs; asked counts the animals looked at
         for id in pairs(world) do world[id] = nil end
         for i = 0, pairsOf - 1 do
