@@ -3698,7 +3698,7 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
             if a.mother then a.attach = a.mother.id end
         end }
     end
-    -- nothing in the world, the lists or the sound system holds on to it
+    -- not on a square, in the online list, or held by the sound system or its descriptor
     local function loose(a) return not a.onSquare and not a.sounds and not a.held and online[a.oid] ~= a end
     -- the engine's tick: a baby without a mother in the world looks for the id it waits for
     local function tick()
@@ -3740,7 +3740,7 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     check(s.modData[KEY] == 200 and out.id == 201 and out.mother == nil and out.attach == 200 and out.item == 0
         and out.copiedAfter == 0 and #made == 2 and out == made[2] and out.onSquare and out.sounds and out.held
         and loose(made[1]) and online[out.oid] == out and world[200] == mom,
-        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身不留在任何清單，寫欄位之前就抄完")
+        "放出幼崽：紀錄帶母親編號，getMother() 是 nil、只留等待的編號；替身解除登記，寫欄位之前就抄完")
     check(linked(200) and again(200), "只收幼崽：接回；母獸再收放一次仍接著")
     mom, calf = pair(300)
     local sm, sc = pack(mom), pack(calf)
@@ -3786,7 +3786,7 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     made, badItem = {}, true
     local ok = pcall(release, sc)
     badItem = false
-    check(not ok and #made == 1 and loose(made[1]), "替身做到一半出錯：在建立幼崽之前就停下，場上與登錄都沒有多一隻")
+    check(not ok and #made == 1 and loose(made[1]), "替身做到一半 Lua 出錯：在建立幼崽之前就停下，場上與登錄都沒有多一隻")
     made, noItem, quiet = {}, true, true
     local plain = release(sc)
     noItem, quiet = false, false
@@ -3804,13 +3804,30 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
     dropWrites = false
     check(lost == false and calf.md[KEY] == nil and calf.mother == mom and not mom.gone, "紀錄寫不進去：母獸與幼崽都不動")
 
-    -- the timed check: the cell lists what is in the world, by id
-    local savedCell, asked = getCell, 0
+    -- the timed check, through the event it hooks: a server and SP have it, an MP client does not
+    local minute
+    local function hook(client)
+        minute = nil
+        local savedClient, savedEvent = isClient, rawget(Events, "EveryOneMinute")
+        isClient = function() return client end
+        Events.EveryOneMinute = { Add = function(fn) minute = fn end }
+        loadfile(MEDIA .. "/server/MinidoracatPackThrow/Animal.lua")()
+        isClient, Events.EveryOneMinute, M.Animal = savedClient, savedEvent, A
+        return minute ~= nil
+    end
+    check(not hook(true) and hook(false), "定時留編號：伺服器與單人才掛，多人客戶端不掛")
+    -- the cell hands out a list of its own every time, in another order (a HashSet)
+    local savedCell, asked, lists = getCell, 0, 0
     getCell = function()
         local list = {}
         for _, a in pairs(world) do list[#list + 1] = a end
-        table.sort(list, function(a, b) return a.id < b.id end)
-        return { getAnimals = function() return javaList(list) end }
+        lists = lists + 1
+        local up = lists % 2 == 0
+        table.sort(list, function(a, b) if up then return a.id < b.id end return a.id > b.id end)
+        return { getAnimals = function()
+            return { size = function() return #list end, isEmpty = function() return #list == 0 end,
+                poll = function() return table.remove(list, 1) end }
+        end }
     end
     local function only(from, pairsOf) -- a world of just these pairs; asked counts the animals looked at
         for id in pairs(world) do world[id] = nil end
@@ -3824,18 +3841,38 @@ function motherCases(live, packer) -- 全域：主程式的 local 已到 200 個
         for id, a in pairs(world) do if a.md[KEY] ~= nil then n = n + (a.mother and a.md[KEY] == id - 1 and 1 or 1000) end end
         return n
     end
+    local function minutes(n)
+        local out = {}
+        for i = 1, n do asked = 0; minute(); out[i] = asked .. "/" .. marked() end
+        return table.concat(out, " ")
+    end
+    only(5000, 0)
+    minute() -- nothing loaded yet
     only(5000, 60)
-    local turns = {}
-    for i = 1, 3 do asked = 0; A.markSome(); turns[i] = asked .. "/" .. marked() end
-    check(table.concat(turns, " ") == "50/25 50/50 20/60", "定時留編號：一次最多看 50 隻，三次看完 120 隻；只記有母親的（" .. table.concat(turns, " ") .. "）")
-    only(6000, 0)
-    A.markSome()
-    only(6000, 5)
-    A.markSome()
-    check(marked() == 5, "動物變少或一隻都沒有（換到別處）：下一次從頭看起，不會漏掉")
+    lists = 0
+    local turns = minutes(3)
+    check(turns == "50/25 50/50 20/60" and lists == 1,
+        "定時留編號：一次最多看 50 隻，三次看完 120 隻、只取一次清單；只記有母親的（" .. turns .. "，清單 " .. lists .. "）")
+    only(6000, 60)
+    minute()
+    local gone = 0
+    for id = 6000, 6118, 2 do -- ten pairs already looked at drive off
+        if gone < 10 and world[id + 1].md[KEY] then world[id], world[id + 1], gone = nil, nil, gone + 1 end
+    end
+    minute(); minute()
+    check(gone == 10 and marked() == 50, "看到一半有動物離開：還在的全部看過，沒有漏掉")
     only(7000, 1)
     mom, calf = world[7000], world[7001]
-    A.markSome()
+    local other = born(7010)
+    calf:setMother(other) -- another mod's adoption; the first mother still lists it
+    minute()
+    sm = pack(mom)
+    check(calf.md[KEY] == 7010, "換過母親的幼崽：收走前一隻母獸不蓋掉現任的編號")
+    calf.md[KEY] = 7000
+    check(pack(calf).modData[KEY] == 7010, "幼崽身上的編號過期：收的時候以現在的母親為準")
+    only(7000, 1)
+    mom, calf = world[7000], world[7001]
+    minute()
     world[7000] = nil -- into the trailer: off the map, never in a sphere
     reload()
     mom.babies = nil

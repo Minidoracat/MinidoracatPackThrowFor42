@@ -4,7 +4,8 @@
 -- Not written back (no Lua setter; reset or recomputed): lastMilkTimer, eggsToday, clutchSize, petTimer,
 -- lastPregnancyTime, lastImpregnateTime, milkRemoved, migrationGroup. In MP every client rolls its own coat colour
 -- (vanilla); the server keeps the stored one. A baby's link to its mother (motherId, attachBackToMother: neither readable
--- nor writable from Lua) travels as the mother's animal id in modData (MOTHER) and goes back through waitingFor.
+-- nor writable from Lua) travels as the mother's animal id in modData (MOTHER) and goes back through waitingFor. Every
+-- game minute markSome leaves that id on some of the animals in the world.
 if isClient() then return end
 require "MinidoracatPackThrow/Core"
 local M = MinidoracatPackThrow
@@ -55,27 +56,26 @@ function Animal.capture(a, player)
     }
 end
 
--- Leaves the mother's id on her babies when she goes into a sphere: once the world is loaded again a baby whose mother is
--- away has no getMother() to read when it is caught too.
-function Animal.markBabies(mom)
-    local list = mom:getBabies()
-    for i = 0, (list and list:size() or 0) - 1 do list:get(i):getModData()[MOTHER] = mom:getAnimalID() end
+-- Leaves the mother's id on a baby: once the world is loaded again a baby whose mother is away has no getMother() to read
+-- when it is caught. It goes when the baby grows up (AnimalData.java:1380-1442).
+local function noteMother(a)
+    local mom = a:getMother()
+    if mom then a:getModData()[MOTHER] = mom:getAnimalID() end
 end
 
--- The same for a mother that leaves in a trailer or in somebody's arms: no event tells, so every game minute the next
--- BATCH loaded animals that have their mother get her id. It goes when they grow up (AnimalData.java:1380-1442).
--- shortcut: with n animals loaded each one's turn comes every n / 50 game minutes; raise BATCH if herds reach thousands.
-local BATCH, at = 50, 0
+-- When a mother goes into a sphere.
+function Animal.markBabies(mom)
+    local list = mom:getBabies()
+    for i = 0, (list and list:size() or 0) - 1 do noteMother(list:get(i)) end
+end
+
+-- For a mother that leaves in a trailer or in somebody's arms no event tells: every game minute the next BATCH animals.
+-- getAnimals() copies the loaded ones into a list of our own, in no order (IsoCell.java:2495-2505): it is taken once per
+-- round and used up from the front, so nobody is skipped when animals come and go. A round takes n / BATCH minutes.
+local BATCH, left = 50, nil
 function Animal.markSome()
-    local list = getCell():getAnimals()
-    local n = list:size()
-    if at >= n then at = 0 end
-    for i = at, math.min(at + BATCH, n) - 1 do
-        local a = list:get(i)
-        local mom = a:getMother()
-        if mom then a:getModData()[MOTHER] = mom:getAnimalID() end
-    end
-    at = at + BATCH
+    if not left or left:isEmpty() then left = getCell():getAnimals() end
+    for _ = 1, math.min(BATCH, left:size()) do noteMother(left:poll()) end
 end
 Events.EveryOneMinute.Add(Animal.markSome)
 
@@ -84,10 +84,10 @@ Events.EveryOneMinute.Add(Animal.markSome)
 -- for (attachBackToMother) has no Lua setter. Putting an animal into the vanilla animal item sets it from its mother
 -- object (AnimalInventoryItem.java:91-121), so this stand-in is its own mother; copyFrom hands on the id, not the mother
 -- (IsoAnimal.java:2077-2095). With no cell and at 0, 0, 0 the constructor puts it on no square and in no object list
--- (IsoGameCharacter.java:806-808, 839-842). What it does register is undone first, so an error later leaves nothing:
--- its sound emitters (FMODSoundEmitter.java:63-64) and descriptor (IsoPlayer.java:567) would hold on to it until the
--- world closes, and a server lists it under a new online id (IsoAnimal.java:1487-1489). No remove() in SP: there it would
--- take out whatever is listed under the default online id.
+-- (IsoGameCharacter.java:806-808, 839-842). What would hold on to it until the world closes is undone first, before
+-- anything can go wrong: its sound emitters (FMODSoundEmitter.java:63-64), its descriptor (IsoPlayer.java:567) and on a
+-- server its online id (IsoAnimal.java:1487-1489); remove() keeps it for 5 more seconds (AnimalPopulationManager.java:97-115).
+-- No remove() in SP: there it would take out whatever is listed under the default online id.
 local function waitingFor(id, s)
     local item = instanceItem("Base.Animal")
     if not item then -- another mod took it away; the id stays on the baby for the next sphere
