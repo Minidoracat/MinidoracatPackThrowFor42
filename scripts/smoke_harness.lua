@@ -32,6 +32,7 @@ function isClient() return false end
 function isServer() return true end
 function writeLog(_, text) logLines[#logLines + 1] = text end
 function getText(key) return key end
+function getTextOrNull() return nil end
 local realPrint = print
 local quiet = false
 function print(...) if not quiet then realPrint(...) end end
@@ -246,7 +247,10 @@ local function fakeCar(sqlId, script)
     return { getSqlId = function() return sqlId end, getScriptName = function() return script or "Base.PickUpTruck" end }
 end
 function getScriptManager()
-    return { getVehicle = function(_, s) return s == "Base.PickUpTruck" and { getName = function() return "PickUpTruck" end } or nil end }
+    return { getVehicle = function(_, s)
+        return s == "Base.PickUpTruck" and { getName = function() return "PickUpTruck" end, getCarModelName = function() return nil end,
+            getSkinCount = function() return 4 end } or nil
+    end }
 end
 function getOnlinePlayers() return javaList({}) end
 
@@ -648,11 +652,12 @@ do (function()
     IsoDirections = { N = "N" }
     local truck, step = { General = { "Base.PickUpTruckLightsFire" }, Alternate = { "Base.PickUpTruck" } }, { General = { "Base.StepVanMail" } }
     local swapFn, regions = function() end, {}
-    ProfessionVehicles = { PickUpTruck = truck, StepVan = step, General = regions, CheckSwap = swapFn }
+    local swaps = { PickUpTruck = truck, StepVan = step, General = regions, CheckSwap = swapFn }
+    ProfessionVehicles = swaps
     local function intact()
         local n = 0
         for _ in pairs(ProfessionVehicles) do n = n + 1 end
-        return n == 4 and ProfessionVehicles.PickUpTruck == truck and ProfessionVehicles.StepVan == step
+        return n == 4 and ProfessionVehicles == swaps and swaps.PickUpTruck == truck and ProfessionVehicles.StepVan == step
             and ProfessionVehicles.General == regions and ProfessionVehicles.CheckSwap == swapFn
     end
     local during, skins = {}, {}
@@ -672,16 +677,20 @@ do (function()
     local none, noneBack = spawnAs(function() return nil end), intact()
     local out, outBack = spawnAs(function() return { getSqlId = function() return -1 end } end), intact()
     fullSnap.skin = 0
-    local threw, threwBack = spawnAs(function() error("another mod's OnSpawnVehicleEnd") end), intact()
+    local threw, threwBack = spawnAs(function() error("addVehicleDebug threw") end), intact()
     check(during[1] and during[2] and during[3], "生車當下換車表沒有這款，別的車款和函式都在")
     check(none and noneBack and out and outBack, "沒生出車、車沒放進世界：換車表逐項同原本（同一個表）")
-    check(threw and threwBack, "放車中途丟錯：回 BLOCKED，換車表仍完整放回")
+    check(threw and threwBack, "生車函式丟錯：回 BLOCKED，換車表仍完整放回")
     fullSnap.skin = -1
     spawnAs(function() return nil end)
+    for _, n in ipairs({ 4, 5 }) do -- the fake script has 4 skins
+        fullSnap.skin = n
+        spawnAs(function() return nil end)
+    end
     fullSnap.skin = nil
     spawnAs(function() return nil end)
-    check(skins[1] == 3 and skins[3] == 0 and skins[4] == "nil" and skins[5] == "nil",
-        "生車就帶快照的外觀編號（0 也算）；快照沒有編號或 -1 照舊讓引擎抽")
+    check(skins[1] == 3 and skins[3] == 0 and skins[4] == "nil" and skins[5] == "nil" and skins[6] == "nil" and skins[7] == "nil",
+        "生車就帶快照的外觀編號（0 和最後一種都算）；沒有編號、-1、或這款已經沒有那種外觀，照舊讓引擎抽")
     ProfessionVehicles = { StepVan = step }
     local unlisted = spawnAs(function() return nil end)
     check(unlisted and ProfessionVehicles.PickUpTruck == nil and ProfessionVehicles.StepVan == step,
@@ -789,7 +798,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         Car[f] = function() end
     end
     function Car:getScriptName() return "Base.PickUpTruck" end
-    function Car:getScript() return nil end
+    function Car:getScript() return getScriptManager():getVehicle("Base.PickUpTruck") end
     function Car:getSkinIndex() return 0 end
     function Car:getColorHue() return 0.1 end
     function Car:getColorSaturation() return 0.2 end
@@ -897,24 +906,33 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     check(skirts.item == nil and next(skirts.md.tuning2) == nil, "快照裡空著的改裝槽維持空的（新車隨機抽到的拿掉）")
 
     print("Snapshot.restore：外觀編號設好、零件裝回之後才重新貼圖；W900 貨櫃請它自己的函式重畫（issue #10）")
-    local function repaint(visual)
+    local function repaint(visual, n, count)
         local f, steps = car({ { "TruckBedContainer_1", nil, 100, {} } }), {}
+        f.skin = "engine"
+        f.getScript = function() return { getSkinCount = function() return count or 4 end } end
         f.setSkinIndex = function(_, n) f.skin = n; steps[#steps + 1] = "skin" .. n end
         f.updateSkin = function() steps[#steps + 1] = "paint" .. tostring(f.skin) end
         W900ContainerVisual = visual and { applyForVehicle = function(c, force)
             steps[#steps + 1] = "box" .. tostring(c == f and force == true and f.byId.TruckBedContainer_1.item ~= nil and f.skin)
             visual()
         end }
-        addVehicleDebug = function() return f end
+        local swap = {}
+        local swaps = { PickUpTruck = swap }
+        ProfessionVehicles = swaps
+        addVehicleDebug = function() return swaps.PickUpTruck == nil and f end
         local s = M.Snapshot.capture(car({ { "TruckBedContainer_1", bulb, 90, {} } }))
-        s.skin = 2
+        s.skin = n or 2
         quiet = true
         local ok, got = pcall(M.Unpack.spawn, s, {}, "N")
         quiet = false
-        W900ContainerVisual = nil
-        return ok and got == f and table.concat(steps, " ")
+        local same = ProfessionVehicles == swaps and swaps.PickUpTruck == swap
+        W900ContainerVisual, ProfessionVehicles = nil, nil
+        return ok and got == f and same and table.concat(steps, " ")
     end
-    check(repaint(nil) == "skin2 paint2", "沒裝 rSemiTruck：設好編號後重新貼圖一次，不出錯")
+    check(repaint(nil) == "skin2 paint2", "沒裝 rSemiTruck：設好編號後重新貼圖一次，不出錯；換車表生車時沒有這款、放好車後是原本那個表")
+    check(repaint(nil, 3) == "skin3 paint3" and repaint(nil, 4) == "paintengine" and repaint(nil, 5) == "paintengine"
+        and repaint(nil, 0, 0) == "paintengine",
+        "車輛 MOD 少了那種外觀（編號等於或超過總數）：留著引擎抽的，不寫越界編號（寫了重新貼圖會變成沒有貼圖）")
     check(repaint(function() end) == "skin2 box2 paint2", "裝了 rSemiTruck：貨櫃零件裝回、編號設好之後強制重畫一次，再重新貼圖")
     check(repaint(function() error("another mod's bug") end) == "skin2 box2 paint2", "它的重畫丟錯：車照樣放好、照樣重新貼圖")
 

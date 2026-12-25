@@ -293,12 +293,21 @@ function Snapshot.missing(snap)
     return nil
 end
 
+-- The packed skin number, or nil when this model has no such skin (any more): the car then keeps the engine's pick.
+-- setSkinIndex also takes the skin count itself, and updateSkin would leave that car untextured (BaseVehicle.java:1384-1414).
+function Snapshot.skin(snap, script)
+    local n = snap.skin
+    if type(n) == "number" and n >= 0 and n < script:getSkinCount() then return n end
+    return nil
+end
+
 -- Writes the snapshot onto a freshly spawned vehicle in the same tick (before its first full update).
 -- Part containers are emptied (spawn loot, random glovebox key); restoreCargo refills them.
 -- opts.transmit: also flag every transmit* afterwards (test knob; the first full update already carries all).
 function Snapshot.restore(vehicle, snap, opts)
     vehicle:setKeyId(snap.keyId)
-    if snap.skin and snap.skin >= 0 then vehicle:setSkinIndex(snap.skin) end
+    local skin = Snapshot.skin(snap, vehicle:getScript())
+    if skin then vehicle:setSkinIndex(skin) end
     vehicle:setColorHSV(snap.hsv[1], snap.hsv[2], snap.hsv[3])
     vehicle:setRust(snap.rust)
     for id, v in pairs(snap.blood or {}) do vehicle:setBloodIntensity(id, v) end

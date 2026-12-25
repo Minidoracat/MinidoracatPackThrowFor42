@@ -101,7 +101,7 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     local defaults = damn and damn.processDefaults
     -- The packed skin from the start: with nil the engine rolls one and binds its textures, also to the parts that
     -- share the body's (BaseVehicle.java:829-831, ModelManager.java:1101-1144).
-    local skin = type(snap.skin) == "number" and snap.skin >= 0 and snap.skin or nil
+    local skin = Snapshot.skin(snap, script)
     -- On OnSpawnVehicleStart vanilla turns a model listed in ProfessionVehicles into another one by where it stands
     -- (server/Vehicles/ProfessionVehicles.lua:261-315). A packed car is not a new one: its entry (keyed by the name
     -- without the module) is out of the table while it spawns (issue #10).
