@@ -350,6 +350,13 @@ function Snapshot.restore(vehicle, snap, opts)
     vehicle:updatePartStats()
     vehicle:updateBulletStats()
     vehicle:doDamageOverlay()
+    -- rSemiTruck (Workshop 3409472393) shows a container's colour as part models, set on OnSpawnVehicleEnd: too early,
+    -- the container part was not back yet. Returns false for any other car. The car is in the world: never throw here.
+    if W900ContainerVisual and W900ContainerVisual.applyForVehicle then
+        local ok, err = pcall(W900ContainerVisual.applyForVehicle, vehicle, true)
+        if not ok then M.log("W900ContainerVisual failed: " .. tostring(err)) end
+    end
+    vehicle:updateSkin() -- setSkinIndex only changes the number, the textures stay (BaseVehicle.java:1384-1414)
     if opts and opts.transmit then transmitAll(vehicle) end
 end
 

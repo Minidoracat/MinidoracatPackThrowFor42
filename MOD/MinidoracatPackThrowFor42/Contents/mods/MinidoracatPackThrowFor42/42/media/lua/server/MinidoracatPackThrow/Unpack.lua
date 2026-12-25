@@ -89,7 +89,8 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
         M.log("snapshot missing " .. bad .. ", not spawning")
         return nil, "CORRUPT"
     end
-    if not getScriptManager():getVehicle(snap.script) then return nil, "SCRIPT_MISSING" end
+    local script = getScriptManager():getVehicle(snap.script)
+    if not script then return nil, "SCRIPT_MISSING" end
     if not square then return nil, "BLOCKED" end
     -- SP and hosted games run damnlib's client Init inside addVehicleDebug, before the snapshot is written back: each
     -- slot empty in the fresh spawn gets a random default sent as a queued silentPartInstall command, which lands
@@ -98,10 +99,20 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     local facing = IsoDirections[dir or "N"] or IsoDirections.N
     local damn = DAMN and DAMN.Parts
     local defaults = damn and damn.processDefaults
-    if defaults then damn.processDefaults = function() end end -- nothing may throw before it is put back
+    -- The packed skin from the start: with nil the engine rolls one and binds its textures, also to the parts that
+    -- share the body's (BaseVehicle.java:829-831, ModelManager.java:1101-1144).
+    local skin = type(snap.skin) == "number" and snap.skin >= 0 and snap.skin or nil
+    -- On OnSpawnVehicleStart vanilla turns a model listed in ProfessionVehicles into another one by where it stands
+    -- (server/Vehicles/ProfessionVehicles.lua:261-315). A packed car is not a new one: its entry (keyed by the name
+    -- without the module) is out of the table while it spawns (issue #10).
+    local swaps, name = ProfessionVehicles, script:getName()
+    local swap = swaps and swaps[name]
+    if defaults then damn.processDefaults = function() end end -- nothing may throw before both are put back
+    if swap then swaps[name] = nil end
     spawning = true
-    local ok, vehicle = pcall(addVehicleDebug, snap.script, facing, nil, square)
+    local ok, vehicle = pcall(addVehicleDebug, snap.script, facing, skin, square)
     spawning = false
+    if swap then swaps[name] = swap end
     if defaults then damn.processDefaults = defaults end
     -- An invalid spot (indoors outside a vehicle zone; Footprint.clear refuses it first, the debug commands skip that)
     -- skips addToWorld and VehiclesDB2.addVehicle yet returns the vehicle (LuaManager.java:10817-10828,
