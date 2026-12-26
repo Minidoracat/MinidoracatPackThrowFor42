@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Babies released from a Pal Sphere now recognize their mother nearby again and can nurse from her."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Vehicles unpacked from a capsule now look the same as before and no longer turn into another model."
 }
