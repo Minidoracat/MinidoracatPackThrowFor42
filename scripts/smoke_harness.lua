@@ -5907,6 +5907,197 @@ local function shellCases() -- 獨立函式：主程式的 local 已接近 200 �
 end
 shellCases()
 
+print("CargoLock：加油、抽油不選也不列膠囊貨物裡的汽油罐與抽油管（issue #11），一般背包照找；一次做完就換回原版搜尋")
+-- 原版的選罐與選單（ISVehiclePartMenu.lua:41-103、257-290，ISVehicleMenu.lua:1056-1095，ISVehiclePartMenu.doAddFuelMenu／
+-- doSiphonFuelMenu）只留背包搜尋那幾行；容器方法照引擎走訪：先這一層、再進每個袋子（ItemContainer.java:1364-1390）
+do -- 主程式的 local 已到 200 個上限
+local function fuelCases()
+    local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
+    local saved = { xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, vmenu = ISVehicleMenu,
+        pmenu = ISVehiclePartMenu, utils = VehicleUtils, ic = ItemContainer, cmt = __classmetatables, Events = Events, loaded = {} }
+    for _, k in ipairs(keys) do saved.loaded[k] = loaded[k]; loaded[k] = true end
+    local starts = {}
+    Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } },
+        { __index = function() return { Add = function() end } end })
+    local function walk(inv, pred, out)
+        for _, x in ipairs(inv.list) do if pred(x) == true then out[#out + 1] = x end end
+        for _, x in ipairs(inv.list) do if x.inv then walk(x.inv, pred, out) end end
+        return out
+    end
+    local function tagged(tag, pred) return function(x) return x.tag == tag and (not pred or pred(x) == true) end end
+    local methods = {
+        containsEvalRecurse = function(inv, pred) return #walk(inv, pred, {}) > 0 end,
+        getAllEvalRecurse = function(inv, pred) return javaList(walk(inv, pred, {})) end,
+        getFirstEvalRecurse = function(inv, pred) return walk(inv, pred, {})[1] end,
+        getFirstTagRecurse = function(inv, tag) return walk(inv, tagged(tag), {})[1] end,
+        getFirstTagEvalRecurse = function(inv, tag, pred) return walk(inv, tagged(tag, pred), {})[1] end,
+    }
+    local original = {}
+    for k, f in pairs(methods) do original[k] = f end
+    ItemContainer = { class = "ItemContainer" }
+    __classmetatables = { ItemContainer = { __index = methods } }
+
+    local p = newPlayer("driver")
+    setmetatable(p.inv, { __index = methods })
+    local handList -- a container button of its own: a capsule in the hands or on the floor
+    local function getContainers()
+        local out = { p.inv, handList }
+        for _, x in ipairs(walk(p.inv, function(x) return x.inv ~= nil end, {})) do out[#out + 1] = x.inv end
+        return out
+    end
+    VehicleUtils = { getContainers = getContainers }
+    function VehicleUtils.getItems(n)
+        local byType, byTag = {}, {}
+        for _, c in ipairs(VehicleUtils.getContainers(n)) do
+            for _, x in ipairs(c.list) do
+                local full = x:getFullType()
+                byType[full] = byType[full] or {}
+                table.insert(byType[full], x)
+                if x.tag then byTag[x.tag] = byTag[x.tag] or {}; table.insert(byTag[x.tag], x) end
+            end
+        end
+        return byType, byTag
+    end
+    local function petrol(x) return x.litres ~= nil and x.litres > 0 end
+    local function notFull(x) return petrol(x) and x.litres < 10 end
+    local function empty(x) return x.litres == 0 end
+    local function most(list)
+        local best
+        for i = 0, list:size() - 1 do
+            if not best or list:get(i).litres > best.litres then best = list:get(i) end
+        end
+        return best
+    end
+    local broken, used, offered = false, nil, nil
+    local P = {}
+    ISVehiclePartMenu = P
+    function P.getGasCanNotEmpty(pl)
+        local inv = pl:getInventory()
+        return inv:containsEvalRecurse(petrol) and most(inv:getAllEvalRecurse(petrol)) or nil
+    end
+    function P.getGasCanNotFull(pl)
+        if broken then error("vanilla broke") end
+        local inv = pl:getInventory()
+        if inv:containsEvalRecurse(notFull) then return most(inv:getAllEvalRecurse(notFull)) end
+        return inv:getFirstEvalRecurse(empty)
+    end
+    function P.onAddGasoline(pl) used = { can = P.getGasCanNotEmpty(pl) } end
+    function P.onTakeGasoline(pl, _, item)
+        local _, byTag = VehicleUtils.getItems(0)
+        local can, hose = item or P.getGasCanNotFull(pl), byTag.siphon and byTag.siphon[1]
+        used = can and hose and { can = can, hose = hose } or {}
+    end
+    function P.doAddFuelMenu(pl) offered.add = pl:getInventory():getAllEvalRecurse(petrol):size() end
+    function P.doSiphonFuelMenu(pl)
+        offered.siphon = pl:getInventory():getAllEvalRecurse(function(x) return notFull(x) or empty(x) end):size()
+        offered.hose = pl:getInventory():getFirstTagRecurse("siphon")
+    end
+    local function fill(_, _, wheel)
+        local inv = p:getInventory()
+        offered = {}
+        if inv:containsEvalRecurse(petrol) then
+            if wheel then offered.add = true else P.doAddFuelMenu(p) end
+        end
+        if P.getGasCanNotFull(p) or inv:containsEvalRecurse(empty) or inv:containsEvalRecurse(notFull) then
+            if wheel then offered.siphon, offered.hose = true, inv:getFirstTagRecurse("siphon") else P.doSiphonFuelMenu(p) end
+        end
+    end
+    ISVehicleMenu = { FillPartMenu = fill }
+    ISInventoryTransferAction = { isValid = function() return true end }
+    ISInventoryPaneContextMenu = { getContainers = function(list) return list end }
+    loadfile(MEDIA .. "/client/MinidoracatPackThrow/CargoLock.lua")()
+    -- MODs loaded later wrap the menu: tsarslib asks for cans (TsarLiqudTanker.lua), rSemiTruck lists containers for its
+    -- water tanks (W900_CisternContext.lua:530-535)
+    local cans, containers, inner = nil, nil, ISVehicleMenu.FillPartMenu
+    ISVehicleMenu.FillPartMenu = function(...)
+        cans = #(VehicleUtils.getItems(0)["Base.PetrolCan"] or {})
+        containers = p:getInventory():getAllEvalRecurse(petrol):size()
+        return inner(...)
+    end
+    for _, fn in ipairs(starts) do fn() end
+
+    local function can(litres)
+        local it = newItem("Base.PetrolCan")
+        it.litres = litres
+        return it
+    end
+    local function hose()
+        local it = newItem("Base.RubberHose")
+        it.tag = "siphon"
+        return it
+    end
+    local function run()
+        local seen = {}
+        P.onAddGasoline(p)
+        seen.add = used.can
+        P.onTakeGasoline(p)
+        seen.siphon, seen.hose = used.can, used.hose
+        ISVehicleMenu.FillPartMenu(0, nil, true, nil)
+        seen.wheel = offered
+        ISVehicleMenu.FillPartMenu(0, nil, nil, nil)
+        seen.menu = offered
+        offered = {}
+        P.doAddFuelMenu(p)
+        P.doSiphonFuelMenu(p)
+        seen.direct, offered.can = offered, P.getGasCanNotFull(p)
+        return seen
+    end
+
+    -- the capsule lies in a worn bag, its cargo a nearly full can, an empty one and a hose, one can inside a cargo bag
+    local bag, capsule, inner = newItem("Base.Bag_Schoolbag", true), instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
+    p.inv:AddItem(bag)
+    bag.inv:AddItem(capsule)
+    capsule.inv:AddItem(hose())
+    capsule.inv:AddItem(can(8))
+    capsule.inv:AddItem(can(0))
+    capsule.inv:AddItem(inner)
+    inner.inv:AddItem(can(9))
+    handList = capsule.inv
+    local function none(r)
+        return r.add == nil and r.siphon == nil and r.hose == nil and next(r.wheel) == nil and next(r.menu) == nil
+            and r.direct.add == 0 and r.direct.siphon == 0 and r.direct.hose == nil and r.direct.can == nil
+    end
+    check(none(run()), "罐子與抽油管只在膠囊裡：圓形選單與右鍵選單都不出現加油、抽油，直接呼叫也不選")
+    check(cans == 0 and containers == 2, "別的 MOD 在後面又包一層選單：問有沒有汽油罐是沒有（" .. tostring(cans)
+        .. "），它自己列容器的搜尋不變（" .. tostring(containers) .. "）")
+    local ownHose, ownCan = hose(), can(2)
+    p.inv:AddItem(ownCan)
+    local dry = run()
+    check(dry.add == ownCan and dry.siphon == nil and dry.wheel.hose == nil and dry.menu.hose == nil and dry.direct.hose == nil,
+        "抽油管只在膠囊裡、罐子是自己的：能加油，抽油當作沒有管子")
+    p.inv:AddItem(ownHose)
+    local main = run()
+    check(main.add == ownCan and main.siphon == ownCan and main.hose == ownHose, "膠囊裡的罐子油比較多：加油、抽油還是用自己那罐、自己的管子")
+    check(main.wheel.add and main.wheel.siphon and main.wheel.hose == ownHose and main.menu.add == 1 and main.menu.siphon == 1
+        and main.menu.hose == ownHose, "右鍵選單只列自己那一罐（加油 " .. tostring(main.menu.add) .. "、抽油 " .. tostring(main.menu.siphon) .. "）")
+    p.inv:Remove(ownCan)
+    p.inv:Remove(ownHose)
+    local pouch = newItem("Base.Bag_Schoolbag", true)
+    p.inv:AddItem(pouch)
+    pouch.inv:AddItem(ownHose)
+    pouch.inv:AddItem(ownCan)
+    local bagged = run()
+    check(bagged.add == ownCan and bagged.siphon == ownCan and bagged.hose == ownHose and bagged.menu.add == 1
+        and bagged.wheel.hose == ownHose and bagged.menu.hose == ownHose and bagged.direct.hose == ownHose
+        and bagged.direct.can == ownCan and cans == 1, "自己的罐子與管子在一般背包裡：照樣找得到")
+    pouch.inv:Remove(ownCan)
+    pouch.inv:Remove(ownHose)
+    broken = true
+    local ok, err = pcall(ISVehicleMenu.FillPartMenu, 0, nil, nil, nil) -- fails two wrapped functions deep
+    broken = false
+    local back = VehicleUtils.getContainers == getContainers
+    for k, f in pairs(original) do back = back and methods[k] == f end
+    check(not ok and tostring(err):find("vanilla broke", 1, true) ~= nil and back,
+        "原版中途出錯：錯誤照樣丟出來，背包搜尋已換回原版")
+    check(p.inv:getAllEvalRecurse(petrol):size() == 2 and none(run()), "加油、抽油以外的搜尋不變；出錯之後再加油，照樣不選膠囊裡的")
+
+    ISInventoryTransferAction, ISInventoryPaneContextMenu, ISVehicleMenu, ISVehiclePartMenu = saved.xfer, saved.menu, saved.vmenu, saved.pmenu
+    VehicleUtils, ItemContainer, __classmetatables, Events = saved.utils, saved.ic, saved.cmt, saved.Events
+    for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
+end
+fuelCases()
+end
+
 print("Effects：每個落地結果用膠囊編號收掉那次飛行（收車煙霧在別格、丟出展開、落地被拒、沒中），預覽照同格、沒結果的照舊最多停 1.5 秒")
 local function effectsCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local saved = { Events = Events, getCell = getCell }

@@ -3,9 +3,10 @@
 --   * every vanilla way of taking an item out (drag, loot all, grab, eat/drink/equip/reload/craft, which all move the
 --     item into the main inventory first) is an ISInventoryTransferAction: refuse it and say why;
 --   * the context menu of cargo shows only that hint;
---   * capsule containers are not offered to crafting and building (ISInventoryPaneContextMenu.getContainers).
+--   * capsule containers are not offered to crafting and building (ISInventoryPaneContextMenu.getContainers);
+--   * refuelling and siphoning neither list nor pick a petrol can or a hose inside a capsule (hideCargo below).
 -- Sandbox AllowCargoTakeOut opens the first two for a capsule whose record is a confirmed PACKED one (Rules.cargoOpen);
--- crafting and building still use nothing inside a capsule, and nothing can be put in (MaxItemSize).
+-- crafting, building and refuelling still use nothing inside a capsule, and nothing can be put in (MaxItemSize).
 -- The inventory and loot windows show no container button for a loaded capsule or sphere whose container is empty.
 require "MinidoracatPackThrow/Core"
 require "MinidoracatPackThrow/Rules"
@@ -64,6 +65,51 @@ local getContainers = ISInventoryPaneContextMenu.getContainers
 ISInventoryPaneContextMenu.getContainers = function(character)
     return M.withoutCapsules(getContainers(character))
 end
+
+-- Vanilla refuelling looks for a can and a hose at any depth of what the player carries and takes the fullest can
+-- (ISVehiclePartMenu.lua:49-103, 270-290), so it could pick cargo, which the transfer above then refuses: nobody could
+-- refuel with their own can while carrying such a capsule (issue #11). While one of those functions runs, the searches
+-- it uses skip cargo; they are vanilla's again when it ends, also after an error, so nothing else searches differently.
+local function notCargo(item) return not M.inCapsule(item) end
+
+local function hideCargo(owner, name, searches)
+    local original = owner[name]
+    owner[name] = function(...)
+        local methods, getAll = __classmetatables[ItemContainer.class].__index, VehicleUtils.getContainers
+        local saved = { getFirstTagRecurse = methods.getFirstTagRecurse }
+        for _, key in ipairs(searches) do
+            local search = methods[key]
+            saved[key] = search
+            methods[key] = function(inv, predicate, ...)
+                return search(inv, function(item) return predicate(item) == true and notCargo(item) end, ...)
+            end
+        end
+        methods.getFirstTagRecurse = function(inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) end
+        VehicleUtils.getContainers = function(playerNum)
+            local kept = {}
+            for _, c in ipairs(getAll(playerNum)) do
+                if not M.isCapsuleContainer(c) then kept[#kept + 1] = c end
+            end
+            return kept
+        end
+        local ok, res, trace = pcall(original, ...)
+        VehicleUtils.getContainers = getAll
+        for key, search in pairs(saved) do methods[key] = search end
+        if not ok then error(res, trace) end
+        return res
+    end
+end
+
+-- At game start, so it is outside the wrapper tsarslib puts on FillPartMenu when its file loads (its tank trailers ask
+-- VehicleUtils.getItems for a can). FillPartMenu itself never calls getAllEvalRecurse, and rSemiTruck's wrapper lists the
+-- containers for its water tanks with it, so that one stays as it is there. onAddGasoline gets its can from
+-- getGasCanNotEmpty.
+Events.OnGameStart.Add(function()
+    hideCargo(ISVehicleMenu, "FillPartMenu", { "containsEvalRecurse" })
+    for _, name in ipairs({ "getGasCanNotEmpty", "getGasCanNotFull", "doAddFuelMenu", "doSiphonFuelMenu", "onTakeGasoline" }) do
+        hideCargo(ISVehiclePartMenu, name, { "containsEvalRecurse", "getAllEvalRecurse", "getFirstEvalRecurse" })
+    end
+end)
 
 Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
     local locked = false
