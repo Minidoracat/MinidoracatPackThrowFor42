@@ -5940,7 +5940,8 @@ local function fuelCases()
     local p = newPlayer("driver")
     setmetatable(p.inv, { __index = methods })
     local handList -- a container button of its own: a capsule in the hands or on the floor
-    local function getContainers()
+    local function getContainers(n)
+        assert(n == 0, "getContainers lost the player number") -- split screen: every player has bags of their own
         local out = { p.inv, handList }
         for _, x in ipairs(walk(p.inv, function(x) return x.inv ~= nil end, {})) do out[#out + 1] = x.inv end
         return out
