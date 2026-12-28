@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Пустая %1 вернулась в ваш инвентарь.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Животное не выпущено",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Для заправки и слива бензина теперь берётся ваша канистра, даже если другая лежит в капсуле."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Длинные прицепы больше не застревают в стене, дереве или машине впереди: контур становится красным."
 }

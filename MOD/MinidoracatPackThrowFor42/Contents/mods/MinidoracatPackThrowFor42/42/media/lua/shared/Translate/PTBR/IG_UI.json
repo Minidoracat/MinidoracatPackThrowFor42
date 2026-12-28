@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Uma %1 vazia voltou para o seu inventário.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "O animal não foi solto",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Adicionar ou retirar gasolina agora usa o seu próprio galão, mesmo que haja outro em uma cápsula."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Reboques longos não ficam mais presos em uma parede, árvore ou veículo à frente: o contorno fica vermelho."
 }

@@ -49,11 +49,11 @@ end
 
 -- SAFEHOUSE when a square of box (floor z) lies in a safehouse this player may not touch, else nil: the vanilla rule
 -- SafeHouse.isSafehouseAllowInteract (no safehouse there, the owner or a member, Capability.CanGoInsideSafehouses, or
--- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` only the squares its body
--- covers count (vehicle:isIntersectingSquare over Footprint.bodyBox): a square's getVehicleContainer() names only the
--- first vehicle over it (IsoGridSquare.java:9837-9845), so a neighbour sharing the edge squares hid the target's.
--- Packing (menu or capture) asks for the vehicle's body or the animal's square; releasing (throw, press, admin restore)
--- for the landing ground (Footprint.clear's box).
+-- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` only the squares under its
+-- outline count, not a nose reaching out of it (vehicle:isIntersectingSquare over Footprint.bodyBox): a square's
+-- getVehicleContainer() names only the first vehicle over it (IsoGridSquare.java:9837-9845), so a neighbour sharing the
+-- edge squares hid the target's. Packing (menu or capture) asks for the vehicle's outline or the animal's square;
+-- releasing (throw, press, admin restore) for the landing ground (Footprint.clear's box: the whole body).
 function Rules.safehouseWhyNot(player, box, z, vehicle)
     local list = SafeHouse and SafeHouse.getSafehouseList()
     if not (list and list:size() > 0) then return nil end

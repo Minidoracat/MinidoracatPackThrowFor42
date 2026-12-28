@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Boş %1 envanterine geri döndü.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Hayvan serbest bırakılmadı",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Benzin ekleme ve çekme artık kendi bidonunu kullanıyor, kapsülde başka bir bidon olsa bile."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Uzun römorklar artık hemen öndeki duvara, ağaca ya da araca sıkışmıyor: sınır çizgisi kırmızı oluyor."
 }

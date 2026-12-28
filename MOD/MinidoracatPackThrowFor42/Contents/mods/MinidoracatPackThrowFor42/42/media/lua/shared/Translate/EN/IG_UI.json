@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Refueling and siphoning now use your own gas can, even if a capsule you carry has one in its cargo."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Long trailers no longer land tilted or stuck in a wall, tree or vehicle just ahead: the outline turns red instead."
 }

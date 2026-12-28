@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "캡슐 화물에 기름통이 있어도, 이제 차량에 기름을 넣거나 뺄 때 자신의 기름통을 씁니다."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "긴 트레일러 바로 앞에 벽, 나무, 차량이 있으면 윤곽선이 빨갛게 표시되고, 더 이상 끼인 채로 나오지 않습니다."
 }
