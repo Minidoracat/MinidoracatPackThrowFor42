@@ -8213,11 +8213,12 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     end
     Events = { OnSpawnVehicleStart = event(starts), OnSpawnVehicleEnd = event(ends) }
     IsoDirections = { N = "N" }
-    local spot = { getX = function() return 100 end, getY = function() return 200 end }
-    local function newCar(sqlId, x) -- x: somewhere else than the spot
+    local spot = { getX = function() return 100 end, getY = function() return 200 end, getZ = function() return 0 end }
+    local function newCar(sqlId, x, z) -- x, z: somewhere else than the spot
         local v = setmetatable({ md = { rolled = true } }, { __index = function() return function() end end })
         function v:getX() return x or 100 end
         function v:getY() return 200 end
+        function v:getZ() return z or 0 end
         function v:getModData() return self.md end
         function v:getSqlId() return sqlId end
         function v:getKeyId() return 5 end
@@ -8234,7 +8235,7 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     local function other(which)
         return function(v)
             if which == "End" then seen[v] = M.Json.copy(v.md) end
-            if nest and not nested[which] then nested[which] = true; nested[which] = newCar(60, 130) end
+            if nest and not nested[which] then nested[which] = true; nested[which] = newCar(60, which == "Start" and 130, which == "End" and 1) end
         end
     end
     starts[1], ends[1] = other("Start"), other("End")
@@ -8271,7 +8272,7 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     for _, which in ipairs({ "Start", "End" }) do
         local n = nested[which]
         check(n.first.rolled and n.first.KKRoofV1 == nil and n.keyDropped,
-            "生車途中別的 MOD 在 OnSpawnVehicle" .. which .. " 又生一台：那台不套用紀錄、鑰匙照原版")
+            "生車途中別的 MOD 在 OnSpawnVehicle" .. which .. " 又生一台（" .. (which == "Start" and "旁邊" or "同一格的樓上") .. "）：那台不套用紀錄、鑰匙照原版")
     end
     check(outer.first.KKRoofV1.kit1 == "Battery" and not outer.keyDropped, "生車途中別的 MOD 又生一台：展開的那台不受影響")
     -- 更新前展開著收的膠囊：放出來是收合的，紀錄不動

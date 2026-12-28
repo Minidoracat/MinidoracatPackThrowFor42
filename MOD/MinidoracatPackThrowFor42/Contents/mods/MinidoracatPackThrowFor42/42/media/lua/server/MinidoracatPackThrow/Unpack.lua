@@ -105,7 +105,7 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     -- KK ANCHOR's roof parts were gone for good (issue #13). Added here to run last: the other listeners see a blank car,
     -- as for any new one (VehicleManager acts on the claim marks it finds). By place: one of them may spawn a car too.
     local function fill(v)
-        if math.floor(v:getX()) ~= square:getX() or math.floor(v:getY()) ~= square:getY() then return end
+        if math.floor(v:getX()) ~= square:getX() or math.floor(v:getY()) ~= square:getY() or math.floor(v:getZ()) ~= square:getZ() then return end
         v:setPreviouslyMoved(true)
         Snapshot.restoreModData(v, snap)
     end
