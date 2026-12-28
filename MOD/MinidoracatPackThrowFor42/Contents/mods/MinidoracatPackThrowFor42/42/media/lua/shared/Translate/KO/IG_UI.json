@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "캡슐에서 꺼낸 차량의 겉모습이 넣기 전과 같고, 이제 다른 차종으로 바뀌지 않습니다."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "캡슐 화물에 기름통이 있어도, 이제 차량에 기름을 넣거나 뺄 때 자신의 기름통을 씁니다."
 }

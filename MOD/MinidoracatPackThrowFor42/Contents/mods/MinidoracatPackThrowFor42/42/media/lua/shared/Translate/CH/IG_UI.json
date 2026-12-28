@@ -128,5 +128,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "沒有放出動物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丟出收納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "從膠囊放出的車，外觀會和收之前一樣，也不會再變成另一款車。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "身上的膠囊裡有汽油罐時，替車加油、抽油會用你自己的汽油罐，不會再被擋下。"
 }
