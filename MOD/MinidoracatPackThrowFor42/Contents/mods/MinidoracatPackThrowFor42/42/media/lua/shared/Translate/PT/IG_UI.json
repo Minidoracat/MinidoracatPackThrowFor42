@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Uma %1 vazia voltou para o seu inventário.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "O animal não foi solto",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Acrescentar ou transfundir gasolina usa agora o seu próprio jerrican, mesmo que haja outro numa cápsula."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Os reboques longos já não ficam presos numa parede, árvore ou veículo à frente: o contorno fica vermelho."
 }
