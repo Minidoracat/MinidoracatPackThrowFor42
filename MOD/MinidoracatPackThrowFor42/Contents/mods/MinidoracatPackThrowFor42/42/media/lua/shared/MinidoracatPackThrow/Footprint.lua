@@ -18,19 +18,60 @@ function Footprint.dirOf(dx, dy)
     return dy >= 0 and "S" or "N"
 end
 
--- Body width (x) and length (z) in tiles from a VehicleScript.
+-- Half width and half length of a physics box turned r degrees: Bullet turns it about z, then x, then y
+-- (btQuaternion::setEuler in libPZBullet64.so).
+local function turned(size, r)
+    local x, y, z = math.rad(r:x()), math.rad(r:y()), math.rad(r:z())
+    local sx, cx, sy, cy, sz, cz = math.sin(x), math.cos(x), math.sin(y), math.cos(y), math.sin(z), math.cos(z)
+    local w, h, l = size:x() / 2, size:y() / 2, size:z() / 2
+    return math.abs(cy * cz + sy * sx * sz) * w + math.abs(sy * sx * cz - cy * sz) * h + math.abs(sy * cx) * l,
+        math.abs(cy * sx * sz - sy * cz) * w + math.abs(cy * sx * cz + sy * sz) * h + math.abs(cy * cx) * l
+end
+
+-- The body of a VehicleScript's vehicle in tiles from its centre (the point it spawns on): half its width, its reach
+-- backwards and its reach ahead. Everything counts: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
+-- and what collides, the chassis and the physics shapes (VehicleScript.java:592-640). On some trailers those shapes
+-- reach 3-6 tiles ahead of the outline: judged by the outline alone they land tilted on a wall or a tree (issue #12).
+-- shortcut: a "mesh" shape is skipped (its points cannot be read from Lua), upgrade when a vehicle has one: 0 of the
+-- 1191 vehicles in vanilla and the local Workshop cache (2026-12-28).
 function Footprint.size(script)
     local e = script and script:getExtents()
     if not e then return nil end
-    return e:x(), e:z()
+    local half, back, front = 0, 0, 0
+    local function add(at, hx, hz)
+        half = math.max(half, math.abs(at:x()) + hx)
+        back, front = math.max(back, hz - at:z()), math.max(front, hz + at:z())
+    end
+    local centre = script:getCenterOfMassOffset()
+    add(centre, e:x() / 2, e:z() / 2)
+    if script:useChassisPhysicsCollision() then -- 0 x 0 when the script gives none
+        local c = script:getPhysicsChassisShape()
+        add(centre, c:x() / 2, c:z() / 2)
+    end
+    for i = 0, script:getPhysicsShapeCount() - 1 do
+        local s = script:getPhysicsShape(i)
+        local kind = s:getTypeString()
+        if kind == "box" then
+            local hx, hz = turned(s:getExtents(), s:getRotate())
+            add(s:getOffset(), hx, hz)
+        elseif kind == "sphere" then
+            add(s:getOffset(), s:getRadius(), s:getRadius())
+        end
+    end
+    return half, back, front
 end
 
--- Inclusive tile box { x1, y1, x2, y2 } covered by a w x l body centred on point (x, y), facing dir.
-function Footprint.box(x, y, dir, w, l)
-    local ax = w / 2 + l / 2 * SLACK + MARGIN
-    local ay = l / 2 + w / 2 * SLACK + MARGIN
-    if dir == "E" or dir == "W" then ax, ay = ay, ax end
-    return { x1 = math.floor(x - ax), y1 = math.floor(y - ay), x2 = math.ceil(x + ax) - 1, y2 = math.ceil(y + ay) - 1 }
+-- Inclusive tile box { x1, y1, x2, y2 } covered by a body (half, back, front: Footprint.size) with its centre on point
+-- (x, y), facing dir.
+function Footprint.box(x, y, dir, half, back, front)
+    local side = half + math.max(back, front) * SLACK + MARGIN
+    back, front = back + half * SLACK + MARGIN, front + half * SLACK + MARGIN
+    local n, e, s, w = side, side, side, side
+    if dir == "S" then n, s = back, front
+    elseif dir == "E" then w, e = back, front
+    elseif dir == "W" then w, e = front, back
+    else n, s = front, back end
+    return { x1 = math.floor(x - w), y1 = math.floor(y - n), x2 = math.ceil(x + e) - 1, y2 = math.ceil(y + s) - 1 }
 end
 
 local function squareWhy(sq, leaving)
@@ -81,9 +122,9 @@ end
 -- Is the ground at (x, y, z) clear for the vehicle of `script` facing dir? Reason or nil (INDOORS, see squareWhy,
 -- WALL), then the box. Vehicles need the centre square outside (vehicle zones aside, IsoChunk.java:1254-1256).
 function Footprint.clear(script, x, y, z, dir, leaving)
-    local w, l = Footprint.size(script)
-    if not w then return "NO_SCRIPT" end
-    local box = Footprint.box(x, y, dir, w, l)
+    local half, back, front = Footprint.size(script)
+    if not half then return "NO_SCRIPT" end
+    local box = Footprint.box(x, y, dir, half, back, front)
     local centre = cellSquare(x, y, z)
     if centre and not centre:isOutside() then return "INDOORS", box end
     return Footprint.blocked(cellSquare, box, z, leaving), box
@@ -119,11 +160,17 @@ function Footprint.squares(box, z)
     return out
 end
 
--- A box around a parked vehicle that holds its whole body whatever way it faces: its longest side, centred on it,
--- plus a square. The squares under the body are those of this box the vehicle intersects (vehicle:isIntersectingSquare).
+-- A box around a parked vehicle that holds every square vehicle:isIntersectingSquare names, whatever way it faces or
+-- leans: packing asks about those. They lie under its outline, not its physics shapes: the farthest corner of the
+-- outline, two of them half its height up (VehiclePoly.java:52-85), plus a square because the engine keeps an outline
+-- that is up to 0.01 tiles old (WorldSimulation.java:271-280).
 function Footprint.bodyBox(vehicle)
-    local w, l = Footprint.size(vehicle:getScript())
-    local r = math.ceil(math.max(w or 0, l or 0) / 2) + 1
+    local script, r = vehicle:getScript(), 1
+    if script then
+        local e, c = script:getExtents(), script:getCenterOfMassOffset()
+        local w, h, l = e:x() / 2 + math.abs(c:x()), e:y() / 2, e:z() / 2 + math.abs(c:z())
+        r = math.ceil(math.sqrt(w * w + h * h + l * l)) + 1
+    end
     local x, y = math.floor(vehicle:getX()), math.floor(vehicle:getY())
     return { x1 = x - r, y1 = y - r, x2 = x + r, y2 = y + r }
 end

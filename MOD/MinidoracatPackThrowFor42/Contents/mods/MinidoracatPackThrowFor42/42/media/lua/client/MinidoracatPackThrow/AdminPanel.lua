@@ -570,11 +570,15 @@ function Win:goTo()
     local d, player = self.detail, getSpecificPlayer(0)
     if not (d and d.x and player) then return end
     -- East of the spot, two tiles clear of the vehicle's ground when it is restored there facing away (west): the
-    -- default click of "Restore vehicle" (the white frame) is then not blocked by the admin. Same path as the vanilla
-    -- admin tools (ISSafehousesList.lua:98-102): the server command in MP, a direct teleport in SP.
+    -- default click of "Restore vehicle" (the white frame) is then not blocked by the admin. Its longest reach on every
+    -- side, because the recorded vehicle may still stand there facing any way. Same path as the vanilla admin tools
+    -- (ISSafehousesList.lua:98-102): the server command in MP, a direct teleport in SP.
     local x, y, z = d.x + 4, d.y, d.z or 0
-    local w, l = M.Footprint.size(d.script and getScriptManager():getVehicle(d.script))
-    if w then x = M.Footprint.box(d.x, d.y, "E", w, l).x2 + 2 end
+    local half, back, front = M.Footprint.size(d.script and getScriptManager():getVehicle(d.script))
+    if half then
+        local reach = math.max(half, back, front)
+        x = M.Footprint.box(d.x, d.y, "W", half, reach, reach).x2 + 2
+    end
     if d.kind == "animal" then x = d.x + 2 end -- an animal takes one square
     if isClient() then
         SendCommandToServer("/teleportto " .. tostring(x) .. "," .. tostring(y) .. "," .. tostring(z))

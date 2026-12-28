@@ -62,22 +62,27 @@ end
 -- Admin restore ("Restore vehicle" / "Restore animal"): rec (the detail: script, or kind "animal") goes where the admin
 -- clicks, a vehicle facing away from them, on any loaded square (no throw range, no line of sight). `home` { x, y, z }
 -- is the recorded spot, the default choice: its ground is drawn as a white frame (as the vehicle would stand if
--- clicked there; an animal's one square) and the tooltip names it. Both boxes and both tooltip lines are made here:
--- render runs every frame. onDone(x, y, z, dir) after a click, onDone(nil) when the cursor goes away without one.
+-- clicked there; an animal's one square) and the tooltip names it. A box per facing and both tooltip lines are made
+-- here: render runs every frame. onDone(x, y, z, dir) after a click, onDone(nil) when the cursor goes away without one.
 function Cursor.openRestore(player, rec, home, onDone)
     local cursor = Cursor.new(player, nil, "restore")
     cursor.rec, cursor.onDone = { kind = rec.kind, script = rec.script, animal = rec.animal }, onDone
-    local ns, ew
-    if rec.kind == "animal" then
-        if home then ns = select(2, Footprint.animalClear(home.x, home.y, home.z or 0)) end
-        ew = ns
-    else
-        local w, l = Footprint.size(rec.script and getScriptManager():getVehicle(rec.script))
-        if home and w then ns, ew = Footprint.box(home.x, home.y, "N", w, l), Footprint.box(home.x, home.y, "E", w, l) end
+    local boxes
+    if home and rec.kind == "animal" then
+        local _, box = Footprint.animalClear(home.x, home.y, home.z or 0)
+        boxes = { N = box, E = box, S = box, W = box }
+    elseif home then
+        local half, back, front = Footprint.size(rec.script and getScriptManager():getVehicle(rec.script))
+        if half then
+            boxes = {}
+            for _, dir in ipairs({ "N", "E", "S", "W" }) do
+                boxes[dir] = Footprint.box(home.x, home.y, dir, half, back, front)
+            end
+        end
     end
-    if ns then
+    if boxes then
         local x, y = tostring(home.x), tostring(home.y)
-        cursor.home = { x = home.x, y = home.y, z = home.z or 0, ns = ns, ew = ew,
+        cursor.home = { x = home.x, y = home.y, z = home.z or 0, boxes = boxes,
             near = getText("IGUI_MinidoracatPackThrow_RestoreHome", x, y),
             far = getText("IGUI_MinidoracatPackThrow_RestoreHomeFar", x, y) }
     end
@@ -191,8 +196,7 @@ function Cursor:render(x, y, z, square)
     local h = self.home
     if h and getCell():getGridSquare(h.x, h.y, h.z) then
         local p = self.character
-        local d = Footprint.dirOf(h.x - p:getX(), h.y - p:getY()) -- the facing a click there would give
-        local hb = (d == "E" or d == "W") and h.ew or h.ns
+        local hb = h.boxes[Footprint.dirOf(h.x - p:getX(), h.y - p:getY())] -- the facing a click there would give
         for bx = hb.x1, hb.x2 do
             for by = hb.y1, hb.y2 do sprite:RenderGhostTileColor(bx, by, h.z, 1, 1, 1, 0.3) end
         end
