@@ -50,6 +50,7 @@ function Pack.pack(player, vehicle, opts)
     -- (KK ANCHOR: power, water, furniture; issue #13) has done it before the record is read
     vehicle:exit(nil)
     local snap = Snapshot.capture(vehicle)
+    if Snapshot.tooBig(snap) then return { ok = false, why = "MODDATA_UNSUPPORTED", path = "modData" } end
     local capsule = instanceItem(t.loaded)
     if not capsule then return { ok = false, why = "NO_ITEM" } end
     local capsuleId = capsule:getID()

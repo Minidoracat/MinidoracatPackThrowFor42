@@ -8214,11 +8214,12 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     Events = { OnSpawnVehicleStart = event(starts), OnSpawnVehicleEnd = event(ends) }
     IsoDirections = { N = "N" }
     local spot = { getX = function() return 100 end, getY = function() return 200 end, getZ = function() return 0 end }
-    local function newCar(sqlId, x, z) -- x, z: somewhere else than the spot
+    local function newCar(sqlId, x, z, script) -- x, z: somewhere else than the spot
         local v = setmetatable({ md = { rolled = true } }, { __index = function() return function() end end })
         function v:getX() return x or 100 end
         function v:getY() return 200 end
         function v:getZ() return z or 0 end
+        function v:getScriptName() return script or "Base.PickUpTruck" end
         function v:getModData() return self.md end
         function v:getSqlId() return sqlId end
         function v:getKeyId() return 5 end
@@ -8231,11 +8232,14 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
         return v
     end
     -- 別的 MOD：在 OnSpawnVehicleEnd 記下看到的資料；nest 時在 Start 或 End 裡又生一台
-    local seen, nest, nested = {}, nil, {}
+    local seen, nest, nested = {}, nil, {} -- nest = "same"：在同一格換上另一種車
     local function other(which)
         return function(v)
             if which == "End" then seen[v] = M.Json.copy(v.md) end
-            if nest and not nested[which] then nested[which] = true; nested[which] = newCar(60, which == "Start" and 130, which == "End" and 1) end
+            if not nest or nested[which] then return end
+            nested[which] = true
+            if nest == "same" then nested[which] = newCar(61, nil, nil, "Base.OtherCar")
+            else nested[which] = newCar(60, which == "Start" and 130, which == "End" and 1) end
         end
     end
     starts[1], ends[1] = other("Start"), other("End")
@@ -8255,6 +8259,9 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     nest = true
     addVehicleDebug = function() return newCar(44) end
     local outer = M.Unpack.spawn(snap, spot, "N")
+    local apart = nested
+    nest, nested = "same", {}
+    local kept = M.Unpack.spawn(snap, spot, "N")
     nest = nil
     local record = M.Json.copy(snap.modData)
     snap.modData = nil
@@ -8270,11 +8277,29 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(plain and next(plain.md) == nil, "紀錄沒有整車資料：新車也是空的，不出錯")
     check(not placed.keyDropped and later.keyDropped and after.keyDropped, "只有展開的那一台不掉隨機鑰匙")
     for _, which in ipairs({ "Start", "End" }) do
-        local n = nested[which]
-        check(n.first.rolled and n.first.KKRoofV1 == nil and n.keyDropped,
-            "生車途中別的 MOD 在 OnSpawnVehicle" .. which .. " 又生一台（" .. (which == "Start" and "旁邊" or "同一格的樓上") .. "）：那台不套用紀錄、鑰匙照原版")
+        for _, c in ipairs({ { apart[which], which == "Start" and "旁邊" or "同一格的樓上" }, { nested[which], "同一格、另一種車" } }) do
+            local n = c[1]
+            check(n.first.rolled and n.first.KKRoofV1 == nil and n.keyDropped,
+                "生車途中別的 MOD 在 OnSpawnVehicle" .. which .. " 又生一台（" .. c[2] .. "）：那台不套用紀錄、鑰匙照原版")
+        end
     end
-    check(outer.first.KKRoofV1.kit1 == "Battery" and not outer.keyDropped, "生車途中別的 MOD 又生一台：展開的那台不受影響")
+    check(outer.first.KKRoofV1.kit1 == "Battery" and not outer.keyDropped and kept.first.KKRoofV1.kit1 == "Battery" and not kept.keyDropped,
+        "生車途中別的 MOD 又生一台：展開的那台不受影響")
+    -- 遊戲的車輛存檔一台最多 2 MiB：整車資料就占滿的，放出來重開後整台不見，所以不放、紀錄不動
+    local function heavy(chunks) -- ANCHOR 的家具資料：每段 24,000 字
+        local t = { payloadParts = chunks }
+        for i = 0, chunks - 1 do t["payload" .. i] = string.rep("A", 24000) end
+        return { KKFurnitureV1 = { t } }
+    end
+    snap.modData = heavy(83)
+    local fits = M.Unpack.spawn(snap, spot, "N")
+    snap.modData = heavy(84)
+    local born, spawnCar = 0, addVehicleDebug
+    addVehicleDebug = function(...) born = born + 1; return spawnCar(...) end
+    local huge, hugeWhy = M.Unpack.spawn(snap, spot, "N")
+    addVehicleDebug = spawnCar
+    check(fits and huge == nil and hugeWhy == "MODDATA_UNSUPPORTED" and born == 0,
+        "整車資料 83 段（199 萬字）照常放出；84 段（202 萬字，存不進遊戲的車輛存檔）：不生車、說明原因")
     -- 更新前展開著收的膠囊：放出來是收合的，紀錄不動
     snap.modData = { AnchorV1 = { identity = "a", phase = "DEPLOYED", extending = true, progress = 1, energy = 0.5 } }
     local folded = M.Unpack.spawn(snap, spot, "N")
@@ -8308,10 +8333,19 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     local refused, refusedLog = M.Pack.pack(packer, car, {}), #log
     M.Pack.whyNot = function() return nil end
     local res = M.Pack.pack(packer, car, {})
+    local packed = table.concat(log, " ")
+    log = {}
+    local small = car.md
+    car.md = heavy(84)
+    car.md.AnchorV1 = {}
+    local over = M.Pack.pack(packer, car, {})
+    local overLog = table.concat(log, " ")
+    car.md = small
     quiet = false
     check(refused.why == "DEPLOYED" and refusedLog == 0, "被拒的收車：不存車、不讀、什麼都不動")
-    check(res.ok and table.concat(log, " ") == "savenil read drop remove" and Store.read(res.capsuleId).modData.AnchorV1.water == 120,
-        "收車：先存一次車（不改任何人的座位）再讀，紀錄是存車時寫好的（剛加的水在）；刪車仍在最後（" .. table.concat(log, " ") .. "）")
+    check(over.why == "MODDATA_UNSUPPORTED" and overLog == "savenil read", "整車資料大到遊戲存不下的車：不收，車留在原地、沒有膠囊（" .. overLog .. "）")
+    check(res.ok and packed == "savenil read drop remove" and Store.read(res.capsuleId).modData.AnchorV1.water == 120,
+        "收車：先存一次車（不改任何人的座位）再讀，紀錄是存車時寫好的（剛加的水在）；刪車仍在最後（" .. packed .. "）")
 
     -- 車廂展開著（或伸縮到一半）不收
     local parked = {}

@@ -85,6 +85,7 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     local script = getScriptManager():getVehicle(snap.script)
     if not script then return nil, "SCRIPT_MISSING" end
     if not square then return nil, "BLOCKED" end
+    if Snapshot.tooBig(snap) then return nil, "MODDATA_UNSUPPORTED" end
     -- SP and hosted games run damnlib's client Init inside addVehicleDebug, before the snapshot is written back: each
     -- slot empty in the fresh spawn gets a random default sent as a queued silentPartInstall command, which lands
     -- after Snapshot.restore and replaces the restored part (KI5 bull bar). Skip those defaults while we spawn; after
@@ -103,9 +104,10 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     -- OnSpawnVehicleEnd fires in createPhysics (BaseVehicle.java:913). After it come trySpawnKey (:8020), which must not
     -- drop a random key for this car, and the save for its INSERT, where a MOD may keep what it reads in modData:
     -- KK ANCHOR's roof parts were gone for good (issue #13). Added here to run last: the other listeners see a blank car,
-    -- as for any new one (VehicleManager acts on the claim marks it finds). By place: one of them may spawn a car too.
+    -- as for any new one (VehicleManager acts on the claim marks it finds). By place and model: one of them may spawn
+    -- a car too, or put another model in this one's place.
     local function fill(v)
-        if math.floor(v:getX()) ~= square:getX() or math.floor(v:getY()) ~= square:getY() or math.floor(v:getZ()) ~= square:getZ() then return end
+        if v:getScriptName() ~= snap.script or math.floor(v:getX()) ~= square:getX() or math.floor(v:getY()) ~= square:getY() or math.floor(v:getZ()) ~= square:getZ() then return end
         v:setPreviouslyMoved(true)
         Snapshot.restoreModData(v, snap)
     end

@@ -305,6 +305,22 @@ function Snapshot.missing(snap)
     return nil
 end
 
+-- Bytes of a modData value as the engine saves it (KahluaTableImpl.java:212-250), non-ASCII text counted short.
+local function bytes(v)
+    if type(v) == "string" then return #v + 3 end
+    if type(v) ~= "table" then return 9 end
+    local n = 5
+    for k, sub in pairs(v) do n = n + bytes(k) + bytes(sub) end
+    return n
+end
+
+-- vehicles.db takes no car over 2 MiB and says so only in the log (VehiclesDB2.java:1095-1099): put down, one whose
+-- modData alone fills that is gone at the next load. It is neither packed nor put down; the last 97 KB are for the
+-- rest of the car.
+function Snapshot.tooBig(snap)
+    return bytes(snap.modData) > 2000000
+end
+
 -- The packed skin number, or nil when this model has no such skin (any more): the car then keeps the engine's pick.
 -- setSkinIndex also takes the skin count itself, and updateSkin would leave that car untextured (BaseVehicle.java:1384-1414).
 function Snapshot.skin(snap, script)
