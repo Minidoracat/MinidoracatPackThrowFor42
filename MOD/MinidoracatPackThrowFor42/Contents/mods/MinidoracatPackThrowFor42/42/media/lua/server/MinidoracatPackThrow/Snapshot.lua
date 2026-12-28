@@ -305,12 +305,17 @@ function Snapshot.missing(snap)
     return nil
 end
 
--- Bytes of a modData value as the engine saves it (KahluaTableImpl.java:212-250), non-ASCII text counted short.
-local function bytes(v)
-    if type(v) == "string" then return #v + 3 end
+-- Bytes of a modData value as the engine saves it (KahluaTableImpl.java:212-250), or a little more. Kahlua's # counts
+-- characters and the file is UTF-8: with `utf8`, whatever is not ASCII counts as 3 bytes.
+local function bytes(v, utf8)
+    if type(v) == "string" then
+        if not utf8 then return #v + 3 end
+        local _, wide = string.gsub(v, "[^\1-\127]", "")
+        return #v + 3 + wide * 2
+    end
     if type(v) ~= "table" then return 9 end
     local n = 5
-    for k, sub in pairs(v) do n = n + bytes(k) + bytes(sub) end
+    for k, sub in pairs(v) do n = n + bytes(k, utf8) + bytes(sub, utf8) end
     return n
 end
 
@@ -318,7 +323,8 @@ end
 -- modData alone fills that is gone at the next load. It is neither packed nor put down; the last 97 KB are for the
 -- rest of the car.
 function Snapshot.tooBig(snap)
-    return bytes(snap.modData) > 2000000
+    if bytes(snap.modData, false) * 3 <= 2000000 then return false end -- looking at every character takes about 1 s per million
+    return bytes(snap.modData, true) > 2000000
 end
 
 -- The packed skin number, or nil when this model has no such skin (any more): the car then keeps the engine's pick.
