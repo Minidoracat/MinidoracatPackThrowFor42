@@ -46,6 +46,9 @@ function Pack.pack(player, vehicle, opts)
     local x, y, z = sq:getX(), sq:getY(), sq:getZ()
     local car = vehicle:getSqlId()
 
+    -- exit(nil) only saves the car (BaseVehicle.java:2556-2563): a mod that writes its state into modData on that save
+    -- (KK ANCHOR: power, water, furniture; issue #13) has done it before the record is read
+    vehicle:exit(nil)
     local snap = Snapshot.capture(vehicle)
     local capsule = instanceItem(t.loaded)
     if not capsule then return { ok = false, why = "NO_ITEM" } end

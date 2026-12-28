@@ -199,6 +199,11 @@ local function replaceModData(md, src)
     end
 end
 
+-- The car's own modData alone: Unpack writes it once before the new car is built, Snapshot.restore again after.
+function Snapshot.restoreModData(vehicle, snap)
+    replaceModData(vehicle:getModData(), snap.modData)
+end
+
 local function callPartLua(vehicle, part, tableName, ...)
     local t = part:getTable(tableName)
     if not (t and t.complete) then return end
@@ -330,7 +335,7 @@ function Snapshot.restore(vehicle, snap, opts)
     end
     -- before the parts so install.complete sees the original data, again after to undo what it wrote
     -- (damnlib migrates/saves vehicle modData from its part hooks)
-    replaceModData(vehicle:getModData(), snap.modData)
+    Snapshot.restoreModData(vehicle, snap)
     local emptySlots = {}
     for i = 0, vehicle:getPartCount() - 1 do
         local part = vehicle:getPartByIndex(i)

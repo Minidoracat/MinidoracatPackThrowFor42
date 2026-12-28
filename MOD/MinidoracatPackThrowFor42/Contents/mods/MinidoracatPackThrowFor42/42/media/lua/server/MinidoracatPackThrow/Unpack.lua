@@ -15,7 +15,12 @@ M.Unpack = Unpack
 
 -- OnSpawnVehicleStart/End fire inside createPhysics, before addToWorld's trySpawnKey (BaseVehicle.java:811,904,7989-7996):
 -- a restored vehicle must not drop a random key in the world.
-local spawning = false
+local spawning = false -- the record being spawned
+-- The car's modData is back before anything reads the new car, as on a load. addVehicleDebug saves the car for its
+-- INSERT, and a mod that keeps what it reads there would hold on to a blank one: KK ANCHOR's roof parts (issue #13).
+Events.OnSpawnVehicleStart.Add(function(vehicle)
+    if spawning then Snapshot.restoreModData(vehicle, spawning) end
+end)
 Events.OnSpawnVehicleEnd.Add(function(vehicle)
     if spawning then vehicle:setPreviouslyMoved(true) end
 end)
@@ -109,7 +114,7 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     local swap = swaps and swaps[name]
     if defaults then damn.processDefaults = function() end end -- nothing may throw before both are put back
     if swap then swaps[name] = nil end
-    spawning = true
+    spawning = snap
     local ok, vehicle = pcall(addVehicleDebug, snap.script, facing, skin, square)
     spawning = false
     if swap then swaps[name] = swap end

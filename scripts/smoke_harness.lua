@@ -3308,6 +3308,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         function v:getPartById(id) for _, p in ipairs(self.parts) do if p.id == id then return p end end end
         function v:getCurrentKey() return nil end
         function v:permanentlyRemove() self.removed = true end
+        function v:exit() end -- exit(nil): saves the car
         if loaded then
             local c = { water = newItem("Base.WaterBottle"), bag = newItem("Base.Bag_Schoolbag", true),
                 pencil = newItem("Base.Pencil"), lighter = newItem("Base.Lighter") }
@@ -4735,6 +4736,7 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     -- a pack action that holds a vehicle already removed: like the engine, a removed vehicle keeps answering getSquare
     -- (it is worked out from x/y/z, BaseVehicle.java:9818-9820) and only isRemovedFromWorld tells (:8083, :9846)
     local twin = truck(504, 4, 34, 5, 38)
+    function twin:exit() end -- exit(nil): saves the car
     function twin:permanentlyRemove()
         self.removed = true
         for x = 4, 5 do for y = 34, 38 do sq(x, y).vehicle = nil end end
@@ -8194,6 +8196,132 @@ function joinCases() -- 全域函式：主程式的 local 已到 200 個上限
     forget()
 end
 joinCases()
+
+function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
+    print("KK ANCHOR 車頂配件（issue #13）：生車後第一次存檔前資料就寫回；收車前先存一次車；車廂展開著不收")
+    local M = MinidoracatPackThrow
+    local S, Rules = M.Snapshot, M.Rules
+    local saved = { Events = Events, unpack = M.Unpack, add = addVehicleDebug, dirs = IsoDirections, restore = S.restore,
+        capture = S.capture, cargo = S.packCargo, fx = M.Fx.broadcast, whyNot = M.Pack.whyNot, house = Rules.safehouseWhyNot,
+        may = Rules.mayPack }
+
+    -- 展開：假的 addVehicleDebug 照引擎的順序，先觸發 OnSpawnVehicleStart、再為 INSERT 存一次車（ANCHOR 在那時讀 modData）
+    local starts = {}
+    Events = { OnSpawnVehicleStart = { Add = function(fn) starts[#starts + 1] = fn end }, OnSpawnVehicleEnd = { Add = function() end } }
+    loadfile(MEDIA .. "/server/MinidoracatPackThrow/Unpack.lua")()
+    local Unpack = M.Unpack
+    M.Unpack, Events = saved.unpack, saved.Events
+    IsoDirections = { N = "N" }
+    S.restore = function() end
+    local function newCar(sqlId)
+        local v = { md = { rolled = true } }
+        function v:getModData() return self.md end
+        function v:getSqlId() return sqlId end
+        function v:getKeyId() return 5 end
+        function v:updateTotalMass() end
+        function v:exit() end
+        for _, fn in ipairs(starts) do fn(v) end
+        return v
+    end
+    local snap = { script = "Base.PickUpTruck", keyId = 1, rust = 0, parts = {}, hsv = { 0.1, 0.2, 0.3 }, engine = { 50, 40, 60 },
+        modData = { KKRoofV1 = { kit1 = "Battery", kit4 = "WaterTank" } } }
+    local first -- modData at the first save
+    addVehicleDebug = function()
+        local v = newCar(41)
+        first = M.Json.copy(v.md)
+        v.md.KKRoofV1.kit1 = nil -- the mod writes into the car's table
+        return v
+    end
+    quiet = true
+    local placed = Unpack.spawn(snap, {}, "N")
+    local other = newCar(42) -- any car the game spawns afterwards
+    addVehicleDebug = function() newCar(-1); error("addVehicleDebug threw") end
+    local failed = Unpack.spawn(snap, {}, "N")
+    local after = newCar(43)
+    snap.modData = nil
+    addVehicleDebug = function() return newCar(44) end
+    local plain = Unpack.spawn(snap, {}, "N")
+    quiet = false
+    check(placed and first.KKRoofV1 and first.KKRoofV1.kit1 == "Battery" and first.KKRoofV1.kit4 == "WaterTank" and first.rolled == nil,
+        "展開：新車第一次存檔時，整車資料已經是紀錄裡的（車頂 4 格讀得到），生車時別人寫的不留")
+    snap.modData = { KKRoofV1 = { kit1 = "Battery" } }
+    addVehicleDebug = function() local v = newCar(45); v.md.KKRoofV1.kit1 = nil; return v end
+    Unpack.spawn(snap, {}, "N")
+    check(snap.modData.KKRoofV1.kit1 == "Battery", "寫回的是複本：別的 MOD 之後改車上的資料，紀錄不跟著變")
+    check(other.md.rolled and other.md.KKRoofV1 == nil and failed == nil and after.md.rolled and after.md.KKRoofV1 == nil,
+        "只寫展開的那一台：展開完、或生車丟錯之後，遊戲自己生的車不受影響")
+    check(plain and next(plain.md) == nil, "紀錄沒有整車資料：新車也是空的，不出錯")
+
+    -- 收車：遊戲存車（exit(nil)）時 ANCHOR 才把目前狀態寫進 modData，紀錄要拿到寫好的；被拒的不存
+    local log = {}
+    local car = { md = { AnchorV1 = { water = 0 } } }
+    local ground = { getX = function() return 1 end, getY = function() return 2 end, getZ = function() return 0 end,
+        AddWorldInventoryItem = function(_, it) log[#log + 1] = "drop"; return it end }
+    function car:getSquare() return ground end
+    function car:getSqlId() return 9 end
+    function car:exit(chr) log[#log + 1] = "save" .. tostring(chr); self.md.AnchorV1.water = 120 end
+    function car:permanentlyRemove() log[#log + 1] = "remove" end
+    S.capture = function(v)
+        log[#log + 1] = "read"
+        return { script = "Base.AnchorBaseVehicle", parts = {}, cargo = {}, manifest = {}, sealed = {}, skipped = {}, modData = M.Json.copy(v.md) }
+    end
+    S.packCargo, M.Fx.broadcast = function() return 0 end, function() end
+    local packer = newPlayer("packer", false)
+    quiet = true
+    M.Pack.whyNot = function() return "DEPLOYED" end
+    local refused, refusedLog = M.Pack.pack(packer, car, {}), #log
+    M.Pack.whyNot = function() return nil end
+    local res = M.Pack.pack(packer, car, {})
+    quiet = false
+    check(refused.why == "DEPLOYED" and refusedLog == 0, "被拒的收車：不存車、不讀、什麼都不動")
+    check(res.ok and table.concat(log, " ") == "savenil read drop remove" and Store.read(res.capsuleId).modData.AnchorV1.water == 120,
+        "收車：先存一次車（不改任何人的座位）再讀，紀錄是存車時寫好的（剛加的水在）；刪車仍在最後（" .. table.concat(log, " ") .. "）")
+
+    -- 車廂展開著（或伸縮到一半）不收
+    local parked = {}
+    function parked:isRemovedFromWorld() return false end
+    function parked:getSquare() return ground end
+    function parked:getMovingSquare() return ground end
+    function parked:getX() return 100.5 end
+    function parked:getY() return 200.7 end
+    function parked:getZ() return 0 end
+    function parked:getMaxPassengers() return 0 end
+    function parked:getVehicleTowing() return nil end
+    function parked:getVehicleTowedBy() return nil end
+    function parked:getAnimals() return nil end
+    function parked:isEngineRunning() return false end
+    function parked:getPartCount() return 0 end
+    function parked:getScript() return getScriptManager():getVehicle("Base.PickUpTruck") end
+    Rules.safehouseWhyNot, Rules.mayPack = function() return nil end, function() return true end
+    M.Footprint.bodyBox, saved.box = function() return {} end, M.Footprint.bodyBox
+    local out, asked = 0, nil
+    AnchorRuntime = { deploymentProgress = function(v) asked = v; return out end }
+    local stowed = Rules.vehicleWhyNot(packer, parked)
+    out = 1
+    local deployed = Rules.vehicleWhyNot(packer, parked)
+    out = 0.01
+    local moving, thrown = Rules.vehicleWhyNot(packer, parked), Rules.captureWhyNot(packer, parked, false, M.TYPES[1])
+    AnchorRuntime = {} -- a later ANCHOR without this function
+    local unreadable = Rules.vehicleWhyNot(packer, parked)
+    AnchorRuntime = nil
+    local without = Rules.vehicleWhyNot(packer, parked)
+    check(deployed == "DEPLOYED" and moving == "DEPLOYED" and thrown == "DEPLOYED" and asked == parked,
+        "車廂展開著、伸縮到一半：DEPLOYED，選單與丟出抓取同一條規則")
+    check(stowed == nil and unreadable == nil and without == nil, "收合了、讀不到狀態、沒裝 ANCHOR：照常可收")
+    local missing = {}
+    for _, lang in ipairs({ "AR", "CH", "CN", "DE", "EN", "ES", "ES_CL", "ES_MX", "FR", "JP", "KO", "PL", "PT", "PTBR", "RU", "TR" }) do
+        local f = io.open(MEDIA .. "/shared/Translate/" .. lang .. "/IG_UI.json", "rb")
+        local text = Json.decode(f:read("*a")).IGUI_MinidoracatPackThrow_Why_DEPLOYED
+        f:close()
+        if type(text) ~= "string" or text == "" then missing[#missing + 1] = lang end
+    end
+    check(#missing == 0, "展開中的提示 16 語都有（缺：" .. table.concat(missing, ",") .. "）")
+
+    addVehicleDebug, IsoDirections, S.restore, S.capture, S.packCargo = saved.add, saved.dirs, saved.restore, saved.capture, saved.cargo
+    M.Fx.broadcast, M.Pack.whyNot, Rules.safehouseWhyNot, Rules.mayPack = saved.fx, saved.whyNot, saved.house, saved.may
+    M.Footprint.bodyBox = saved.box
+end
+anchorCases()
 
 print()
 if failures > 0 then
