@@ -37,7 +37,7 @@ local realPrint = print
 local quiet = false
 function print(...) if not quiet then realPrint(...) end end
 
-Events = setmetatable({}, { __index = function() return { Add = function() end } end })
+Events = setmetatable({}, { __index = function() return { Add = function() end, Remove = function() end } end })
 -- 自訂事件（Unpack 的 OnMinidoracatPackThrowVehicleRestored）：要看觸發的測試自己換 triggerEvent
 LuaEventManager = { AddEvent = function() end }
 function triggerEvent() end
@@ -8201,81 +8201,91 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     print("KK ANCHOR 車頂配件（issue #13）：生車後第一次存檔前資料就寫回；收車前先存一次車；車廂展開著不收")
     local M = MinidoracatPackThrow
     local S, Rules = M.Snapshot, M.Rules
-    local saved = { Events = Events, unpack = M.Unpack, add = addVehicleDebug, dirs = IsoDirections, restore = S.restore,
-        capture = S.capture, cargo = S.packCargo, fx = M.Fx.broadcast, whyNot = M.Pack.whyNot, house = Rules.safehouseWhyNot,
+    local saved = { Events = Events, add = addVehicleDebug, dirs = IsoDirections, capture = S.capture, cargo = S.packCargo, fx = M.Fx.broadcast, whyNot = M.Pack.whyNot, house = Rules.safehouseWhyNot,
         may = Rules.mayPack }
 
-    -- 展開：假的 addVehicleDebug 照引擎的順序，先觸發 OnSpawnVehicleStart、OnSpawnVehicleEnd、再為 INSERT 存一次車
-    -- （ANCHOR 在那時讀 modData）。監聽器出錯引擎會吞掉、車照生（Event.java:56）
+    -- 展開：假的 addVehicleDebug 照引擎的順序：觸發 OnSpawnVehicleStart、OnSpawnVehicleEnd、掉鑰匙、再為 INSERT 存一次車
+    -- （ANCHOR 在那時讀 modData）。監聽器出錯引擎會吞掉、車照生（Event.java:56）。寫回用真的 Snapshot.restore
     local starts, ends = {}, {}
-    Events = { OnSpawnVehicleStart = { Add = function(fn) starts[#starts + 1] = fn end }, OnSpawnVehicleEnd = { Add = function(fn) ends[#ends + 1] = fn end } }
-    loadfile(MEDIA .. "/server/MinidoracatPackThrow/Unpack.lua")()
-    local Unpack = M.Unpack
-    M.Unpack, Events = saved.unpack, saved.Events
+    local function event(list)
+        return { Add = function(fn) list[#list + 1] = fn end,
+            Remove = function(fn) for i, f in ipairs(list) do if f == fn then table.remove(list, i) return end end end }
+    end
+    Events = { OnSpawnVehicleStart = event(starts), OnSpawnVehicleEnd = event(ends) }
     IsoDirections = { N = "N" }
-    S.restore = function() end
-    local inside -- 別的 MOD 在 OnSpawnVehicleEnd 裡做的事
-    local function newCar(sqlId)
-        local v = { md = { rolled = true } }
+    local spot = { getX = function() return 100 end, getY = function() return 200 end }
+    local function newCar(sqlId, x) -- x: somewhere else than the spot
+        local v = setmetatable({ md = { rolled = true } }, { __index = function() return function() end end })
+        function v:getX() return x or 100 end
+        function v:getY() return 200 end
         function v:getModData() return self.md end
         function v:getSqlId() return sqlId end
         function v:getKeyId() return 5 end
-        function v:updateTotalMass() end
-        function v:exit() end
+        function v:getPartCount() return 0 end
+        function v:getScript() return getScriptManager():getVehicle("Base.PickUpTruck") end
         function v:setPreviouslyMoved() self.noKey = true end
         for _, fn in ipairs(starts) do pcall(fn, v) end
-        v.atEnd = M.Json.copy(v.md)
-        if inside then inside() end
         for _, fn in ipairs(ends) do pcall(fn, v) end
+        v.keyDropped, v.first = not rawget(v, "noKey"), M.Json.copy(v.md)
         return v
     end
+    -- 別的 MOD：在 OnSpawnVehicleEnd 記下看到的資料；nest 時在 Start 或 End 裡又生一台
+    local seen, nest, nested = {}, nil, {}
+    local function other(which)
+        return function(v)
+            if which == "End" then seen[v] = M.Json.copy(v.md) end
+            if nest and not nested[which] then nested[which] = true; nested[which] = newCar(60, 130) end
+        end
+    end
+    starts[1], ends[1] = other("Start"), other("End")
     local snap = { script = "Base.PickUpTruck", keyId = 1, rust = 0, parts = {}, hsv = { 0.1, 0.2, 0.3 }, engine = { 50, 40, 60 },
-        modData = { KKRoofV1 = { kit1 = "Battery", kit4 = "WaterTank" } } }
-    local first -- modData at the first save
+        modData = { KKRoofV1 = { kit1 = "Battery", kit4 = "WaterTank" }, SQLID = 777, MinidoracatVehicleManagerTags = true } }
     addVehicleDebug = function()
         local v = newCar(41)
-        first = M.Json.copy(v.md)
         v.md.KKRoofV1.kit1 = nil -- the mod writes into the car's table
         return v
     end
     quiet = true
-    local placed = Unpack.spawn(snap, {}, "N")
-    local other = newCar(42) -- any car the game spawns afterwards
+    local placed = M.Unpack.spawn(snap, spot, "N")
+    local later = newCar(42) -- any car the game spawns afterwards, on the same spot
     addVehicleDebug = function() newCar(-1); error("addVehicleDebug threw") end
-    local failed = Unpack.spawn(snap, {}, "N")
+    local failed = M.Unpack.spawn(snap, spot, "N")
     local after = newCar(43)
-    snap.modData = nil
+    nest = true
     addVehicleDebug = function() return newCar(44) end
-    local plain = Unpack.spawn(snap, {}, "N")
+    local outer = M.Unpack.spawn(snap, spot, "N")
+    nest = nil
+    local record = M.Json.copy(snap.modData)
+    snap.modData = nil
+    local plain = M.Unpack.spawn(snap, spot, "N")
     quiet = false
-    check(placed and first.KKRoofV1 and first.KKRoofV1.kit1 == "Battery" and first.KKRoofV1.kit4 == "WaterTank" and first.rolled == nil,
+    check(placed and placed.first.KKRoofV1.kit1 == "Battery" and placed.first.KKRoofV1.kit4 == "WaterTank" and placed.first.rolled == nil,
         "展開：新車第一次存檔時，整車資料已經是紀錄裡的（車頂 4 格讀得到），生車時別人寫的不留")
-    snap.modData = { KKRoofV1 = { kit1 = "Battery" } }
-    addVehicleDebug = function() local v = newCar(45); v.md.KKRoofV1.kit1 = nil; return v end
-    Unpack.spawn(snap, {}, "N")
-    check(snap.modData.KKRoofV1.kit1 == "Battery", "寫回的是複本：別的 MOD 之後改車上的資料，紀錄不跟著變")
-    check(other.md.rolled and other.md.KKRoofV1 == nil and failed == nil and after.md.rolled and after.md.KKRoofV1 == nil,
+    check(record.KKRoofV1.kit1 == "Battery" and placed.md.KKRoofV1.kit1 == "Battery", "寫回的是複本：別的 MOD 之後改車上的資料，紀錄不跟著變")
+    check(seen[placed].rolled and seen[placed].KKRoofV1 == nil and seen[placed].SQLID == nil and seen[placed].MinidoracatVehicleManagerTags == nil
+        and placed.md.SQLID == 777, "別的 MOD 在 OnSpawnVehicleEnd 看到的還是空白的新車（VehicleManager 的車籍判斷照舊），放好後車籍號在")
+    check(later.md.rolled and later.md.KKRoofV1 == nil and failed == nil and after.md.rolled and after.md.KKRoofV1 == nil and #ends == 1,
         "只寫展開的那一台：展開完、或生車丟錯之後，遊戲自己生的車不受影響")
     check(plain and next(plain.md) == nil, "紀錄沒有整車資料：新車也是空的，不出錯")
-    check(placed.noKey and not other.noKey and not after.noKey, "只有展開的那一台不掉隨機鑰匙")
-    -- 別的 MOD 在我們生車的途中又生一台
-    local nested
-    snap.modData = { KKRoofV1 = { kit1 = "Battery" }, SQLID = 777 }
-    inside = function() inside = nil; nested = newCar(47) end
-    addVehicleDebug = function() return newCar(46) end
-    local outer = Unpack.spawn(snap, {}, "N")
-    check(nested.md.rolled and nested.md.KKRoofV1 == nil and not nested.noKey and outer.md.KKRoofV1.kit1 == "Battery" and outer.noKey,
-        "生車途中別的 MOD 又生一台：那台不套用紀錄、鑰匙照原版，展開的那台不受影響")
-    check(outer.atEnd.SQLID == nil and outer.atEnd.KKRoofV1 ~= nil, "MVCK 車籍號要等鑰匙號寫回才出現（VehicleManager 在 OnSpawnVehicleEnd 就會轉正）")
-    S.restoreModData(outer, snap)
-    check(outer.md.SQLID == 777, "完整寫回時 MVCK 車籍號在")
+    check(not placed.keyDropped and later.keyDropped and after.keyDropped, "只有展開的那一台不掉隨機鑰匙")
+    for _, which in ipairs({ "Start", "End" }) do
+        local n = nested[which]
+        check(n.first.rolled and n.first.KKRoofV1 == nil and n.keyDropped,
+            "生車途中別的 MOD 在 OnSpawnVehicle" .. which .. " 又生一台：那台不套用紀錄、鑰匙照原版")
+    end
+    check(outer.first.KKRoofV1.kit1 == "Battery" and not outer.keyDropped, "生車途中別的 MOD 又生一台：展開的那台不受影響")
     -- 更新前展開著收的膠囊：放出來是收合的，紀錄不動
     snap.modData = { AnchorV1 = { identity = "a", phase = "DEPLOYED", extending = true, progress = 1, energy = 0.5 } }
-    local folded = Unpack.spawn(snap, {}, "N").md.AnchorV1
+    local folded = M.Unpack.spawn(snap, spot, "N")
     snap.modData = { AnchorV1 = { identity = "a", phase = "TRAVEL", extending = false, progress = 0, energy = 0.5 } }
-    local travel = Unpack.spawn(snap, {}, "N").md.AnchorV1
-    check(folded.phase == "TRAVEL" and folded.progress == 0 and folded.extending == false and folded.identity == "a" and folded.energy == 0.5
-        and travel.phase == "TRAVEL" and travel.energy == 0.5, "更新前車廂展開著收的膠囊：放出來是收合的，其他資料照舊")
+    local travel = M.Unpack.spawn(snap, spot, "N").md.AnchorV1
+    local same = true
+    for _, a in ipairs({ folded.first.AnchorV1, folded.md.AnchorV1 }) do
+        same = same and a.phase == "TRAVEL" and a.progress == 0 and a.extending == false and a.identity == "a" and a.energy == 0.5
+    end
+    check(same and travel.phase == "TRAVEL" and travel.energy == 0.5,
+        "更新前車廂展開著收的膠囊：第一次存檔時、放好之後都是收合的，其他資料照舊")
+    Events = saved.Events
 
     -- 收車：遊戲存車（exit(nil)）時 ANCHOR 才把目前狀態寫進 modData，紀錄要拿到寫好的；被拒的不存
     local log = {}
@@ -8347,7 +8357,7 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     end
     check(#missing == 0, "展開中的提示 16 語都有（缺：" .. table.concat(missing, ",") .. "）")
 
-    addVehicleDebug, IsoDirections, S.restore, S.capture, S.packCargo = saved.add, saved.dirs, saved.restore, saved.capture, saved.cargo
+    addVehicleDebug, IsoDirections, S.capture, S.packCargo = saved.add, saved.dirs, saved.capture, saved.cargo
     M.Fx.broadcast, M.Pack.whyNot, Rules.safehouseWhyNot, Rules.mayPack = saved.fx, saved.whyNot, saved.house, saved.may
     M.Footprint.bodyBox = saved.box
 end

@@ -13,23 +13,6 @@ local Store, Snapshot, Guard = M.Store, M.Snapshot, M.Guard
 local Unpack = {}
 M.Unpack = Unpack
 
--- OnSpawnVehicleStart/End fire inside createPhysics, before addToWorld's trySpawnKey (BaseVehicle.java:811,904,7989-7996):
--- a restored vehicle must not drop a random key in the world.
-local spawning, car = false, nil -- the record being spawned; the car it becomes: the first to start, a MOD may spawn more inside
--- The car's modData is back before anything reads the new car, as on a load. addVehicleDebug saves the car for its
--- INSERT, and a mod that keeps what it reads there would hold on to a blank one: KK ANCHOR's roof parts (issue #13).
-Events.OnSpawnVehicleStart.Add(function(vehicle)
-    if not spawning or car then return end
-    car = vehicle
-    Snapshot.restoreModData(vehicle, spawning)
-    -- an MVCK claim waits for the packed keyId: VehicleManager takes it up at OnSpawnVehicleEnd, and with the spawn's
-    -- random keyId it would drop the owner's record one tick later
-    vehicle:getModData().SQLID = nil
-end)
-Events.OnSpawnVehicleEnd.Add(function(vehicle)
-    if car and vehicle == car then vehicle:setPreviouslyMoved(true) end
-end)
-
 -- (vehicle, spawnKeyId): fired once a vehicle Unpack.spawn built has its record back (keyId, parts, modData, cargo),
 -- before the vehicles.db update. Other mods' OnSpawnVehicleEnd saw the spawn's random keyId (spawnKeyId) and blank
 -- parts; this is where they look again (Tesla, issue #20). Each listener runs on its own (Event.trigger catches errors).
@@ -117,11 +100,20 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     -- without the module) is out of the table while it spawns (issue #10).
     local swaps, name = ProfessionVehicles, script:getName()
     local swap = swaps and swaps[name]
-    if defaults then damn.processDefaults = function() end end -- nothing may throw before both are put back
+    -- OnSpawnVehicleEnd fires in createPhysics (BaseVehicle.java:913). After it come trySpawnKey (:8020), which must not
+    -- drop a random key for this car, and the save for its INSERT, where a MOD may keep what it reads in modData:
+    -- KK ANCHOR's roof parts were gone for good (issue #13). Added here to run last: the other listeners see a blank car,
+    -- as for any new one (VehicleManager acts on the claim marks it finds). By place: one of them may spawn a car too.
+    local function fill(v)
+        if math.floor(v:getX()) ~= square:getX() or math.floor(v:getY()) ~= square:getY() then return end
+        v:setPreviouslyMoved(true)
+        Snapshot.restoreModData(v, snap)
+    end
+    if defaults then damn.processDefaults = function() end end -- nothing may throw before all three are put back
     if swap then swaps[name] = nil end
-    spawning = snap
+    Events.OnSpawnVehicleEnd.Add(fill)
     local ok, vehicle = pcall(addVehicleDebug, snap.script, facing, skin, square)
-    spawning, car = false, nil
+    Events.OnSpawnVehicleEnd.Remove(fill)
     if swap then swaps[name] = swap end
     if defaults then damn.processDefaults = defaults end
     -- An invalid spot (indoors outside a vehicle zone; Footprint.clear refuses it first, the debug commands skip that)

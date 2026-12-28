@@ -199,7 +199,7 @@ local function replaceModData(md, src)
     end
 end
 
--- The car's own modData alone: Unpack writes it once before the new car is built, Snapshot.restore again after.
+-- The car's own modData alone: Unpack writes it before the new car is first saved, Snapshot.restore again.
 function Snapshot.restoreModData(vehicle, snap)
     local md = vehicle:getModData()
     replaceModData(md, snap.modData)
@@ -360,8 +360,8 @@ function Snapshot.restore(vehicle, snap, opts)
         local ps = snap.parts[part:getId()]
         if ps then restoreState(part, ps) end
     end
+    Snapshot.restoreModData(vehicle, snap)
     local md = vehicle:getModData()
-    replaceModData(md, snap.modData)
     -- damnlib's client Init puts a random default into an empty slot unless defaultPartSet_<part> is set
     -- (damnlib DAMN_Parts.lua:345-408); an empty slot in the snapshot is the owner's choice, keep it empty.
     if DAMN and DAMN.Parts then
