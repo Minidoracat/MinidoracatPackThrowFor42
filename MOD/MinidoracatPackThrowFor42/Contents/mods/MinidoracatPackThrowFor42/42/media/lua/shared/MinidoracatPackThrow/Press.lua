@@ -41,11 +41,18 @@ local function station(player, ground, box, preview)
     return best
 end
 
--- Only a 6 x 8 or larger reserved box covers every contact square at every aim within three tiles.
-local function rangeOf(box, dir)
+-- How far from the capsule a vehicle needing box (centre x, y, facing dir) may be aimed: three tiles, or for a box 6
+-- wide that is 8 long or has 4 rows behind the centre (the side the capsule lies on) half its length or those rows,
+-- plus one. With 4 rows behind, every contact square is under the box at every aim within three tiles; a long front
+-- only gets the room its length had before.
+local function rangeOf(box, dir, x, y)
     local w, l = box.x2 - box.x1 + 1, box.y2 - box.y1 + 1
-    if dir == "E" or dir == "W" then w, l = l, w end
-    if w >= 6 and l >= 8 then return math.min(Rules.THROW_RANGE, l / 2 + 1) end
+    local rear = dir == "S" and y - box.y1 or box.y2 - y + 1
+    if dir == "E" or dir == "W" then
+        w, l = l, w
+        rear = dir == "E" and x - box.x1 or box.x2 - x + 1
+    end
+    if w >= 6 and (l >= 8 or rear >= 4) then return math.min(Rules.THROW_RANGE, math.max(l / 2, rear) + 1) end
     return Rules.PRESS_RANGE
 end
 
@@ -65,7 +72,10 @@ function Press.check(player, ground, rec, x, y, z, preview)
     if not sc then return "SCRIPT_MISSING" end
     local why, box = Footprint.clear(sc, x, y, z, dir, preview and player or nil)
     if not box then return "SCRIPT_MISSING" end
-    local range = rangeOf(box, dir)
+    -- The outline alone gave the range before the box held the whole body (issue #12): no vehicle gets a shorter one.
+    local e = sc:getExtents()
+    local outline = Footprint.box(x, y, dir, e:x() / 2, e:z() / 2, e:z() / 2)
+    local range = math.max(rangeOf(box, dir, x, y), rangeOf(outline, dir, x, y))
     if dist > range * range then return "TOO_FAR", box end
     if dist > Rules.PRESS_RANGE * Rules.PRESS_RANGE then
         local sight = tostring(LosUtil.lineClear(getCell(), gx, gy, z, x, y, z, false))

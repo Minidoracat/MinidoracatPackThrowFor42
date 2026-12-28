@@ -1280,14 +1280,34 @@ local Footprint, Rules, Play = M.Footprint, M.Rules, M.Play
 print("Footprint：方向與範圍")
 check(Footprint.dirOf(5, 1) == "E" and Footprint.dirOf(-5, 1) == "W" and Footprint.dirOf(1, 6) == "S"
     and Footprint.dirOf(0, -3) == "N" and Footprint.dirOf(3, 3) == "E", "丟出方向取最近的東南西北")
+-- 假 VehicleScript（全域函式：主程式的 local 已接近 200 個上限）：外框 w×l；o.com＝重心往前移多少，
+-- o.chassis＝{ 寬, 長 }（useChassisPhysicsCollision），o.shapes＝{ kind, size, at, turn, r }，都是乘過 scale 的格數
+function vehicleScript(w, l, o)
+    o = o or {}
+    local function vec(t)
+        return { x = function() return t[1] end, y = function() return t[2] end, z = function() return t[3] end }
+    end
+    local none = { 0, 0, 0 }
+    return { getExtents = function() return vec({ w, o.h or 1, l }) end, neverSpawnKey = function() return false end,
+        getCenterOfMassOffset = function() return vec({ 0, 0, o.com or 0 }) end,
+        useChassisPhysicsCollision = function() return o.chassis ~= nil end,
+        getPhysicsChassisShape = function() return vec({ o.chassis[1], 1, o.chassis[2] }) end,
+        getPhysicsShapeCount = function() return #(o.shapes or {}) end,
+        getPhysicsShape = function(_, i)
+            local s = o.shapes[i + 1]
+            return { getTypeString = function() return s.kind or "box" end, getExtents = function() return vec(s.size or none) end,
+                getOffset = function() return vec(s.at or none) end, getRotate = function() return vec(s.turn or none) end,
+                getRadius = function() return s.r or 0 end }
+        end }
+end
 -- 車身繞中心最多偏 0.2 rad（addVehicleDebug）：四角在各角度都要落在 box 內
-local function bodyInside(x, y, dir, w, l)
-    local b = Footprint.box(x, y, dir, w, l)
-    local base = ({ N = 0, S = 0, E = math.pi / 2, W = math.pi / 2 })[dir]
+function bodyInside(x, y, dir, half, back, front)
+    local b = Footprint.box(x, y, dir, half, back, front)
+    local base = ({ N = 0, E = math.pi / 2, S = math.pi, W = -math.pi / 2 })[dir]
     for _, da in ipairs({ -0.2, -0.1, 0, 0.1, 0.2 }) do
         local a = base + da
-        for _, c in ipairs({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }) do
-            local lx, ly = c[1] * w / 2, c[2] * l / 2 -- 寬沿 x、長沿 y（朝北）
+        for _, c in ipairs({ { -half, -front }, { -half, back }, { half, -front }, { half, back } }) do
+            local lx, ly = c[1], c[2] -- 寬沿 x、長沿 y（朝北：車頭在 -y）
             local px = x + lx * math.cos(a) - ly * math.sin(a)
             local py = y + lx * math.sin(a) + ly * math.cos(a)
             local tx, ty = math.floor(px), math.floor(py)
@@ -1296,8 +1316,8 @@ local function bodyInside(x, y, dir, w, l)
     end
     return true, b
 end
-local inN, bN = bodyInside(10, 20, "N", 2.2, 5.0)
-local inE, bE = bodyInside(10, 20, "E", 2.2, 5.0)
+local inN, bN = bodyInside(10, 20, "N", 1.1, 2.5, 2.5)
+local inE, bE = bodyInside(10, 20, "E", 1.1, 2.5, 2.5)
 check(inN and inE, "皮卡（2.2×5）朝北／朝東轉 ±0.2 rad，四角都在 box 內")
 check(bN.y2 - bN.y1 > bN.x2 - bN.x1 and bE.x2 - bE.x1 > bE.y2 - bE.y1, "朝北長邊沿 y、朝東長邊沿 x")
 
@@ -1331,8 +1351,7 @@ end
 for x = 0, 30 do for y = 0, 40 do fakeSquare(x, y) end end
 local function sq(x, y) return loadedSquares[x .. "," .. y] end
 local function getSq(x, y) return sq(x, y) end
-local pickup = { getExtents = function() return { x = function() return 2.2 end, z = function() return 5.0 end } end,
-    neverSpawnKey = function() return false end }
+local pickup = vehicleScript(2.2, 5.0)
 local function clearAt(x, y, dir) return (Footprint.clear(pickup, x, y, 0, dir or "N")) end
 check(clearAt(10, 20) == nil, "空地：放得下")
 local function blockedBy(setup, undo, want, label)
@@ -1352,9 +1371,9 @@ blockedBy(function() sq(11, 20).wallE = true end, function() sq(11, 20).wallE = 
 blockedBy(function() sq(10, 20).outside = false end, function() sq(10, 20).outside = true end, "INDOORS", "中心在室內")
 blockedBy(function() loadedSquares["12,21"] = nil end, function() fakeSquare(12, 21) end, nil, "範圍外的格子沒載入不影響")
 blockedBy(function() loadedSquares["11,21"] = nil end, function() fakeSquare(11, 21) end, "UNLOADED", "範圍內的格子沒載入")
-check(Footprint.blocked(getSq, Footprint.box(10, 20, "E", 2.2, 5.0), 0) == nil, "朝東也放得下")
+check(clearAt(10, 20, "E") == nil, "朝東也放得下")
 -- 按按鈕：玩家站在膠囊旁邊，車放在另一側 3 格（中心＝落點格的西北角），玩家那一格不能在範圍內
-local pb = Footprint.box(23, 30, "E", 2.2, 5.0)
+local pb = Footprint.box(23, 30, "E", 1.1, 2.5, 2.5)
 check(pb.x1 >= 20, "膠囊在 (20,30)、往東 3 格放車：站在膠囊西邊 (19,30) 的玩家不在範圍內（x1=" .. pb.x1 .. "）")
 do -- 動物落點只看一格：水、車、樹、家具、沒地面擋；室內與有人站著可以
     local s = sq(10, 20)
@@ -6881,11 +6900,8 @@ do (function()
     local saved = { script = getScriptManager, online = getOnlinePlayers, los = LosUtil, houses = SafeHouse,
         client = isClient, send = sendClientCommand, walk = ISWalkToTimedAction, queue = ISTimedActionQueue,
         action = ISPressCapsuleAction, unpack = M.Unpack.unpack, fx = M.Fx.broadcast, reply = Play.send }
-    local function vehicle(w, l)
-        return { getExtents = function() return { x = function() return w end, z = function() return l end } end }
-    end
-    local scripts = { mil = vehicle(1.913 * 1.15, 8.3304 * 1.15), tesla = vehicle(1.18 * 1.82, 7.3314 * 1.82),
-        car = pickup, narrow = vehicle(1.7, 9), long = vehicle(2.2, 15) }
+    local scripts = { mil = vehicleScript(1.913 * 1.15, 8.3304 * 1.15), tesla = vehicleScript(1.18 * 1.82, 7.3314 * 1.82),
+        car = pickup, narrow = vehicleScript(1.7, 9), long = vehicleScript(2.2, 15) }
     function getScriptManager() return { getVehicle = function(_, name) return scripts[name] end } end
     local p, ground, pos = newPlayer("operator"), sq(15, 19)
     local function move(s)
@@ -7037,6 +7053,203 @@ do (function()
     getScriptManager, getOnlinePlayers, LosUtil, SafeHouse = saved.script, saved.online, saved.los, saved.houses
     sendClientCommand, ISWalkToTimedAction, ISTimedActionQueue = saved.send, saved.walk, saved.queue
     ISPressCapsuleAction, M.Unpack.unpack, M.Fx.broadcast, Play.send = saved.action, saved.unpack, saved.fx, saved.reply
+end)() end
+
+print("落點算進整個車身：碰撞箱比外框長的拖車、四個方向、可選距離、補回白框、傳送位置、安全屋（issue #12）")
+do (function()
+    local saved = { script = getScriptManager, online = getOnlinePlayers, los = LosUtil, houses = SafeHouse, cell = getCell,
+        core = getCore, queue = ISTimedActionQueue, client = isClient }
+    -- 三台真車的數字（格）：M967 油罐拖車的外框只有 2.7 格長，車身往車頭伸到 7.3 格；Tesla 53 呎拖車的重心在前面
+    local scripts = {
+        m967 = vehicleScript(2.26, 2.7, { shapes = { { size = { 2.01, 1.16, 8.13 }, at = { 0, 1.8, 3.2762 } },
+            { size = { 2.22, 0.86, 5.7 }, at = { 0, 0.7867, 1.53 } }, { size = { 1.1, 0.38, 0.3 }, at = { 0, 0.1667, 4.2 } } } }),
+        tesla = vehicleScript(2.1476, 13.343148, { com = 2.93748,
+            shapes = { { size = { 2.1476, 2.366546, 13.343148 }, at = { 0, 1.389752, 2.93748 } } } }),
+        race = vehicleScript(1.3193, 2.8616, { chassis = { 1.375, 4.0136 } }),
+        odd = vehicleScript(2.2, 9.6, { com = 0.3 }),
+        rear = vehicleScript(2.6, 4, { shapes = { { size = { 2.6, 1, 6 }, at = { 0, 0, -0.5 } } } }),
+        wide = vehicleScript(2, 2, { shapes = { { size = { 8, 1, 2 }, at = { 0, 0, 0 } } } }),
+        pickup = pickup }
+    function getScriptManager() return { getVehicle = function(_, name) return scripts[name] end } end
+    local function sizeIs(sc, half, back, front)
+        local h, b, f = Footprint.size(sc)
+        return math.abs(h - half) < 0.001 and math.abs(b - back) < 0.001 and math.abs(f - front) < 0.001
+    end
+    check(sizeIs(scripts.m967, 1.13, 1.35, 7.3412) and sizeIs(scripts.tesla, 1.0738, 3.7341, 9.6091)
+        and sizeIs(scripts.race, 0.6875, 2.0068, 2.0068), "車身＝外框、碰撞箱、底盤碰撞箱的聯集，前後分開量")
+    local function shape(s) return vehicleScript(1, 1, { shapes = { s } }) end
+    check(sizeIs(shape({ size = { 1, 6, 1 }, turn = { 90, 0, 0 } }), 0.5, 3, 3)
+        and sizeIs(shape({ size = { 1, 1, 6 }, turn = { 0, 90, 0 } }), 3, 0.5, 0.5)
+        and sizeIs(shape({ size = { 1, 6, 1 }, turn = { 0, 0, -90 } }), 3, 0.5, 0.5)
+        and sizeIs(shape({ size = { 2, 1, 4 }, at = { 0.5, 0, 1 }, turn = { 0, -30, 0 } }), 2.366, 1.2321, 3.2321),
+        "轉了角度的碰撞箱（度，三個軸、正負角）用轉完的大小")
+    check(sizeIs(shape({ size = { 1, 8, 1 }, turn = { 90, 90, 90 } }), 0.5, 4, 4)
+        and sizeIs(shape({ size = { 1, 8, 2 }, turn = { 30, 40, 50 } }), 2.4469, 3.6777, 3.6777),
+        "同時轉三個軸：照引擎的順序（先 z、再 x、最後 y）")
+    check(sizeIs(shape({ kind = "sphere", r = 0.25, at = { -1, 0, 4 } }), 1.25, 0.5, 4.25)
+        and sizeIs(shape({ kind = "mesh", at = { 0, 0, 9 } }), 0.5, 0.5, 0.5), "球用半徑；mesh 讀不到點，不算")
+
+    local X, Y, AHEAD = 15, 20, { N = { 0, -1 }, E = { 1, 0 }, S = { 0, 1 }, W = { -1, 0 } }
+    local inside, sides = true, {}
+    for dir in pairs(AHEAD) do
+        for _, sc in pairs(scripts) do inside = bodyInside(X, Y, dir, Footprint.size(sc)) and inside end
+        local b = Footprint.box(X, Y, dir, Footprint.size(scripts.m967))
+        sides[dir] = table.concat({ b.x1 - X, b.y1 - Y, b.x2 - X, b.y2 - Y }, ",")
+    end
+    check(inside, "七種車身朝四個方向各轉 ±0.2 rad，四角都在範圍內")
+    check(sides.N == "-3,-8,2,1" and sides.E == "-2,-3,7,2" and sides.S == "-3,-2,2,7" and sides.W == "-8,-3,1,2",
+        "M967 朝四個方向都是 6×10 格，長的那一邊在車頭（N " .. sides.N .. "｜E " .. sides.E .. "｜S " .. sides.S .. "｜W " .. sides.W .. "）")
+
+    local function why(name, dir) return (Footprint.clear(scripts[name], X, Y, 0, dir)) end
+    -- 車心在 Y／X 那一格的西北角：往東、南的第 n 格是 +n，往西、北是 -(n+1)
+    local function ahead(dir, n)
+        local d = AHEAD[dir]
+        return sq(X + d[1] * n - (d[1] < 0 and 1 or 0), Y + d[2] * n - (d[2] < 0 and 1 or 0))
+    end
+    local bad = {}
+    local function expect(name, dir, n, set, want, label)
+        local s = ahead(dir, n)
+        set(s, true)
+        if why(name, dir) ~= want then bad[#bad + 1] = name .. " " .. dir .. " " .. label .. n .. "=" .. tostring(why(name, dir)) end
+        set(s, nil)
+    end
+    local function tree(s, on) s.tree = on end
+    local function parked(s, on) s.vehicle = on and {} or nil end
+    local clearNow = {}
+    for dir, d in pairs(AHEAD) do
+        clearNow[#clearNow + 1] = tostring(why("m967", dir))
+        expect("m967", dir, 4, tree, "TREE", "樹")
+        expect("m967", dir, 7, tree, "TREE", "樹")
+        expect("m967", dir, 5, parked, "VEHICLE", "車")
+        expect("m967", dir, 8, tree, nil, "樹")
+        expect("pickup", dir, 2, tree, "TREE", "樹")
+        expect("pickup", dir, 3, tree, nil, "樹")
+        expect("m967", dir, -3, tree, nil, "後方樹")
+        -- 一面橫在車頭前面的牆：第 n 格的近邊
+        for n, want in pairs({ [4] = "WALL", [7] = "WALL", [8] = false }) do
+            local wall = {}
+            for i = -4, 3 do
+                local s = d[1] ~= 0 and sq(d[1] > 0 and X + n - 1 or X - n - 1, Y + i) or sq(X + i, d[2] > 0 and Y + n - 1 or Y - n - 1)
+                wall[#wall + 1] = s
+                s[d[1] ~= 0 and "wallE" or "wallS"] = true
+            end
+            local got = why("m967", dir)
+            if got ~= (want or nil) then bad[#bad + 1] = "m967 " .. dir .. " 牆" .. n .. "=" .. tostring(got) end
+            for _, s in ipairs(wall) do s.wallE, s.wallS = false, false end
+        end
+    end
+    check(table.concat(clearNow, ",") == "nil,nil,nil,nil", "空地：M967 四個方向都放得下")
+    check(#bad == 0, "車頭前方 4、7 格的牆與樹、5 格的車都擋下，8 格與後方 3 格不擋；皮卡照舊（" .. table.concat(bad, "；") .. "）")
+
+    -- 地上展開
+    local p = newPlayer("operator")
+    local ground, stand = sq(15, 19), sq(16, 19)
+    stand.movers = { p }
+    function p:getCurrentSquare() return stand end
+    function p:getX() return 16.5 end
+    function p:getY() return 19.5 end
+    function getOnlinePlayers() return javaList({ p }) end
+    LosUtil = { lineClear = function() return "Clear" end, lineClearCollide = function() return false end }
+    SafeHouse = { getSafehouseList = function() return javaList({}) end }
+    local function judge(name, x, y) return M.Press.check(p, ground, { script = name }, x, y, 0, true) end
+    -- 距離從膠囊那格的中心 (15.5, 19.5) 量到落點格的西北角
+    check(judge("m967", 21, 19) == nil and judge("m967", 10, 19) == nil and judge("m967", 22, 19) == "TOO_FAR"
+        and judge("m967", 9, 19) == "TOO_FAR", "M967 的可選距離從 3 格放寬到 6 格（範圍長 10 格的一半＋1）")
+    check(judge("odd", 22, 19) == nil and judge("odd", 22, 23) == "TOO_FAR",
+        "新範圍少一列的車（11 列＝6.5 格）仍可選到原本的 7 格")
+    check(judge("rear", 20, 19) == nil and judge("rear", 20, 22) == "TOO_FAR" and judge("pickup", 18, 19) == nil
+        and judge("pickup", 19, 19) == "TOO_FAR", "車尾 4 列、總長 7 列的車放寬到 5 格（車尾＋1）；皮卡維持 3 格")
+
+    -- 管理員補回：白框＝在那裡按下去實際檢查的格子
+    getCore = function()
+        local col = { getR = function() return 1 end, getG = function() return 1 end, getB = function() return 1 end }
+        return { getGoodHighlitedColor = function() return col end, getBadHighlitedColor = function() return col end }
+    end
+    ISTimedActionQueue = { isPlayerDoingAction = function() return false end }
+    local Cursor, drag, wrong = M.ThrowCursor, nil, {}
+    local newCursor = Cursor.new
+    Cursor.new = function(who, _, mode) return setmetatable({ mode = mode, character = who, player = 0 }, { __index = Cursor }) end
+    local cell = saved.cell()
+    getCell = function()
+        return { getDrag = function() return drag end, setDrag = function(_, c) drag = c end,
+            getGridSquare = function(_, x, y, z) return cell:getGridSquare(x, y, z) end }
+    end
+    for _, name in ipairs({ "m967", "tesla", "pickup" }) do
+        for dir, d in pairs(AHEAD) do
+            local admin = { getPlayerNum = function() return 0 end, getX = function() return X - d[1] * 9 end,
+                getY = function() return Y - d[2] * 9 end }
+            local white = {}
+            local c = Cursor.openRestore(admin, { script = name }, { x = X, y = Y, z = 0 })
+            c.getFloorCursorSprite = function()
+                return { RenderGhostTileColor = function(_, x, y, _, _, _, _, a) if a == 0.3 then white[x .. "," .. y] = true end end }
+            end
+            c.renderTooltip = function() end
+            c:render(X, Y, 0, {})
+            local _, box = Footprint.clear(scripts[name], X, Y, 0, dir)
+            local n = 0
+            for x = box.x1, box.x2 do
+                for y = box.y1, box.y2 do
+                    n = n + 1
+                    if not white[x .. "," .. y] then wrong[#wrong + 1] = name .. dir .. x .. "," .. y end
+                end
+            end
+            for _ in pairs(white) do n = n - 1 end
+            if n ~= 0 then wrong[#wrong + 1] = name .. dir .. " " .. n end
+        end
+    end
+    Cursor.new, Cursor.current = newCursor, nil
+    check(#wrong == 0, "補回的白框：三款車、站在四個方向，逐格等於按下去檢查的範圍（" .. table.concat(wrong, " ", 1, math.min(#wrong, 6)) .. "）")
+
+    -- 傳送到紀錄位置：人不落在車身裡
+    local kit, event = { ok = true, CAPS = {}, UI = {}, FH = 19 }, { Add = function() end }
+    local at
+    local panel = assert(loadfile(MEDIA .. "/client/MinidoracatPackThrow/AdminPanel.lua", "t", setmetatable({
+        MinidoracatPackThrow = { UIKit = kit, Info = M.Info, Footprint = Footprint, log = function() end },
+        Events = { OnServerCommand = event, OnFillWorldObjectContextMenu = event }, isClient = function() return false end,
+        getSpecificPlayer = function() return { teleportTo = function(_, x, y) at = { x = x, y = y } end } end,
+        require = function() end, ISPanel = { derive = function() return {} end }, PZAPI = false }, { __index = _G })))()
+    local win
+    for i = 1, math.huge do
+        local name, value = debug.getupvalue(panel.open, i)
+        if not name or name == "Win" then win = value; break end
+    end
+    local function goTo(d)
+        d.x, d.y, d.z = X, Y, 0
+        setmetatable({ detail = d, setMsg = function() end }, { __index = win }):goTo()
+        return at.x - X
+    end
+    local spots = { goTo({ script = "m967" }), goTo({ script = "tesla" }), goTo({ script = "pickup" }), goTo({ kind = "animal" }),
+        goTo({ script = "wide" }) }
+    local out = true
+    for i, name in pairs({ "m967", "tesla", "pickup", [5] = "wide" }) do
+        for dir in pairs(AHEAD) do
+            out = out and spots[i] > Footprint.box(X, Y, dir, Footprint.size(scripts[name])).x2 - X + 1
+        end
+    end
+    check(out and spots[3] == 4 and spots[4] == 2, "傳送點離車身至少空一格，不管車頭朝哪；皮卡仍是東邊 4 格、動物 2 格（"
+        .. table.concat(spots, "、") .. "）")
+
+    -- 安全屋（收車）：引擎只拿外框問「壓到哪幾格」；Tesla 拖車的外框朝東伸到 x+9.61，以前只找到 x+8
+    local zone = X + 10
+    SafeHouse = { getSafehouseList = function() return javaList({ 1 }) end,
+        isSafehouseAllowInteract = function(s) return s:getX() < zone end }
+    local trailer = { getScript = function() return scripts.tesla end, getX = function() return X end, getY = function() return Y end,
+        isIntersectingSquare = function(_, x, y) return x + 1 > X - 3.73 and x < X + 9.61 and y + 1 > Y - 1.07 and y < Y + 1.07 end }
+    local besides = M.Rules.safehouseWhyNot(p, Footprint.bodyBox(trailer), 0, trailer)
+    zone = X + 9
+    check(besides == nil and M.Rules.safehouseWhyNot(p, Footprint.bodyBox(trailer), 0, trailer) == "SAFEHOUSE",
+        "重心偏一邊的長拖車，車頭壓進別人安全屋一格就收不走，停在旁邊照舊收得到")
+    -- 斜停（側傾 20 度、前傾 15 度）的貨櫃拖車：外框的頂點抬高半個車身，投影到 y=24.10
+    local function south(y, sc)
+        return Footprint.bodyBox({ getX = function() return 15.5 end, getY = function() return y end, getScript = function() return sc end }).y2
+    end
+    check(south(20.9, vehicleScript(2.2, 5.44, { h = 2.36, com = 0.07 })) >= 24, "斜停的車：外框抬高的那個角也在搜尋範圍裡")
+    -- 引擎的外框還停在 y=21.0078（伸到 23.003），車已微移到 20.9990
+    check(south(20.9990234375, vehicleScript(1.47996, 3.58002, { h = 0.96003 })) >= 23, "外框比車慢 0.01 格以內：多找一格")
+
+    stand.movers = nil
+    getScriptManager, getOnlinePlayers, LosUtil, SafeHouse = saved.script, saved.online, saved.los, saved.houses
+    getCell, getCore, ISTimedActionQueue, isClient = saved.cell, saved.core, saved.queue, saved.client
 end)() end
 
 do (function()
