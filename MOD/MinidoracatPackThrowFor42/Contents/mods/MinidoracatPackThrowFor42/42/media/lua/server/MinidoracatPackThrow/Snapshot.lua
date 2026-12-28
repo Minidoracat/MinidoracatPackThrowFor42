@@ -201,7 +201,14 @@ end
 
 -- The car's own modData alone: Unpack writes it once before the new car is built, Snapshot.restore again after.
 function Snapshot.restoreModData(vehicle, snap)
-    replaceModData(vehicle:getModData(), snap.modData)
+    local md = vehicle:getModData()
+    replaceModData(md, snap.modData)
+    -- a KK ANCHOR base packed with its cabin out, before Rules refused that (issue #13): put down with the cabin in, as
+    -- those always were. Nobody checked the spot for a cabin that sticks out of the body.
+    local anchor = md.AnchorV1
+    if type(anchor) == "table" and (tonumber(anchor.progress) or 0) > 0 then
+        anchor.phase, anchor.extending, anchor.progress = "TRAVEL", false, 0
+    end
 end
 
 local function callPartLua(vehicle, part, tableName, ...)

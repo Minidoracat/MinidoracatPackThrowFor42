@@ -105,9 +105,13 @@ function Rules.vehicleWhyNot(player, vehicle, range)
     local tesla = MinidoracatTeslaAPI
     if tesla and tesla.isPluggedIn and tesla.isPluggedIn(vehicle) then return "PLUGGED_IN" end
     -- a KK ANCHOR base (optional, issue #13) with its cabin out, or on its way: put down elsewhere, the cabin would come
-    -- out into whatever stands there. 0 for any other car, and when ANCHOR cannot read its own state (packs as before).
+    -- out into whatever stands there. 0 for any other car, and when ANCHOR cannot read its own state (packs as before);
+    -- an error in there must not stop every other car.
     local anchor = AnchorRuntime
-    if anchor and anchor.deploymentProgress and anchor.deploymentProgress(vehicle) > 0 then return "DEPLOYED" end
+    if anchor and anchor.deploymentProgress then
+        local ok, out = pcall(anchor.deploymentProgress, vehicle)
+        if ok and type(out) == "number" and out > 0 then return "DEPLOYED" end
+    end
     for i = 0, vehicle:getPartCount() - 1 do
         local inv = vehicle:getPartByIndex(i):getItemContainer()
         if inv then

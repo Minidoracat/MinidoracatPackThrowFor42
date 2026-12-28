@@ -8205,14 +8205,16 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
         capture = S.capture, cargo = S.packCargo, fx = M.Fx.broadcast, whyNot = M.Pack.whyNot, house = Rules.safehouseWhyNot,
         may = Rules.mayPack }
 
-    -- 展開：假的 addVehicleDebug 照引擎的順序，先觸發 OnSpawnVehicleStart、再為 INSERT 存一次車（ANCHOR 在那時讀 modData）
-    local starts = {}
-    Events = { OnSpawnVehicleStart = { Add = function(fn) starts[#starts + 1] = fn end }, OnSpawnVehicleEnd = { Add = function() end } }
+    -- 展開：假的 addVehicleDebug 照引擎的順序，先觸發 OnSpawnVehicleStart、OnSpawnVehicleEnd、再為 INSERT 存一次車
+    -- （ANCHOR 在那時讀 modData）。監聽器出錯引擎會吞掉、車照生（Event.java:56）
+    local starts, ends = {}, {}
+    Events = { OnSpawnVehicleStart = { Add = function(fn) starts[#starts + 1] = fn end }, OnSpawnVehicleEnd = { Add = function(fn) ends[#ends + 1] = fn end } }
     loadfile(MEDIA .. "/server/MinidoracatPackThrow/Unpack.lua")()
     local Unpack = M.Unpack
     M.Unpack, Events = saved.unpack, saved.Events
     IsoDirections = { N = "N" }
     S.restore = function() end
+    local inside -- 別的 MOD 在 OnSpawnVehicleEnd 裡做的事
     local function newCar(sqlId)
         local v = { md = { rolled = true } }
         function v:getModData() return self.md end
@@ -8220,7 +8222,11 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
         function v:getKeyId() return 5 end
         function v:updateTotalMass() end
         function v:exit() end
-        for _, fn in ipairs(starts) do fn(v) end
+        function v:setPreviouslyMoved() self.noKey = true end
+        for _, fn in ipairs(starts) do pcall(fn, v) end
+        v.atEnd = M.Json.copy(v.md)
+        if inside then inside() end
+        for _, fn in ipairs(ends) do pcall(fn, v) end
         return v
     end
     local snap = { script = "Base.PickUpTruck", keyId = 1, rust = 0, parts = {}, hsv = { 0.1, 0.2, 0.3 }, engine = { 50, 40, 60 },
@@ -8251,6 +8257,25 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(other.md.rolled and other.md.KKRoofV1 == nil and failed == nil and after.md.rolled and after.md.KKRoofV1 == nil,
         "只寫展開的那一台：展開完、或生車丟錯之後，遊戲自己生的車不受影響")
     check(plain and next(plain.md) == nil, "紀錄沒有整車資料：新車也是空的，不出錯")
+    check(placed.noKey and not other.noKey and not after.noKey, "只有展開的那一台不掉隨機鑰匙")
+    -- 別的 MOD 在我們生車的途中又生一台
+    local nested
+    snap.modData = { KKRoofV1 = { kit1 = "Battery" }, SQLID = 777 }
+    inside = function() inside = nil; nested = newCar(47) end
+    addVehicleDebug = function() return newCar(46) end
+    local outer = Unpack.spawn(snap, {}, "N")
+    check(nested.md.rolled and nested.md.KKRoofV1 == nil and not nested.noKey and outer.md.KKRoofV1.kit1 == "Battery" and outer.noKey,
+        "生車途中別的 MOD 又生一台：那台不套用紀錄、鑰匙照原版，展開的那台不受影響")
+    check(outer.atEnd.SQLID == nil and outer.atEnd.KKRoofV1 ~= nil, "MVCK 車籍號要等鑰匙號寫回才出現（VehicleManager 在 OnSpawnVehicleEnd 就會轉正）")
+    S.restoreModData(outer, snap)
+    check(outer.md.SQLID == 777, "完整寫回時 MVCK 車籍號在")
+    -- 更新前展開著收的膠囊：放出來是收合的，紀錄不動
+    snap.modData = { AnchorV1 = { identity = "a", phase = "DEPLOYED", extending = true, progress = 1, energy = 0.5 } }
+    local folded = Unpack.spawn(snap, {}, "N").md.AnchorV1
+    snap.modData = { AnchorV1 = { identity = "a", phase = "TRAVEL", extending = false, progress = 0, energy = 0.5 } }
+    local travel = Unpack.spawn(snap, {}, "N").md.AnchorV1
+    check(folded.phase == "TRAVEL" and folded.progress == 0 and folded.extending == false and folded.identity == "a" and folded.energy == 0.5
+        and travel.phase == "TRAVEL" and travel.energy == 0.5, "更新前車廂展開著收的膠囊：放出來是收合的，其他資料照舊")
 
     -- 收車：遊戲存車（exit(nil)）時 ANCHOR 才把目前狀態寫進 modData，紀錄要拿到寫好的；被拒的不存
     local log = {}
@@ -8301,6 +8326,10 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     local deployed = Rules.vehicleWhyNot(packer, parked)
     out = 0.01
     local moving, thrown = Rules.vehicleWhyNot(packer, parked), Rules.captureWhyNot(packer, parked, false, M.TYPES[1])
+    out = nil
+    local silent = Rules.vehicleWhyNot(packer, parked)
+    AnchorRuntime.deploymentProgress = function() error("ANCHOR broke") end
+    local broken = Rules.vehicleWhyNot(packer, parked)
     AnchorRuntime = {} -- a later ANCHOR without this function
     local unreadable = Rules.vehicleWhyNot(packer, parked)
     AnchorRuntime = nil
@@ -8308,6 +8337,7 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     check(deployed == "DEPLOYED" and moving == "DEPLOYED" and thrown == "DEPLOYED" and asked == parked,
         "車廂展開著、伸縮到一半：DEPLOYED，選單與丟出抓取同一條規則")
     check(stowed == nil and unreadable == nil and without == nil, "收合了、讀不到狀態、沒裝 ANCHOR：照常可收")
+    check(silent == nil and broken == nil, "ANCHOR 回空值或丟錯：照常可收，不會連別的車都收不了")
     local missing = {}
     for _, lang in ipairs({ "AR", "CH", "CN", "DE", "EN", "ES", "ES_CL", "ES_MX", "FR", "JP", "KO", "PL", "PT", "PTBR", "RU", "TR" }) do
         local f = io.open(MEDIA .. "/shared/Translate/" .. lang .. "/IG_UI.json", "rb")

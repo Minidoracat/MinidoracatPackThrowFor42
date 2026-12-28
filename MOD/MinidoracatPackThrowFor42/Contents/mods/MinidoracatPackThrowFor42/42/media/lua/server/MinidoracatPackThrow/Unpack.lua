@@ -15,14 +15,19 @@ M.Unpack = Unpack
 
 -- OnSpawnVehicleStart/End fire inside createPhysics, before addToWorld's trySpawnKey (BaseVehicle.java:811,904,7989-7996):
 -- a restored vehicle must not drop a random key in the world.
-local spawning = false -- the record being spawned
+local spawning, car = false, nil -- the record being spawned; the car it becomes: the first to start, a MOD may spawn more inside
 -- The car's modData is back before anything reads the new car, as on a load. addVehicleDebug saves the car for its
 -- INSERT, and a mod that keeps what it reads there would hold on to a blank one: KK ANCHOR's roof parts (issue #13).
 Events.OnSpawnVehicleStart.Add(function(vehicle)
-    if spawning then Snapshot.restoreModData(vehicle, spawning) end
+    if not spawning or car then return end
+    car = vehicle
+    Snapshot.restoreModData(vehicle, spawning)
+    -- an MVCK claim waits for the packed keyId: VehicleManager takes it up at OnSpawnVehicleEnd, and with the spawn's
+    -- random keyId it would drop the owner's record one tick later
+    vehicle:getModData().SQLID = nil
 end)
 Events.OnSpawnVehicleEnd.Add(function(vehicle)
-    if spawning then vehicle:setPreviouslyMoved(true) end
+    if car and vehicle == car then vehicle:setPreviouslyMoved(true) end
 end)
 
 -- (vehicle, spawnKeyId): fired once a vehicle Unpack.spawn built has its record back (keyId, parts, modData, cargo),
@@ -116,7 +121,7 @@ function Unpack.spawn(snap, square, dir, opts, capsule, player)
     if swap then swaps[name] = nil end
     spawning = snap
     local ok, vehicle = pcall(addVehicleDebug, snap.script, facing, skin, square)
-    spawning = false
+    spawning, car = false, nil
     if swap then swaps[name] = swap end
     if defaults then damn.processDefaults = defaults end
     -- An invalid spot (indoors outside a vehicle zone; Footprint.clear refuses it first, the debug commands skip that)
