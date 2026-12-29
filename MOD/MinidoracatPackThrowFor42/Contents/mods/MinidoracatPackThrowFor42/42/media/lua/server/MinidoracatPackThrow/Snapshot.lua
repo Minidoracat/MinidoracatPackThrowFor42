@@ -199,6 +199,18 @@ local function replaceModData(md, src)
     end
 end
 
+-- The car's own modData alone: Unpack writes it before the new car is first saved, Snapshot.restore again.
+function Snapshot.restoreModData(vehicle, snap)
+    local md = vehicle:getModData()
+    replaceModData(md, snap.modData)
+    -- a KK ANCHOR base packed with its cabin out, before Rules refused that (issue #13): put down with the cabin in, as
+    -- those always were. Nobody checked the spot for a cabin that sticks out of the body.
+    local anchor = md.AnchorV1
+    if type(anchor) == "table" and (tonumber(anchor.progress) or 0) > 0 then
+        anchor.phase, anchor.extending, anchor.progress = "TRAVEL", false, 0
+    end
+end
+
 local function callPartLua(vehicle, part, tableName, ...)
     local t = part:getTable(tableName)
     if not (t and t.complete) then return end
@@ -293,6 +305,28 @@ function Snapshot.missing(snap)
     return nil
 end
 
+-- Bytes of a modData value as the engine saves it (KahluaTableImpl.java:212-250), or a little more. Kahlua's # counts
+-- characters and the file is UTF-8: with `utf8`, whatever is not ASCII counts as 3 bytes.
+local function bytes(v, utf8)
+    if type(v) == "string" then
+        if not utf8 then return #v + 3 end
+        local _, wide = string.gsub(v, "[^\1-\127]", "")
+        return #v + 3 + wide * 2
+    end
+    if type(v) ~= "table" then return 9 end
+    local n = 5
+    for k, sub in pairs(v) do n = n + bytes(k, utf8) + bytes(sub, utf8) end
+    return n
+end
+
+-- vehicles.db takes no car over 2 MiB and says so only in the log (VehiclesDB2.java:1095-1099): put down, one whose
+-- modData alone fills that is gone at the next load. It is neither packed nor put down; the last 97 KB are for the
+-- rest of the car.
+function Snapshot.tooBig(snap)
+    if bytes(snap.modData, false) * 3 <= 2000000 then return false end -- looking at every character takes about 1 s per million
+    return bytes(snap.modData, true) > 2000000
+end
+
 -- The packed skin number, or nil when this model has no such skin (any more): the car then keeps the engine's pick.
 -- setSkinIndex also takes the skin count itself, and updateSkin would leave that car untextured (BaseVehicle.java:1384-1414).
 function Snapshot.skin(snap, script)
@@ -330,7 +364,7 @@ function Snapshot.restore(vehicle, snap, opts)
     end
     -- before the parts so install.complete sees the original data, again after to undo what it wrote
     -- (damnlib migrates/saves vehicle modData from its part hooks)
-    replaceModData(vehicle:getModData(), snap.modData)
+    Snapshot.restoreModData(vehicle, snap)
     local emptySlots = {}
     for i = 0, vehicle:getPartCount() - 1 do
         local part = vehicle:getPartByIndex(i)
@@ -348,8 +382,8 @@ function Snapshot.restore(vehicle, snap, opts)
         local ps = snap.parts[part:getId()]
         if ps then restoreState(part, ps) end
     end
+    Snapshot.restoreModData(vehicle, snap)
     local md = vehicle:getModData()
-    replaceModData(md, snap.modData)
     -- damnlib's client Init puts a random default into an empty slot unless defaultPartSet_<part> is set
     -- (damnlib DAMN_Parts.lua:345-408); an empty slot in the snapshot is the owner's choice, keep it empty.
     if DAMN and DAMN.Parts then
