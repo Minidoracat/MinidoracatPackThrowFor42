@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Uma %1 vazia voltou para o seu inventário.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "O animal não foi solto",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Reboques longos não ficam mais presos em uma parede, árvore ou veículo à frente: o contorno fica vermelho."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Na bomba e ao consertar ou lavar veículos, agora só são usados os seus itens, nunca a carga de uma cápsula."
 }

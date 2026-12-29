@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Eine leere %1 ist wieder in deinem Inventar.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Das Tier wurde nicht freigelassen",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Lange Anhänger landen nicht mehr in einer Wand, einem Baum oder Fahrzeug davor: Der Umriss wird stattdessen rot."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Zapfsäule, Fahrzeugreparatur und Autowäsche nutzen jetzt nur deine eigenen Sachen, nie die Ladung einer Kapsel."
 }

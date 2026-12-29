@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "没有放出动物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丢出收纳",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "长拖车前面太近有墙、树或别的车时会显示红框，不会再放出来卡住。离远几格就放得下。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "带着装了车的胶囊时，油泵装罐、修车、洗车只用你自己的东西，不会再用掉胶囊里的货物。"
 }

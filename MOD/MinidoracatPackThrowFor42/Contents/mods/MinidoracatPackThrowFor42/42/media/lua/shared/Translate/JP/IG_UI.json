@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空の%1がインベントリに戻りました。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "動物を出せませんでした",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "投げて収納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "長いトレーラーは、前方の近くに壁・木・車両があると赤枠になり、はまった状態で展開されなくなりました。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "給油機の使用や車両の修理・洗車で、カプセルの積み荷が使われなくなり、自分の持ち物だけを使います。"
 }
