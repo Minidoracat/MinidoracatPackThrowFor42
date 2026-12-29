@@ -1611,6 +1611,13 @@ do -- 管理面板三顆 chip 的說明照沙盒說明的行號取（AdminPanel 
         end
     end
     check(#bad == 0, "16 種語言：「誰能收車」說明第 1 行不是空的、第 2–4 行各以三個選項的名稱開頭（" .. table.concat(bad, ",", 1, math.min(#bad, 12)) .. "）")
+    -- 段落裡的斷行寫成 <LINE>（原版說明框認得）；面板自己畫第 1 段，要換成真的換行，不能把標籤畫出來
+    local f = assert(io.open(MEDIA .. "/client/MinidoracatPackThrow/AdminPanel.lua", "rb"))
+    local panelSrc = f:read("*a")
+    f:close()
+    local expr = panelSrc:match('tip = (string%.gsub%(lines%[1%], "<LINE>", "\\n"%))')
+    local tip = expr and assert(load("local lines = ... return (" .. expr .. ")"))({ "一。<LINE>二。" })
+    check(tip == "一。\n二。", "「誰能收車」第 1 段裡的 <LINE> 在管理面板換成真的換行（" .. tostring(tip) .. "）")
 end
 
 print("Play：身分只認 OnClientCommand 的連線（intent）")
