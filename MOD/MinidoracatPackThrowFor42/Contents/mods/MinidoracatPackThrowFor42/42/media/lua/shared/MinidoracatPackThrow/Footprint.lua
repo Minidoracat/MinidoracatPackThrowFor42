@@ -31,10 +31,10 @@ local function halfEdges(size, r)
 end
 
 -- The body of a VehicleScript's vehicle, in tiles from its centre (the point it spawns on; x across, y up, z ahead):
--- parts, what collides: { x, y, z, edges (halfEdges) | r (a sphere) }, all (the outline as a box, then those), and half,
--- back, front (Footprint.size), reach (the farthest anything gets, whichever way the vehicle leans), long. The numbers
--- count everything: the outline (the squares
--- a vehicle covers, VehiclePoly.java:52-110) and what collides, the chassis and the physics shapes, or the outline as a
+-- parts, what collides: { x, y, z, edges (halfEdges) | r (a sphere) }, all (the outline as a box, then those),
+-- look (Footprint.under) and half, back, front (Footprint.size), reach (the farthest anything gets, whichever way the
+-- vehicle leans), long. The numbers count everything: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
+-- and what collides, the chassis and the physics shapes, or the outline as a
 -- box when there are none (VehicleScript.java:592-640). On some trailers those shapes reach 3-6 tiles ahead of the
 -- outline: judged by the outline alone they land tilted on a wall or a tree (issue #12).
 -- long: the engine's own question, which vehicle stands on this square, misses part of it. It knows the outline only
@@ -80,6 +80,12 @@ local function bodyOf(script)
     end
     for i = 2, #body.all do body.parts[i - 1] = body.all[i] end
     if #body.all == 1 then body.parts = body.all end -- the outline collides only when nothing else does
+    -- the engine's outline stands from the wheels to half the height, not around the centre of mass (VehiclePoly.java:65-86)
+    body.look = { { x = centre:x(), y = e:y() / 4, z = centre:z(),
+        edges = { { e:x() / 2, 0, 0 }, { 0, e:y() / 4, 0 }, { 0, 0, e:z() / 2 } } } }
+    if body.long then
+        for i, p in ipairs(body.parts) do body.look[i + 1] = p end
+    end
     bodies[script] = body
     return body
 end
@@ -290,23 +296,18 @@ end
 -- colours them. Under its outline as the engine has it, plus, for a long one (bodyOf), under its whole body. No room
 -- around it: a vehicle parked beside a safehouse is not in it. Where floor z has no square (a nose over the edge of a
 -- roof) the ground's stands for it: a safehouse holds every floor. Looks no farther than the vehicle gets, and one square
--- more around: the engine's outline is up to 0.01 tiles old (WorldSimulation.java:271-280) and starts at the wheels, not
--- at the centre of mass (VehiclePoly.java:52-86), so a leaning one is a little off this one. Asked every tick while
--- packing (ISPackVehicleAction.isValid).
+-- more around: the engine's outline is up to 0.01 tiles old (WorldSimulation.java:271-280). Asked every tick while packing
+-- (ISPackVehicleAction.isValid).
 function Footprint.under(vehicle, z)
     local body = bodyOf(vehicle:getScript())
-    local parts = body and standing(vehicle, body.all) or {}
+    local parts = body and standing(vehicle, body.look) or {}
     local x1, y1 = vehicle:getX(), vehicle:getY()
     local x2, y2 = x1, y1
     for _, p in ipairs(parts) do
         x1, y1 = math.min(x1, p.x - p.hx), math.min(y1, p.y - p.hy)
         x2, y2 = math.max(x2, p.x + p.hx), math.max(y2, p.y + p.hy)
     end
-    if not (body and body.long) then
-        parts = {}
-    elseif #parts > 1 then
-        table.remove(parts, 1) -- the outline: the engine's own is asked
-    end
+    table.remove(parts, 1) -- the outline: the engine's own is asked
     local floor = math.floor(vehicle:getZ())
     local out = {}
     for x = math.floor(x1) - 1, math.floor(x2) + 1 do

@@ -7471,6 +7471,14 @@ do (function()
     local last = 0
     for _, s in ipairs(Footprint.under(late, 0)) do last = math.max(last, s:getY()) end
     check(last == 23, "外框比車慢 0.01 格以內：多找一格")
+    -- 重心高的車往前傾 60 度：引擎的外框從車輪高度算起（VehiclePoly.java:65-86），比繞著重心的箱子遠兩列（y=18 對 y=20）
+    local script = vehicleScript(2, 8, { h = 1 })
+    script.getCenterOfMassOffset = function() return { x = function() return 0 end, y = function() return 2 end, z = function() return 0 end } end
+    local pitched = { getScript = function() return script end, getX = function() return 20.5 end, getY = function() return 20.85 end, getZ = function() return 0 end }
+    function pitched:getWorldPos(lx, ly, lz, out) out[1], out[2] = 20.5 + lx, 20.85 + 0.866 * ly + 0.5 * lz; return out end
+    function pitched:isIntersectingSquare(x, y) return x >= 19 and x <= 21 and y >= 18 and y <= 23 end
+    -- 引擎的外框 y=18～23，車身的箱子 y=20～25，寬都是 3 格
+    check(#Footprint.under(pitched, 0) == 24, "重心高又斜得厲害的車：外框那頭多出來的兩列也找得到（" .. #Footprint.under(pitched, 0) .. " 格）")
     -- 提示：車說「先把車移開」，動物和落點用各自的句子；選單那一列也是車的句子
     local savedText, savedOrNull, core, toast, said = getText, getTextOrNull, getCore, M.Notify.toast, {}
     local real = { SAFEHOUSE = true, SAFEHOUSE_VEHICLE = true, SAFEHOUSE_RELEASE = true }
