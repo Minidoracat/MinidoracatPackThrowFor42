@@ -6205,7 +6205,7 @@ local function vehicleCases()
     local function required(chr, fixer, broken, list)
         local uses = 0
         for _, x in ipairs(walk(chr:getInventory(), yes, {})) do
-            local n = x.uses or 1
+            local n = x.uses or 1 -- 用光還留著的噴燈可以是負的（DrainableComboItem.java:71-85）
             if uses < fixer.need and x ~= broken and x.type == fixer.name and n > 0 then uses = uses + n; list:add(x) end
         end
         return uses, uses >= fixer.need
@@ -6453,7 +6453,7 @@ local function vehicleCases()
     end
 
     -- 修零件：自己的不夠時不拿貨物湊；用光的、正在修的那件不算
-    put(pouch.inv, { item("Base.BlowTorch", { uses = 0 }), item("Base.BlowTorch", { uses = 1 }), item("Base.EngineParts") })
+    put(pouch.inv, { item("Base.BlowTorch", { uses = -1 }), item("Base.BlowTorch", { uses = 1 }), item("Base.EngineParts") })
     ISInventoryPaneContextMenu.buildFixingMenu(hood, p, plates)
     local short = got
     ISInventoryPaneContextMenu.onFix(hood, p, plates)
@@ -6464,7 +6464,7 @@ local function vehicleCases()
     check(got.items:size() == 4 and got.items:get(3) ~= third and got.items:get(3).container == pouch.inv,
         "修零件的材料分在兩把噴燈、兩個零件：照原版順序湊滿就停，不拿正在修的那件")
     ISVehicleMenu.FillMenuOutsideVehicle(p)
-    check(got.torch.uses == 5, "自己有四把噴燈（0、1、3、5 次）：照原版挑剩最多次的")
+    check(got.torch.uses == 5, "自己有四把噴燈（-1、1、3、5 次）：照原版挑剩最多次的")
 
     -- 自己的打氣筒壞了：原版點下去什麼都不做；另有一支好的就用那支。罐子滿了：引擎不算有罐子
     local broken, good = item("Base.TirePump", { broken = true }), item("Base.TirePump")

@@ -89,10 +89,10 @@ end)
 -- Wrapped at game start, so it is outside the wrapper tsarslib puts on FillPartMenu when its file loads (its tank
 -- trailers ask VehicleUtils.getItems for a can). FillPartMenu and FillMenuOutsideVehicle never call getAllEvalRecurse
 -- themselves, and rSemiTruck's wrapper lists the containers for its water tanks with it, so that one stays as it is
--- there. onAddGasoline gets its can from getGasCanNotEmpty.
+-- there. onAddGasoline and onTakeGasoline get their can from getGasCanNotEmpty and getGasCanNotFull.
 Events.OnGameStart.Add(function()
     M.hideCargo(ItemContainer, ISVehicleMenu, "FillPartMenu", { "containsEvalRecurse", "getFirstTagRecurse" })
-    for _, name in ipairs({ "getGasCanNotEmpty", "getGasCanNotFull", "doAddFuelMenu", "doSiphonFuelMenu", "onTakeGasoline" }) do
+    for _, name in ipairs({ "getGasCanNotEmpty", "getGasCanNotFull", "doAddFuelMenu", "doSiphonFuelMenu" }) do
         M.hideCargo(ItemContainer, ISVehiclePartMenu, name,
             { "containsEvalRecurse", "getAllEvalRecurse", "getFirstEvalRecurse", "getFirstTagRecurse" })
     end

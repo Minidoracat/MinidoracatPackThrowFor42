@@ -28,8 +28,9 @@ local function gather(chr, fixer, broken, list)
     chr:getInventory():getAllTypeEvalRecurse(name, function(item)
         if uses >= need or item == broken or item:getFullType() ~= name or M.inCapsule(item) then return false end
         local n = instanceof(item, "DrainableComboItem") and item:getCurrentUses() or 1
+        if n <= 0 then return false end -- a torch that is kept when empty can go below 0
         uses = uses + n
-        return n > 0
+        return true
     end, list)
     return uses, uses >= need
 end
