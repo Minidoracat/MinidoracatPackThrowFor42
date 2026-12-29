@@ -67,7 +67,8 @@ local function bodyOf(script)
         body.all[#body.all + 1] = { x = x, y = y, z = z, edges = edges, r = r }
     end
     add(centre, halfEdges(e, nil), nil)
-    body.far = body.half ^ 2 + math.max(body.back, body.front) ^ 2 + (e:y() / 2) ^ 2 > 9 -- only the outline is in yet
+    body.far = body.half ^ 2 + math.max(body.back, body.front) ^ 2 + (e:y() / 2) ^ 2 > 8.9 -- only the outline is in
+    -- yet; not 9: the engine's is up to 0.01 tiles old (WorldSimulation.java:271-280)
     local chassis = script:getPhysicsChassisShape()
     if script:useChassisPhysicsCollision() and chassis:x() > 0 then -- 0 x 0 when the script gives none
         add(centre, halfEdges(chassis, nil), nil)
@@ -154,9 +155,9 @@ local function standing(vehicle, parts)
     local at, axes = BaseVehicle.allocVector3f(), {}
     vehicle:getWorldPos(0, 0, 0, at)
     local ox, oy = at:x(), at:y()
-    for i = 1, 3 do -- 10 tiles along each axis: world positions are floats, good to 0.001 at x 12000
-        vehicle:getWorldPos(i == 1 and 10 or 0, i == 2 and 10 or 0, i == 3 and 10 or 0, at)
-        axes[i] = { x = (at:x() - ox) / 10, y = (at:y() - oy) / 10 }
+    for i = 1, 3 do -- 100 tiles along each axis: world positions are floats, good to 0.001 at x 12000
+        vehicle:getWorldPos(i == 1 and 100 or 0, i == 2 and 100 or 0, i == 3 and 100 or 0, at)
+        axes[i] = { x = (at:x() - ox) / 100, y = (at:y() - oy) / 100 }
     end
     BaseVehicle.releaseVector3f(at)
     local function flat(x, y, z)

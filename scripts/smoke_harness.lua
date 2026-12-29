@@ -7892,7 +7892,11 @@ do (function()
     check(pressed == NO and level == YES, "原版皮卡的保險桿壓到別人的安全屋 0.02 格：不能收；剛好貼齊收得走（" .. pressed .. "｜" .. level .. "）")
     -- 斜著伸進去 0.0035 格的尖角剛好落在格線上（y=23）：兩格都要認得，不能從中間漏掉
     local tip = rules(park(bar, 18.9965 + 2.05 / math.sqrt(2), 20 - 1.95 / math.sqrt(2), 90), 19)
-    check(string.match(tip, "^SAFEHOUSE SAFEHOUSE SAFEHOUSE true"), "尖角落在兩格中間的格線上：照樣算壓到（" .. tip .. "）")
+    local both = 0
+    for _, s in ipairs(Footprint.under(loadedCars[1], 0)) do
+        if s:getX() == 18 and (s:getY() == 22 or s:getY() == 23) then both = both + 1 end
+    end
+    check(string.match(tip, "^SAFEHOUSE SAFEHOUSE SAFEHOUSE true") and both == 2, "尖角落在兩格中間的格線上：照樣算壓到，兩格都認得（" .. tip .. "）")
     local corner = rules(park(bar, 20, 20, 90), 19) -- 細桿從 (20,23) 斜伸，西端在 x=18.55
     check(corner == NO and rules(loadedCars[1], 18) == YES, "斜的細桿：碰到的那一格才算（" .. corner .. "）")
     local seek, tried = park(m967, 20.3, 20.4, 180), 0
@@ -9083,7 +9087,6 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     function parked:getPartCount() return 0 end
     function parked:getScript() return getScriptManager():getVehicle("Base.PickUpTruck") end
     Rules.safehouseWhyNot, Rules.mayPack = function() return nil end, function() return true end
-    M.Footprint.bodyBox, saved.box = function() return {} end, M.Footprint.bodyBox
     local out, asked = 0, nil
     AnchorRuntime = { deploymentProgress = function(v) asked = v; return out end }
     local stowed = Rules.vehicleWhyNot(packer, parked)
@@ -9114,7 +9117,6 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
 
     addVehicleDebug, IsoDirections, S.capture, S.packCargo = saved.add, saved.dirs, saved.capture, saved.cargo
     M.Fx.broadcast, M.Pack.whyNot, Rules.safehouseWhyNot, Rules.mayPack = saved.fx, saved.whyNot, saved.house, saved.may
-    M.Footprint.bodyBox = saved.box
 end
 anchorCases()
 
