@@ -99,6 +99,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "die Kapsel liegt im Safehouse eines anderen",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "neben der Kapsel muss ein Feld außerhalb des Fahrzeugumrisses frei sein",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "die Stelle liegt im Safehouse eines anderen",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "das Fahrzeug ragt in das Safehouse eines anderen hinein; beweg es zuerst weg",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "dort ist kein Tier und kein Fahrzeug",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Fangen: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Erfolgschance: %1%%",

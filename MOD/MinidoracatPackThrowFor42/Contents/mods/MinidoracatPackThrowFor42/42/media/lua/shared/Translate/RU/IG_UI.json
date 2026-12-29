@@ -99,6 +99,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "капсула в чужом убежище",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "оставьте рядом с капсулой свободную клетку за пределами контура машины",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "это место в чужом убежище",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "часть транспорта в чужом убежище; сначала уберите его оттуда",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "там нет ни животного, ни транспорта",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Поймать: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Шанс успеха: %1%%",

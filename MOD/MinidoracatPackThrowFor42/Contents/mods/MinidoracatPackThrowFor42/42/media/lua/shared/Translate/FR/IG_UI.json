@@ -99,6 +99,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "la capsule se trouve dans l'abri de quelqu'un d'autre",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "laissez une case libre près de la capsule, hors du contour du véhicule",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "l'endroit est dans l'abri de quelqu'un d'autre",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "le véhicule dépasse dans l'abri de quelqu'un d'autre ; déplacez-le d'abord",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "aucun animal ni véhicule ici",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capturer : %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Chance de réussite : %1 %%",
