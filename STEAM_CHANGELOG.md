@@ -1,21 +1,22 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.25[/h1]
-[i]2026-12-28[/i]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.26[/h1]
+[i]2026-12-29[/i]
 
 [b]English summary[/b]
 [list]
-[*] Long trailers (such as the military fuel trailer and semi-trailers) no longer land tilted or stuck when a wall, tree or vehicle is too close ahead. The outline turns red with the reason; a few tiles more room is enough.
-[*] The same check now covers throwing, Press the Button and an admin restoring a vehicle. Most vehicles need the same room as before; a few need more or less.
-[*] Press the Button reaches at least as far as before, and farther for some long trailers.
-[*] Affects single player and multiplayer. Capsules you already have keep working; nothing to do.
+[*] Filling gas cans at a gas station pump now uses only your own cans. A gas can inside a loaded capsule you carry no longer cancels it.
+[*] Working on a vehicle now uses only your own tools and materials. Before, repairing an engine or washing a vehicle could use up engine parts and water inside a capsule you carried.
+[*] Covers engine repair, taking engine parts, installing and uninstalling parts, inflating tires, repairs with materials, washing, and removing burnt vehicles.
+[*] Affects single player and multiplayer. On a server it takes effect once the server has updated and restarted.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]車身比較長的拖車（例如軍用油罐拖車、半掛拖車），前面太近有牆、樹或別的車時，膠囊還是顯示放得下，放出來就翹起來或陷在牆裡[/b]（單人、多人都會），現在放不下會顯示紅色和原因，離遠幾格就放得下。
+[*] [b]身上帶著裝了車的膠囊、車上的貨物裡有汽油罐時，在加油站沒辦法把自己的汽油罐裝滿[/b]（跳出「展開車才拿得到」；單人、多人都會），現在只會裝膠囊外面的汽油罐。
+[*] [b]帶著這種膠囊修車、洗車時，也會選到車上貨物裡的工具和材料[/b]，結果自己有東西也做不成，修引擎和洗車還會直接用掉貨物裡的引擎零件和水。現在都只用膠囊外面的。
 [list]
-[*] 丟出、從地上按下展開、管理員補回車輛都一樣。大部分的車和以前沒有差別，少數車需要的空地會變大或變小。
-[*] 從地上按下展開時，可以選的距離沒有變短；有些長拖車可以放得更遠。
-[*] 管理員補回車輛時，白框改成整台車真正需要的範圍；按「前往紀錄位置」會站到車身外面。
-[*] 重心偏一邊的少數拖車，收進膠囊時會漏看車身最前端有沒有在別人的安全屋裡，現在補上了。車頭突出一長截的拖車（例如軍用油罐拖車），突出的那一截收車時照舊不算。
+[*] 包含修引擎、拆引擎零件、安裝和拆卸車輛零件、幫輪胎打氣、用材料修理零件和物品、洗車、拆燒毀的車。
+[*] 東西只在膠囊裡的時候，選單會當作身上沒有。
+[*] 膠囊裡的貨物能不能直接拿出來，照舊看伺服器設定（預設要展開車才拿得到）。
+[*] 單人更新後生效；多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效。
 [/list]
 [/list]
