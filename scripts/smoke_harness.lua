@@ -51,6 +51,8 @@ end
 
 -- 假物品／容器：只做 Store、Guard、Admin 用到的方法。AddItem 刻意不從舊容器移除（漏呼叫 Remove 會被抓到）
 local nextItemId = 1000
+BaseVehicle = { allocVector3f = function() return { x = function(v) return v[1] end, y = function(v) return v[2] end } end,
+    releaseVector3f = function() end }
 local function javaList(l)
     return { size = function() return #l end, get = function(_, i) return l[i + 1] end }
 end
@@ -4609,6 +4611,7 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
         function v:isKeysInIgnition() return false end
         function v:getCurrentKey() return nil end
         function v:getKeyId() return 7 end
+        function v:getWorldPos(lx, ly, lz, out) out[1], out[2] = v:getX() + lx, v:getY() + lz; return out end
         function v:isIntersectingSquare(x, y, z) return z == 0 and x >= x1 and x <= x2 and y >= y1 and y <= y2 end
         for x = x1, x2 do for y = y1, y2 do sq(x, y).vehicle = v end end
         return v
@@ -7239,13 +7242,11 @@ end)() end
 
 print("停好的車也算整個車身、照它實際的角度：放車、收車的安全屋、游標上色（issue #15）")
 do (function()
-    local saved = { list = SafeHouse, client = isClient, base = BaseVehicle, los = LosUtil, squares = loadedSquares, info = M.Info }
+    local saved = { list = SafeHouse, client = isClient, los = LosUtil, squares = loadedSquares, info = M.Info }
     M.Info = { carName = function(name) return name end }
     loadedSquares = {}
     for i = 0, 30 do for k = 0, 40 do fakeSquare(i, k) end end
     LosUtil = { lineClear = function() return "Clear" end, lineClearCollide = function() return false end }
-    BaseVehicle = { allocVector3f = function() return { x = function(v) return v[1] end, y = function(v) return v[2] end } end,
-        releaseVector3f = function() end }
     local m967 = { w = 2.26, l = 2.7, o = { shapes = { { size = { 2.01, 1.16, 8.13 }, at = { 0, 1.8, 3.2762 } },
         { size = { 2.22, 0.86, 5.7 }, at = { 0, 0.7867, 1.53 } }, { size = { 1.1, 0.38, 0.3 }, at = { 0, 0.1667, 4.2 } } } } }
     local tesla = { w = 2.1476, l = 13.343148, o = { com = 2.93748, shapes = { { size = { 2.1476, 2.366546, 13.343148 }, at = { 0, 1.389752, 2.93748 } } } } }
@@ -7256,6 +7257,7 @@ do (function()
     local small = { w = 2.2, l = 5, o = {} }
     for _, k in ipairs({ m967, tesla, round, bar, tall, low, small }) do k.script = vehicleScript(k.w, k.l, k.o) end
 
+    local measured = 0 -- 量了幾次車身
     -- 停在 (x, y) 的車，車頭朝 turn 度（0＝東、順時針），再往側面倒 lean 度。外框與格子照引擎的規則：
     -- 外框四角、只認得車心在格子西北角 4 格內那幾個 chunk 的車
     local function park(kind, x, y, turn, lean)
@@ -7299,7 +7301,7 @@ do (function()
             return false
         end
         function v:getWorldPos(lx, ly, lz, out)
-            assert(kind ~= small or self.fresh, "一般車不該走到整個車身的算法")
+            measured = measured + 1
             out[1], out[2] = world(lx, ly, lz)
             return out
         end
@@ -7361,13 +7363,14 @@ do (function()
     end
     check(ok, "斜停、球形、斜的細桿、側躺：每一個放車點都和取樣的車身一致（" .. table.concat(where, "；") .. "）")
     local plain, same = park(small, 15, 20, 30), true
+    measured = 0
     for x = 4, 26 do
         for y = 10, 30 do
             local box = Footprint.box(x, y, "E", Footprint.size(small.script))
             same = same and clear(x, y, "E") == Footprint.blocked(function(i, k) return sq(i, k) end, box, 0)
         end
     end
-    check(same and #Footprint.under(plain, 0) > 0, "一般車：每一個放車點都和以前一樣，只看引擎的外框")
+    check(same and measured == 0 and #Footprint.under(plain, 0) > 0, "一般車：每一個放車點都和以前一樣，只看引擎的外框、不量車身")
     park(m967, 20, 20, 180).floor = 1
     check(clear(14, 20, "E") == nil, "樓上的拖車不擋樓下")
     park(small, 15, 20, 30).fresh = true
@@ -7437,11 +7440,33 @@ do (function()
     check(rules(park(flush, 20, 20, 180), 13) == YES, "車頭剛好貼在界線上（x=13）：不算壓到")
     local corner = rules(park(bar, 20, 20, 90), 19) -- 細桿從 (20,23) 斜伸，西端在 x=18.55
     check(corner == NO and rules(loadedCars[1], 18) == YES, "斜的細桿：碰到的那一格才算（" .. corner .. "）")
+    local seek, tried = park(m967, 20.3, 20.4, 180), 0
+    local real = seek.isIntersectingSquare
+    function seek:isIntersectingSquare(...) tried = tried + 1; return real(self, ...) end
+    local body = #Footprint.under(seek, 0)
+    check(body > 0 and tried <= 80, "收車每一幀都會問：只找車身伸得到的範圍，不翻整圈（車身 " .. body .. " 格、問引擎 " .. tried .. " 次）")
+    -- 側傾的長拖車：外框看引擎那片斜面，不當成實心箱
+    local tilted, extra, high = true, 0, { h = 2, shapes = m967.o.shapes }
+    local heeled = { w = 2.26, l = 2.7, o = high, script = vehicleScript(2.26, 2.7, high) }
+    for turn = 0, 90, 15 do
+        local v = park(heeled, 15.5, 20.5, turn, 30)
+        local on = {}
+        for _, s in ipairs(Footprint.under(v, 0)) do
+            on[s:getX() * 100 + s:getY()] = true
+            if not (v.over(s:getX(), s:getY(), s:getX() + 1, s:getY() + 1, 0, true)) and not v:isIntersectingSquare(s:getX(), s:getY(), 0) then
+                extra = extra + 1
+            end
+        end
+        for x = 5, 26 do for y = 10, 31 do
+            if (v:isIntersectingSquare(x, y, 0) or v.over(x, y, x + 1, y + 1)) and not on[x * 100 + y] then tilted = false end
+        end end
+    end
+    check(tilted and extra == 0, "側傾 30 度的長拖車：壓到的格子一格不漏，也不把斜著的外框當成實心箱（多算 " .. extra .. " 格）")
     local up = park(small, 20, 20, 0)
     up.z, up.floor = 2.6, 1
     check(#Footprint.under(up, 1) > 0, "伺服器上停在樓上的車，z 還是公尺（2.6）的那一瞬間照樣找得到車身壓到的格子")
-    -- 引擎的外框還停在 y=21.0078（伸到 23.003），車已微移到 20.9990：車身只伸 1.996 格，要多找一格才看得到 y=23
-    local late = park({ script = vehicleScript(1.47996, 3.58002, { h = 0.96003 }), w = 1.47996, l = 3.58002, o = {} }, 20.5, 20.9990234375, 0)
+    -- 引擎的外框還停在 y=21.217（伸到 23.007），車已微移到 21.208：車身只伸到 22.998，要多找一格才看得到 y=23
+    local late = park({ script = vehicleScript(1.47996, 3.58002, { h = 0.96003 }), w = 1.47996, l = 3.58002, o = {} }, 20.5, 21.208, 90)
     function late:isIntersectingSquare(x, y) return x == 20 and y >= 19 and y <= 23 end
     local last = 0
     for _, s in ipairs(Footprint.under(late, 0)) do last = math.max(last, s:getY()) end
@@ -7483,7 +7508,7 @@ do (function()
     tick()
     check(first == "1" and table.concat(landed, ",") == "1,2,3" and #throw.pending == 1, "同時到期的三顆膠囊：一個 tick 落地一顆，照順序，沒到期的不動")
     M.Info = saved.info
-    SafeHouse, isClient, BaseVehicle, LosUtil = saved.list, saved.client, saved.base, saved.los
+    SafeHouse, isClient, LosUtil = saved.list, saved.client, saved.los
 end)() end
 
 do (function()

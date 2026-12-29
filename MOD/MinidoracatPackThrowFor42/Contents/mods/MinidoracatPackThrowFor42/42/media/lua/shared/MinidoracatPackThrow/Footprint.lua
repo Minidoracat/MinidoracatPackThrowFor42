@@ -289,17 +289,29 @@ end
 -- The squares under a vehicle parked on floor z, the way it faces and leans: packing asks about those, the capture cursor
 -- colours them. Under its outline as the engine has it, plus, for a long one (bodyOf), under its whole body. No room
 -- around it: a vehicle parked beside a safehouse is not in it. Where floor z has no square (a nose over the edge of a
--- roof) the ground's stands for it: a safehouse holds every floor. One square more around: the engine's outline is up to
--- 0.01 tiles old (WorldSimulation.java:271-280).
+-- roof) the ground's stands for it: a safehouse holds every floor. Looks no farther than the vehicle gets, and one square
+-- more around: the engine's outline is up to 0.01 tiles old (WorldSimulation.java:271-280) and starts at the wheels, not
+-- at the centre of mass (VehiclePoly.java:52-86), so a leaning one is a little off this one. Asked every tick while
+-- packing (ISPackVehicleAction.isValid).
 function Footprint.under(vehicle, z)
     local body = bodyOf(vehicle:getScript())
-    local r = math.ceil(body and body.reach or 0) + 1
-    local parts = body and body.long and standing(vehicle, body.parts) or {}
-    local cx, cy, floor = math.floor(vehicle:getX()), math.floor(vehicle:getY()), math.floor(vehicle:getZ())
+    local parts = body and standing(vehicle, body.all) or {}
+    local x1, y1 = vehicle:getX(), vehicle:getY()
+    local x2, y2 = x1, y1
+    for _, p in ipairs(parts) do
+        x1, y1 = math.min(x1, p.x - p.hx), math.min(y1, p.y - p.hy)
+        x2, y2 = math.max(x2, p.x + p.hx), math.max(y2, p.y + p.hy)
+    end
+    if not (body and body.long) then
+        parts = {}
+    elseif #parts > 1 then
+        table.remove(parts, 1) -- the outline: the engine's own is asked
+    end
+    local floor = math.floor(vehicle:getZ())
     local out = {}
-    for x = cx - r, cx + r do
-        for y = cy - r, cy + r do
-            if vehicle:isIntersectingSquare(x, y, floor) or covers(parts, x, y, x + 1, y + 1) then
+    for x = math.floor(x1) - 1, math.floor(x2) + 1 do
+        for y = math.floor(y1) - 1, math.floor(y2) + 1 do
+            if covers(parts, x, y, x + 1, y + 1) or vehicle:isIntersectingSquare(x, y, floor) then
                 out[#out + 1] = cellSquare(x, y, z) or cellSquare(x, y, 0)
             end
         end
