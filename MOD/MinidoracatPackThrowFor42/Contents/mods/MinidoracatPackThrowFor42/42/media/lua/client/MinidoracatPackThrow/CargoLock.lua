@@ -4,11 +4,13 @@
 --     item into the main inventory first) is an ISInventoryTransferAction: refuse it and say why;
 --   * the context menu of cargo shows only that hint;
 --   * capsule containers are not offered to crafting and building (ISInventoryPaneContextMenu.getContainers);
---   * refuelling and siphoning neither list nor pick a petrol can or a hose inside a capsule (hideCargo below).
+--   * refuelling, siphoning, filling cans at a gas pump and working on a vehicle (repairs, parts, tires, washing, burnt
+--     wrecks) neither list nor pick anything inside a capsule (M.hideCargo, below).
 -- Sandbox AllowCargoTakeOut opens the first two for a capsule whose record is a confirmed PACKED one (Rules.cargoOpen);
--- crafting, building and refuelling still use nothing inside a capsule, and nothing can be put in (MaxItemSize).
+-- the last two still use nothing inside a capsule, and nothing can be put in (MaxItemSize).
 -- The inventory and loot windows show no container button for a loaded capsule or sphere whose container is empty.
 require "MinidoracatPackThrow/Core"
+require "MinidoracatPackThrow/HideCargo"
 require "MinidoracatPackThrow/Rules"
 require "MinidoracatPackThrow/Info"
 require "TimedActions/ISInventoryTransferAction"
@@ -66,48 +68,59 @@ ISInventoryPaneContextMenu.getContainers = function(character)
     return M.withoutCapsules(getContainers(character))
 end
 
--- Vanilla refuelling looks for a can and a hose at any depth of what the player carries and takes the fullest can
--- (ISVehiclePartMenu.lua:49-103, 270-290), so it could pick cargo, which the transfer above then refuses: nobody could
--- refuel with their own can while carrying such a capsule (issue #11). While one of those functions runs, the searches
--- it uses skip cargo; they are vanilla's again when it ends, also after an error, so nothing else searches differently.
-local function notCargo(item) return not M.inCapsule(item) end
-
-local function hideCargo(owner, name, searches)
-    local original = owner[name]
-    owner[name] = function(...)
-        local methods, getAll = __classmetatables[ItemContainer.class].__index, VehicleUtils.getContainers
-        local saved = { getFirstTagRecurse = methods.getFirstTagRecurse }
-        for _, key in ipairs(searches) do
-            local search = methods[key]
-            saved[key] = search
-            methods[key] = function(inv, predicate, ...)
-                return search(inv, function(item) return predicate(item) == true and notCargo(item) end, ...)
-            end
-        end
-        methods.getFirstTagRecurse = function(inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) end
-        VehicleUtils.getContainers = function(playerNum)
-            local kept = {}
-            for _, c in ipairs(getAll(playerNum)) do
-                if not M.isCapsuleContainer(c) then kept[#kept + 1] = c end
-            end
-            return kept
-        end
-        local ok, res, trace = pcall(original, ...)
-        VehicleUtils.getContainers = getAll
-        for key, search in pairs(saved) do methods[key] = search end
-        if not ok then error(res, trace) end
-        return res
-    end
+-- The engine asks whether the player carries a can to fill before it calls doFillFuelMenu (below), with this same test
+-- (ISWorldObjectContextMenuLogic.java:534-537, predicateStoreFuel). With one in a capsule only, the menu would leave out
+-- vanilla's "no container" line.
+local function canFill(item)
+    local fluid = item:getFluidContainer()
+    if not fluid or M.inCapsule(item) then return false end
+    return fluid:isEmpty() or (fluid:contains(Fluid.Petrol) and fluid:getAmount() < fluid:getCapacity() and not item:isBroken())
 end
 
--- At game start, so it is outside the wrapper tsarslib puts on FillPartMenu when its file loads (its tank trailers ask
--- VehicleUtils.getItems for a can). FillPartMenu itself never calls getAllEvalRecurse, and rSemiTruck's wrapper lists the
--- containers for its water tanks with it, so that one stays as it is there. onAddGasoline gets its can from
--- getGasCanNotEmpty.
+Events.OnPreFillWorldObjectContextMenu.Add(function(playerNum)
+    local fetch = ISWorldObjectContextMenu.fetchVars
+    if fetch.haveFuel and not getSpecificPlayer(playerNum):getInventory():containsEvalRecurse(canFill) then
+        fetch.haveFuel = nil
+    end
+end)
+
+-- Vanilla's fuel, repair and wash menus pick the can, tool or material to use at any depth of what the player carries
+-- (issues #11 and #14), so each of them searches without cargo (M.hideCargo, with the searches it makes).
+-- Wrapped at game start, so it is outside the wrapper tsarslib puts on FillPartMenu when its file loads (its tank
+-- trailers ask VehicleUtils.getItems for a can). FillPartMenu and FillMenuOutsideVehicle never call getAllEvalRecurse
+-- themselves, and rSemiTruck's wrapper lists the containers for its water tanks with it, so that one stays as it is
+-- there. onAddGasoline gets its can from getGasCanNotEmpty.
 Events.OnGameStart.Add(function()
-    hideCargo(ISVehicleMenu, "FillPartMenu", { "containsEvalRecurse" })
+    M.hideCargo(ItemContainer, ISVehicleMenu, "FillPartMenu", { "containsEvalRecurse", "getFirstTagRecurse" })
     for _, name in ipairs({ "getGasCanNotEmpty", "getGasCanNotFull", "doAddFuelMenu", "doSiphonFuelMenu", "onTakeGasoline" }) do
-        hideCargo(ISVehiclePartMenu, name, { "containsEvalRecurse", "getAllEvalRecurse", "getFirstEvalRecurse" })
+        M.hideCargo(ItemContainer, ISVehiclePartMenu, name,
+            { "containsEvalRecurse", "getAllEvalRecurse", "getFirstEvalRecurse", "getFirstTagRecurse" })
+    end
+    -- the pump of a gas station
+    M.hideCargo(ItemContainer, ISWorldObjectContextMenu, "doFillFuelMenu", { "getAllEvalRecurse" })
+    -- the mechanics window: tools, engine parts, tire pump
+    M.hideCargo(ItemContainer, ISVehicleMechanics, "getWrench", { "getFirstTagEvalRecurse" })
+    M.hideCargo(ItemContainer, ISVehicleMechanics, "getScrewdriver", { "getFirstTagEvalRecurse" })
+    M.hideCargo(ItemContainer, ISVehicleMechanics, "getTirePump", { "getFirstTypeRecurse" })
+    M.hideCargo(ItemContainer, ISVehicleMechanics, "doPartContextMenu", { "getNumberOfItem" })
+    M.hideCargo(ItemContainer, ISVehicleMechanics, "onRepairEngine", { "getFirstTypeRecurse" })
+    M.hideCargo(ItemContainer, ISVehiclePartMenu, "onInflateTire", { "contains", "getFirstTypeEvalRecurse" })
+    -- repairs with materials (vehicle parts, and any other item: it is the same menu)
+    M.hideCargo(Fixing, ISInventoryPaneContextMenu, "buildFixingMenu", { "haveThisFixer", "haveGlobalItem", "countUses" })
+    M.hideCargo(Fixing, ISInventoryPaneContextMenu, "onFix", { "getRequiredItems" })
+    -- burnt vehicles: torch and mask. How much water there is to wash with comes from ISWashVehicle
+    M.hideCargo(ItemContainer, ISVehicleMenu, "FillMenuOutsideVehicle", { "containsEvalRecurse", "getBestTypeEvalRecurse" })
+    M.hideCargo(ItemContainer, ISVehicleMenu, "onRemoveBurntVehicle", { "getFirstEvalRecurse" })
+
+    -- Every other tool and part (installing, uninstalling, taking engine parts, the siphon hose) comes from the containers
+    -- this lists. Filtered for good, not per function: the engine calls the install tests by name.
+    local getAll = VehicleUtils.getContainers
+    VehicleUtils.getContainers = function(playerNum)
+        local kept = {}
+        for _, c in ipairs(getAll(playerNum)) do
+            if not M.isCapsuleContainer(c) then kept[#kept + 1] = c end
+        end
+        return kept
     end
 end)
 

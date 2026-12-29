@@ -155,7 +155,8 @@ end
 ComponentType = { Resources = "Resources" }
 ArrayList = { new = function()
     local l = {}
-    return { add = function(_, x) l[#l + 1] = x end, size = function() return #l end, get = function(_, i) return l[i + 1] end }
+    return { add = function(_, x) l[#l + 1] = x end, size = function() return #l end, get = function(_, i) return l[i + 1] end,
+        clear = function() l = {} end }
 end }
 local function newStore()
     local s = { list = {}, offers = {} }
@@ -183,6 +184,7 @@ local function newItem(fullType, isContainer)
     function it:getFullType() return self.type end
     function it:getContainer() return self.container end
     function it:getWorldItem() return nil end
+    function it:getFluidContainer() return nil end
     if isContainer then
         it.inv = newContainer(it)
         function it:getInventory() return self.inv end
@@ -5870,6 +5872,8 @@ end
 infoCases()
 
 print("CargoLock：容器欄不列容器是空的裝車膠囊與帕魯球（貨物在貨物倉的也算空）；容器裡有貨物的膠囊、別的空袋子照列，照版面往前補位")
+ISRepairEngine, ISWashVehicle = {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
+loaded["Vehicles/TimedActions/ISRepairEngine"], loaded["Vehicles/TimedActions/ISWashVehicle"] = true, true
 local function shellCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { Events = Events, xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, loaded = {} }
@@ -5934,6 +5938,7 @@ local function fuelCases()
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, vmenu = ISVehicleMenu,
         pmenu = ISVehiclePartMenu, utils = VehicleUtils, ic = ItemContainer, cmt = __classmetatables, Events = Events, loaded = {} }
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
     for _, k in ipairs(keys) do saved.loaded[k] = loaded[k]; loaded[k] = true end
     local starts = {}
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } },
@@ -6035,6 +6040,7 @@ local function fuelCases()
         return inner(...)
     end
     for _, fn in ipairs(starts) do fn() end
+    local filtered = VehicleUtils.getContainers
 
     local function can(litres)
         local it = newItem("Base.PetrolCan")
@@ -6105,7 +6111,7 @@ local function fuelCases()
     broken = true
     local ok, err = pcall(ISVehicleMenu.FillPartMenu, 0, nil, nil, nil) -- fails two wrapped functions deep
     broken = false
-    local back = VehicleUtils.getContainers == getContainers
+    local back = VehicleUtils.getContainers == filtered
     for k, f in pairs(original) do back = back and methods[k] == f end
     check(not ok and tostring(err):find("vanilla broke", 1, true) ~= nil and back,
         "原版中途出錯：錯誤照樣丟出來，背包搜尋已換回原版")
@@ -6113,9 +6119,396 @@ local function fuelCases()
 
     ISInventoryTransferAction, ISInventoryPaneContextMenu, ISVehicleMenu, ISVehiclePartMenu = saved.xfer, saved.menu, saved.vmenu, saved.pmenu
     VehicleUtils, ItemContainer, __classmetatables, Events = saved.utils, saved.ic, saved.cmt, saved.Events
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = nil, nil, nil
     for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
 end
 fuelCases()
+end
+
+print("CargoLock：油泵裝罐、修引擎、工具、打氣、用材料修、洗車、拆燒毀車都不選也不用掉膠囊貨物（issue #14），一般背包照找")
+-- 原版函式只留找東西、用東西那幾行（每個函式後面寫出處）；修引擎與洗車在多人是伺服器執行，由 shared/HideCargo.lua 載入時包
+do -- 主程式的 local 已到 200 個上限
+local function vehicleCases()
+    local NAMES = { "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
+        "ISVehiclePartMenu", "ISVehicleMechanics", "ISRepairEngine", "ISWashVehicle", "VehicleUtils", "ItemContainer", "Fixing",
+        "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer" }
+    local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
+    local saved, savedLoaded, starts = {}, {}, {}
+    for _, n in ipairs(NAMES) do saved[n] = _G[n] end
+    for _, k in ipairs(keys) do savedLoaded[k] = loaded[k]; loaded[k] = true end
+    local preFill
+    Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end },
+        OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end } },
+        { __index = function() return { Add = function() end } end })
+    function instanceof(o, cls)
+        if cls == "DrainableComboItem" then return o.uses ~= nil end
+        return saved.instanceof(o, cls)
+    end
+
+    -- ItemContainer：先這一層、再依序進每個袋子（ItemContainer.java:1364-1390）；型別可以是全名、短名或 ItemKey（:1595-1622）
+    local PUMP = { key = "Base.TirePump" } -- ItemKey.Normal.TIRE_PUMP：不是字串，要原樣交給引擎
+    local function walk(inv, pred, out)
+        for _, x in ipairs(inv.list) do if pred(x) == true then out[#out + 1] = x end end
+        for _, x in ipairs(inv.list) do if x.inv then walk(x.inv, pred, out) end end
+        return out
+    end
+    local function yes() return true end
+    local function is(what, pred)
+        assert(type(what) == "string" or what == PUMP, "not a type")
+        local name = what == PUMP and PUMP.key or what
+        return function(x) return (x.type == name or x.type == "Base." .. name) and (pred or yes)(x) == true end
+    end
+    local function tagged(tag, pred) return function(x) return x.tag == tag and (pred or yes)(x) == true end end
+    local function into(list, found)
+        list = list or ArrayList.new()
+        for _, x in ipairs(found) do list:add(x) end
+        return list
+    end
+    local function some(found, n)
+        for i = #found, n + 1, -1 do found[i] = nil end
+        return found
+    end
+    local methods = {
+        containsEvalRecurse = function(inv, pred) return #walk(inv, pred, {}) > 0 end,
+        getAllEvalRecurse = function(inv, pred, list) return into(list, walk(inv, pred, {})) end,
+        getFirstEvalRecurse = function(inv, pred) return walk(inv, pred, {})[1] end,
+        getFirstTagRecurse = function(inv, tag) return walk(inv, tagged(tag), {})[1] end,
+        getFirstTagEvalRecurse = function(inv, tag, pred) return walk(inv, tagged(tag, pred), {})[1] end,
+        getFirstTypeRecurse = function(inv, what) return walk(inv, is(what), {})[1] end,
+        getFirstTypeEvalRecurse = function(inv, what, pred) return walk(inv, is(what, pred), {})[1] end,
+        getAllTypeEvalRecurse = function(inv, what, pred, list) return into(list, walk(inv, is(what, pred), {})) end,
+        getSomeTypeRecurse = function(inv, what, n) return into(nil, some(walk(inv, is(what), {}), n)) end,
+        getSomeTypeEvalRecurse = function(inv, what, pred, n) return into(nil, some(walk(inv, is(what, pred), {}), n)) end,
+        getBestTypeEvalRecurse = function(inv, what, compare)
+            local best
+            for _, x in ipairs(walk(inv, is(what), {})) do if not best or compare(x, best) > 0 then best = x end end
+            return best
+        end,
+        contains = function(inv, ...) -- 物品、型別，後面可以再有「進袋子」
+            local what, recurse = ...
+            if type(what) == "table" then return what.container == inv end
+            if recurse == true then return #walk(inv, is(what, function(x) return not x.broken end), {}) > 0 end -- :800-837
+            for _, x in ipairs(inv.list) do if is(what)(x) then return true end end
+            return false
+        end,
+        -- 只往下一層袋子（ItemContainer.java:492-510）
+        getNumberOfItem = function(inv, what, _, inBags)
+            local n = 0
+            for _, x in ipairs(inv.list) do
+                if is(what)(x) then n = n + 1
+                elseif inBags and x.inv then for _, y in ipairs(x.inv.list) do if is(what)(y) then n = n + 1 end end end
+            end
+            return n
+        end,
+    }
+    -- Fixing（Fixing.java:113-178）：全身找，湊滿次數就停
+    local function required(chr, fixer, broken, list)
+        local uses = 0
+        for _, x in ipairs(walk(chr:getInventory(), yes, {})) do
+            local n = x.uses or 1
+            if uses < fixer.need and x ~= broken and x.type == fixer.name and n > 0 then uses = uses + n; list:add(x) end
+        end
+        return uses, uses >= fixer.need
+    end
+    local fixingMethods = {
+        haveThisFixer = function(_, chr, fixer, broken)
+            local list = ArrayList.new()
+            local _, enough = required(chr, fixer, broken, list)
+            return enough and list:get(0) or nil
+        end,
+        haveGlobalItem = function(f, chr) return f:haveThisFixer(chr, f.global, nil) end,
+        countUses = function(_, chr, fixer, broken) return (required(chr, fixer, broken, ArrayList.new())) end,
+        getRequiredItems = function(f, chr, fixer, broken)
+            local list = ArrayList.new()
+            for _, each in ipairs({ fixer, f.global }) do
+                local _, enough = required(chr, each, broken, list)
+                if not enough then return nil end
+            end
+            return list
+        end,
+        getGlobalItem = function(f) return f.global end,
+    }
+    ItemContainer, Fixing = { class = "ItemContainer" }, { class = "Fixing" }
+    __classmetatables = { ItemContainer = { __index = methods }, Fixing = { __index = fixingMethods } }
+    local original = {}
+    for _, m in ipairs({ methods, fixingMethods }) do for k, f in pairs(m) do original[k] = f end end
+    local function vanillaAgain()
+        for _, m in ipairs({ methods, fixingMethods }) do
+            for k, f in pairs(m) do if original[k] ~= f then return false end end
+        end
+        return true
+    end
+    local function fixer(name, need)
+        return { name = name, need = need, getFixerName = function(f) return f.name end, getNumberOfUse = function(f) return f.need end }
+    end
+
+    -- 原版函式
+    local got -- 這次選到、列出或用到的
+    local function notBroken(x) return not x.broken end
+    ISInventoryTransferAction = { isValid = function() return true end }
+    ISWorldObjectContextMenu = {
+        fetchVars = {},
+        doFillFuelMenu = function(_, _, _) got = { cans = ISVehiclePartMenu.player:getInventory():getAllEvalRecurse(function(x)
+            return x.litres ~= nil and x.litres < 10 end) } end, -- ISWorldObjectContextMenu.lua:1681-1693
+        equip = function(pl, what) -- 同檔 :2454-2485
+            if type(what) == "function" then return pl:getInventory():getFirstEvalRecurse(what) end
+            return pl:getInventory():getFirstTypeEvalRecurse(what, notBroken)
+        end,
+    }
+    ISVehicleMechanics = { -- ISVehicleMechanics.lua:333、418-426、1563-1573
+        getWrench = function(_, pl) return pl:getInventory():getFirstTagEvalRecurse("wrench", notBroken) end,
+        getScrewdriver = function(_, pl) return pl:getInventory():getFirstTagEvalRecurse("screwdriver", notBroken) end,
+        getTirePump = function(_, pl) return pl:getInventory():getFirstTypeRecurse(PUMP) end,
+        doPartContextMenu = function(self)
+            got = { parts = self.chr:getInventory():getNumberOfItem("EngineParts", false, true),
+                other = self.chr:getInventory():getNumberOfItem("Base.EngineParts", false, true),
+                wrench = ISVehicleMechanics:getWrench(self.chr), pump = ISVehicleMechanics:getTirePump(self.chr) }
+        end,
+        onRepairEngine = function(pl)
+            local _, byTag = VehicleUtils.getItems(0)
+            got = { wrench = byTag.wrench and byTag.wrench[1], part = pl:getInventory():getFirstTypeRecurse("EngineParts") }
+        end,
+    }
+    ISVehiclePartMenu = {
+        onInflateTire = function(pl) -- ISVehiclePartMenu.lua:296-308
+            local inv = pl:getInventory()
+            got = { main = inv:contains("TirePump"), item = got and got.pump and inv:contains(got.pump) }
+            if not inv:contains("TirePump", true) then return end
+            got.pump = ISWorldObjectContextMenu.equip(pl, "TirePump") or "queued without a pump"
+        end,
+    }
+    local function compareUses(a, b) return a.uses - b.uses end
+    ISVehicleMenu = {
+        FillPartMenu = function() end,
+        FillMenuOutsideVehicle = function(pl) -- ISVehicleMenu.lua:628-650
+            local inv = pl:getInventory()
+            got = { mask = inv:containsEvalRecurse(function(x) return x.mask end),
+                torch = inv:getBestTypeEvalRecurse("Base.BlowTorch", compareUses), water = ISWashVehicle.getWaterAmountForPlayer(pl) }
+        end,
+        onRemoveBurntVehicle = function(pl) -- 同檔 :883-891
+            got = { torch = ISWorldObjectContextMenu.equip(pl, function(x) return x.uses ~= nil and x.uses >= 10 end),
+                mask = pl:getInventory():getFirstEvalRecurse(function(x) return x.mask end) }
+        end,
+    }
+    ISInventoryPaneContextMenu = {
+        getContainers = function(list) return list end,
+        buildFixingMenu = function(broken, pl, fixing) -- ISInventoryPaneContextMenu.lua:2404-2434、2485-2500
+            got = { fixer = fixing:haveThisFixer(pl, fixing.fixer, broken), uses = fixing:countUses(pl, fixing.fixer, broken) }
+            if fixing:getGlobalItem() then got.global = fixing:haveGlobalItem(pl) end
+        end,
+        onFix = function(broken, pl, fixing) got = { items = fixing:getRequiredItems(pl, fixing.fixer, broken) } end, -- :2530
+    }
+    ISRepairEngine = { complete = function(self) -- ISRepairEngine.lua:44-73
+        if self.own then return self:own() end -- AnyCar 的翻新：同一個動作，材料自己算（它的 Repair.lua:435-438）
+        local inv = self.chr:getInventory()
+        local n = inv:getNumberOfItem("EngineParts", false, true)
+        local items = inv:getSomeTypeRecurse("EngineParts", n)
+        for i = 0, items:size() - 1 do items:get(i):getContainer():DoRemoveItem(items:get(i)) end
+        self.cond = self.cond + 3 * n
+        return true
+    end }
+    local ITEMS = ArrayList.new() -- ISWashVehicle.lua:9-37、161-170：每次清空再用同一份
+    local function waterItems(chr)
+        ITEMS:clear()
+        return chr:getInventory():getAllEvalRecurse(function(x) return x.water ~= nil and x.water >= 0.1 end, ITEMS)
+    end
+    ISWashVehicle = {
+        getWaterAmountForPlayer = function(chr)
+            local total, list = 0, waterItems(chr)
+            for i = 0, list:size() - 1 do total = total + list:get(i).water end
+            return total
+        end,
+        useWater = function(self, units)
+            local list = waterItems(self.chr)
+            for i = 0, list:size() - 1 do
+                local used = math.min(units, list:get(i).water)
+                list:get(i).water, units = list:get(i).water - used, units - used
+            end
+        end,
+    }
+    local p = newPlayer("mechanic")
+    ISVehiclePartMenu.player = p
+    p.inv.getFirstTypeRecurse = nil -- 假容器自己的方法會蓋住被測的那份
+    setmetatable(p.inv, { __index = methods })
+    VehicleUtils = { getContainers = function(n)
+        assert(n == 0, "getContainers lost the player number")
+        local out = { p.inv }
+        for _, x in ipairs(walk(p.inv, function(x) return x.inv ~= nil end, {})) do out[#out + 1] = x.inv end
+        return out
+    end }
+    function VehicleUtils.getItems(n)
+        local byType, byTag = {}, {}
+        for _, c in ipairs(VehicleUtils.getContainers(n)) do
+            for _, x in ipairs(c.list) do
+                byType[x.type] = byType[x.type] or {}
+                table.insert(byType[x.type], x)
+                if x.tag then byTag[x.tag] = byTag[x.tag] or {}; table.insert(byTag[x.tag], x) end
+            end
+        end
+        return byType, byTag
+    end
+
+    getSpecificPlayer = function() return p end
+    Fluid = { Petrol = "Petrol" }
+    loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
+
+    local function item(t, fields)
+        local it = newItem(t)
+        for k, v in pairs(fields or {}) do it[k] = v end
+        function it:getCurrentUses() return self.uses end
+        function it:isBroken() return self.broken == true end
+        function it:getFluidContainer()
+            local litres = self.litres
+            if not litres then return nil end
+            return { isEmpty = function() return litres == 0 end, contains = function(_, f) return f == "Petrol" and litres > 0 end,
+                getAmount = function() return litres end, getCapacity = function() return 10 end }
+        end
+        return it
+    end
+    local function put(inv, list) for _, x in ipairs(list) do inv:AddItem(x) end return list end
+    -- 膠囊放主背包、排在最前面，貨物比自己的好；貨物裡還有一個袋子
+    local function kit(uses, water, litres)
+        return { item("Base.Wrench", { tag = "wrench" }), item("Base.Screwdriver", { tag = "screwdriver" }), item("Base.TirePump"),
+            item("Base.EngineParts"), item("Base.EngineParts"), item("Base.BlowTorch", { uses = uses }), item("Base.WeldingMask", { mask = true }),
+            item("Base.Bucket", { water = water }), item("Base.PetrolCan", { litres = litres }) }
+    end
+    local capsule, inner = instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
+    p.inv:AddItem(capsule)
+    put(capsule.inv, kit(20, 5, 1))
+    put(capsule.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.EngineParts"), inner })
+    put(inner.inv, { item("Base.EngineParts"), item("Base.TirePump") })
+    local function cargo() -- 貨物有沒有少：件數、噴燈次數、水、油
+        local n, uses, water, litres = 0, 0, 0, 0
+        for _, x in ipairs(walk(capsule.inv, yes, {})) do
+            n, uses, water, litres = n + 1, uses + (x.uses or 0), water + (x.water or 0), litres + (x.litres or 0)
+        end
+        return n .. "/" .. uses .. "/" .. water .. "/" .. litres
+    end
+    local before = cargo()
+    local engine, wash = { chr = p, cond = 40 }, { chr = p }
+
+    -- 專用伺服器：只有 shared 檔，沒有 client 檔，也沒有 OnGameStart
+    local worked = ISRepairEngine.complete(engine)
+    ISWashVehicle.useWater(wash, 4)
+    check(worked == true and engine.cond == 40 and ISWashVehicle.getWaterAmountForPlayer(p) == 0 and cargo() == before,
+        "只載入 shared 檔、只有膠囊裡有：修引擎不加狀況、洗車沒有水，貨物一件一滴都沒少，動作的回傳值照原版")
+    local mine = put(p.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.Bucket", { water = 3 }) })
+    ISRepairEngine.complete(engine)
+    ISWashVehicle.useWater(wash, 4)
+    check(engine.cond == 46 and mine[1].container == nil and mine[2].container == nil and mine[3].water == 0 and cargo() == before,
+        "只載入 shared 檔、自己也有：修引擎用掉自己的 2 個、洗車用完自己的 3 公升，貨物沒少")
+    p.inv:Remove(mine[3])
+
+    loadfile(MEDIA .. "/client/MinidoracatPackThrow/CargoLock.lua")()
+    for _, fn in ipairs(starts) do fn() end
+    local hood = item("Base.EngineDoor2")
+    local plates = setmetatable({ fixer = fixer("Base.BlowTorch", 2), global = fixer("Base.EngineParts", 2) }, { __index = fixingMethods })
+    local function use()
+        local r = {}
+        ISWorldObjectContextMenu.fetchVars.haveFuel = "pump" -- 引擎看到身上任何深度有罐子就記下油泵
+        preFill(0); r.pump = ISWorldObjectContextMenu.fetchVars.haveFuel
+        ISWorldObjectContextMenu.doFillFuelMenu(nil, 0, nil); r.cans = got.cans
+        ISVehicleMechanics.doPartContextMenu({ chr = p }); r.menu = got
+        r.screwdriver = ISVehicleMechanics:getScrewdriver(p)
+        ISVehicleMechanics.onRepairEngine(p); r.engine = got
+        got = nil
+        ISVehiclePartMenu.onInflateTire(p); r.tire = got
+        ISVehicleMenu.FillMenuOutsideVehicle(p); r.outside = got
+        ISVehicleMenu.onRemoveBurntVehicle(p); r.burnt = got
+        ISInventoryPaneContextMenu.buildFixingMenu(hood, p, plates); r.fix = got
+        ISInventoryPaneContextMenu.onFix(hood, p, plates); r.used = got.items
+        r.tools = VehicleUtils.getItems(0)
+        return r
+    end
+
+    local r = use()
+    check(r.cans:size() == 0 and r.pump == nil and r.menu.parts == 0 and r.menu.wrench == nil and r.menu.pump == nil and r.screwdriver == nil
+        and r.engine.wrench == nil and r.engine.part == nil and r.tire.pump == nil and not r.outside.mask and r.outside.torch == nil
+        and r.outside.water == 0 and r.burnt.torch == nil and r.burnt.mask == nil and r.fix.fixer == nil and r.fix.global == nil
+        and r.fix.uses == 0 and r.used == nil and next(r.tools, next(r.tools)) == nil,
+        "東西只在膠囊裡：油泵、修引擎、工具、打氣、修零件、洗車、拆燒毀車都當作身上沒有")
+
+    local pouch = newItem("Base.Bag_Schoolbag", true)
+    for _, where in ipairs({ "主背包", "一般書包" }) do
+        local own, home = kit(10, 3, 2), p.inv
+        if where == "一般書包" then p.inv:AddItem(pouch); home = pouch.inv end
+        put(home, own)
+        local wrench, driver, pump, part, _, torch, mask, bucket, can = (table.unpack or unpack)(own)
+        r = use()
+        check(r.cans:size() == 1 and r.cans:get(0) == can and r.pump == "pump", "自己的在" .. where .. "：油泵只列自己那一罐")
+        check(r.menu.parts == 2 and r.menu.wrench == wrench and r.menu.pump == pump and r.screwdriver == driver
+            and r.engine.wrench == wrench and r.engine.part == part and r.tire.pump == pump
+            and r.tire.main == (home == p.inv), "自己的在" .. where .. "：扳手、螺絲起子、打氣筒、引擎零件（" .. r.menu.parts .. " 個）都是自己的")
+        check(r.outside.mask and r.outside.torch == torch and r.outside.water == 3 and r.burnt.torch == torch and r.burnt.mask == mask,
+            "自己的在" .. where .. "：噴燈挑自己的 10 次、不挑膠囊裡的 20 次；洗車只算自己的 3 公升")
+        check(r.fix.fixer == torch and r.fix.uses == 10 and r.fix.global == part and r.used:size() == 3 and r.used:get(0) == torch
+            and r.used:get(1) == part and #r.tools["Base.Wrench"] == 1 and r.tools["Base.Wrench"][1] == wrench,
+            "自己的在" .. where .. "：修零件的材料與安裝、拆卸的工具都是自己的")
+        ISWashVehicle.useWater(wash, 4)
+        engine.cond = 40
+        ISRepairEngine.complete(engine)
+        check(bucket.water == 0 and engine.cond == 46 and part.container == nil and own[5].container == nil
+            and cargo() == before, "自己的在" .. where .. "：洗車用完自己的 3 公升、修引擎用掉自己的 2 個，膠囊裡的都沒少（" .. cargo() .. "）")
+        for _, x in ipairs(own) do if x.container then x.container:Remove(x) end end
+    end
+
+    -- 修零件：自己的不夠時不拿貨物湊；用光的、正在修的那件不算
+    put(pouch.inv, { item("Base.BlowTorch", { uses = 0 }), item("Base.BlowTorch", { uses = 1 }), item("Base.EngineParts") })
+    ISInventoryPaneContextMenu.buildFixingMenu(hood, p, plates)
+    local short = got
+    ISInventoryPaneContextMenu.onFix(hood, p, plates)
+    check(short.fixer == nil and short.uses == 1 and short.global == nil and got.items == nil, "修零件的材料自己只有一半：不拿膠囊裡的湊數")
+    local third = item("Base.EngineParts")
+    put(pouch.inv, { item("Base.BlowTorch", { uses = 3 }), third, item("Base.EngineParts"), item("Base.BlowTorch", { uses = 5 }) })
+    ISInventoryPaneContextMenu.onFix(third, p, plates)
+    check(got.items:size() == 4 and got.items:get(3) ~= third and got.items:get(3).container == pouch.inv,
+        "修零件的材料分在兩把噴燈、兩個零件：照原版順序湊滿就停，不拿正在修的那件")
+    ISVehicleMenu.FillMenuOutsideVehicle(p)
+    check(got.torch.uses == 5, "自己有四把噴燈（0、1、3、5 次）：照原版挑剩最多次的")
+
+    -- 自己的打氣筒壞了：原版點下去什麼都不做；另有一支好的就用那支。罐子滿了：引擎不算有罐子
+    local broken, good = item("Base.TirePump", { broken = true }), item("Base.TirePump")
+    put(pouch.inv, { broken, item("Base.PetrolCan", { litres = 10 }) })
+    got = nil
+    ISVehiclePartMenu.onInflateTire(p)
+    local none = got.pump == nil
+    put(pouch.inv, { good })
+    ISVehiclePartMenu.onInflateTire(p)
+    check(none and got.pump == good, "自己的打氣筒壞了：照原版不打氣，不拿膠囊裡的；多一支好的就用好的那支")
+    ISWorldObjectContextMenu.fetchVars.haveFuel = "pump"
+    preFill(0)
+    local full = ISWorldObjectContextMenu.fetchVars.haveFuel
+    local dry = put(pouch.inv, { item("Base.PetrolCan", { litres = 0 }) })
+    ISWorldObjectContextMenu.fetchVars.haveFuel = "pump"
+    preFill(0)
+    check(full == nil and ISWorldObjectContextMenu.fetchVars.haveFuel == "pump", "油泵選單：自己的罐子滿了、膠囊裡那罐沒滿，算沒有罐子；有一個空罐就算有")
+    for _, x in ipairs({ broken, good, dry[1] }) do pouch.inv:Remove(x) end
+
+    -- 別的 MOD 在修引擎的動作裡做自己的工作：數量與扣料照它原本的算法，不能只有一半略過貨物（材料不用錢）
+    ISRepairEngine.complete({ chr = p, own = function(self)
+        got = { n = self.chr:getInventory():getNumberOfItem("Base.EngineParts", false, true),
+            items = self.chr:getInventory():getSomeTypeRecurse("Base.EngineParts", 9) }
+    end })
+    check(got.n == 8 and got.items:size() == 9, "別的 MOD 借用修引擎的動作：它自己的數量（" .. got.n .. "）與扣料（" .. got.items:size() .. "）照舊")
+
+    capsule.container:Remove(capsule)
+    pouch.inv:AddItem(capsule)
+    engine.cond = 40
+    ISRepairEngine.complete(engine)
+    check(engine.cond == 49 and cargo() == before, "膠囊放在書包裡：修引擎只用自己的 3 個")
+
+    local real = ISVehicleMenu.FillMenuOutsideVehicle
+    p.getInventory = function() error("vanilla broke") end
+    local ok, err = pcall(real, p)
+    local okWash = pcall(ISWashVehicle.useWater, wash, 1)
+    p.getInventory = function() return p.inv end
+    check(not ok and not okWash and tostring(err):find("vanilla broke", 1, true) ~= nil and vanillaAgain()
+        and p.inv:getFirstTypeRecurse(PUMP) ~= nil, "原版中途出錯：錯誤照樣丟出來；做完之後別的搜尋照原版，看得到貨物")
+
+    for _, n in ipairs(NAMES) do _G[n] = saved[n] end
+    for _, k in ipairs(keys) do loaded[k] = savedLoaded[k] end
+end
+vehicleCases()
 end
 
 print("Effects：每個落地結果用膠囊編號收掉那次飛行（收車煙霧在別格、丟出展開、落地被拒、沒中），預覽照同格、沒結果的照舊最多停 1.5 秒")
