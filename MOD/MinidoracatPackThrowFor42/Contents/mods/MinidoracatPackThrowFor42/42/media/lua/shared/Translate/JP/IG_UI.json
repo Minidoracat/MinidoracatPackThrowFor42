@@ -74,6 +74,7 @@
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "車内に人がいます",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "エンジンがかかっています",
     "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "充電ケーブルが接続されています。先に抜いてください",
+    "IGUI_MinidoracatPackThrow_Why_DEPLOYED": "キャビンが展開されたままです。先に収納してください",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "車両がありません",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "サーバーが記録を保存できませんでした。管理者に連絡してください",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "この車両の Vehicle Manager の登録はまだ買い手に移っていません。しばらくしてからもう一度試し、続く場合は管理者に連絡してください",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空の%1がインベントリに戻りました。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "動物を出せませんでした",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "投げて収納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "長いトレーラーは、前方の近くに壁・木・車両があると赤枠になり、はまった状態で展開されなくなりました。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "移動拠点 ANCHOR をカプセルに入れて出しても、屋根の装備が消えなくなりました。先にキャビンを収納してください。"
 }

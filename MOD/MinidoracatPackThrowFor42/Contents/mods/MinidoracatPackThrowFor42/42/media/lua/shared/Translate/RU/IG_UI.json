@@ -74,6 +74,7 @@
     "IGUI_MinidoracatPackThrow_Why_OCCUPIED": "внутри кто-то есть",
     "IGUI_MinidoracatPackThrow_Why_ENGINE_RUNNING": "двигатель работает",
     "IGUI_MinidoracatPackThrow_Why_PLUGGED_IN": "Подключён зарядный кабель, сначала отключите его",
+    "IGUI_MinidoracatPackThrow_Why_DEPLOYED": "Жилой отсек ещё выдвинут, сначала задвиньте его",
     "IGUI_MinidoracatPackThrow_Why_NO_VEHICLE": "транспорт исчез",
     "IGUI_MinidoracatPackThrow_Why_WRITE_FAILED": "сервер не смог сохранить запись, обратитесь к администратору",
     "IGUI_MinidoracatPackThrow_Why_VM_WAIT": "привязка этого транспорта в Vehicle Manager ещё не перешла к покупателю; попробуйте позже, а если не получится, обратитесь к администратору",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Пустая %1 вернулась в ваш инвентарь.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Животное не выпущено",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Длинные прицепы больше не застревают в стене, дереве или машине впереди: контур становится красным."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Мобильная база ANCHOR больше не теряет детали с крыши в капсуле. Перед упаковкой задвиньте жилой отсек."
 }

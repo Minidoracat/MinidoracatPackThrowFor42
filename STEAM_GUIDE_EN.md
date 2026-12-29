@@ -77,7 +77,7 @@ Pack a parked vehicle into a capsule and carry it around. Throw it when you need
 [*] Permission to pack this vehicle (see "Who can pack")
 [*] The vehicle is not in someone else's safehouse (see "Safehouse protection")
 [/list]
-[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, holds a loaded capsule or a Pal Sphere with an animal in it (inside bags counts too), or is a Tesla Collection car with a charge cable plugged in.
+[*] [b]Can't be packed[/b]: a vehicle that is towing or being towed, has animals in its trailer, holds a loaded capsule or a Pal Sphere with an animal in it (inside bags counts too), is a Tesla Collection car with a charge cable plugged in, or is KK's ANCHOR mobile base with its cabin still extended.
 [*] [b]Choosing a type[/b]: with empty capsules of two or more types, pick one in the submenu.
 [/list]
 [h3]Who can pack[/h3]

@@ -1,21 +1,22 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.25[/h1]
-[i]2026-12-28[/i]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.27[/h1]
+[i]2026-12-30[/i]
 
 [b]English summary[/b]
 [list]
-[*] Long trailers (such as the military fuel trailer and semi-trailers) no longer land tilted or stuck when a wall, tree or vehicle is too close ahead. The outline turns red with the reason; a few tiles more room is enough.
-[*] The same check now covers throwing, Press the Button and an admin restoring a vehicle. Most vehicles need the same room as before; a few need more or less.
-[*] Press the Button reaches at least as far as before, and farther for some long trailers.
-[*] Affects single player and multiplayer. Capsules you already have keep working; nothing to do.
+[*] KK's ANCHOR mobile base no longer loses its roof parts (solar panel, water tank, battery and so on) when you pack it into a capsule and unpack it.
+[*] Water you just added, and items you just moved into or out of the cabin, now come back exactly as they were when you packed.
+[*] The base can't be packed while its cabin is extended. The menu tells you to retract it first.
+[*] Bases already in a capsule from before this update come out with their roof parts. Parts that already vanished from an unpacked base can't be restored automatically.
+[*] Affects single player and multiplayer. On a server it takes effect once the server has updated and restarted.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]車身比較長的拖車（例如軍用油罐拖車、半掛拖車），前面太近有牆、樹或別的車時，膠囊還是顯示放得下，放出來就翹起來或陷在牆裡[/b]（單人、多人都會），現在放不下會顯示紅色和原因，離遠幾格就放得下。
+[*] [b]KK 的 ANCHOR 移動基地收進膠囊再放出，裝在車頂的配件（太陽能板、水箱、電池…）會全部不見[/b]（單人、多人都會），現在收放後都還在。
 [list]
-[*] 丟出、從地上按下展開、管理員補回車輛都一樣。大部分的車和以前沒有差別，少數車需要的空地會變大或變小。
-[*] 從地上按下展開時，可以選的距離沒有變短；有些長拖車可以放得更遠。
-[*] 管理員補回車輛時，白框改成整台車真正需要的範圍；按「前往紀錄位置」會站到車身外面。
-[*] 重心偏一邊的少數拖車，收進膠囊時會漏看車身最前端有沒有在別人的安全屋裡，現在補上了。車頭突出一長截的拖車（例如軍用油罐拖車），突出的那一截收車時照舊不算。
+[*] 剛加的水、剛搬進車廂或拿走的東西，也會照收車當下的樣子回來。
+[*] 車廂展開著時不能收，會提示先收合。
+[*] 更新前收進膠囊、還沒放出的車，更新後放出配件就在。更新前已經放出、配件不見的車沒辦法自動恢復。
+[*] 單人更新後生效；多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效。
 [/list]
 [/list]
