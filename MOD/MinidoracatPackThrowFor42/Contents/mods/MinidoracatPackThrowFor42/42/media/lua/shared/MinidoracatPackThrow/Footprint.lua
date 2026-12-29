@@ -11,7 +11,8 @@ M.Footprint = Footprint
 
 local SLACK = math.sin(0.2) -- spawn angle jitter
 local MARGIN = 0.1          -- tiles around the body; more would cover the square beside a pressed capsule
-local OUTSIDE = 0.1         -- how far a shape may reach past the outline and still be left to the engine (bodyOf)
+local TOUCH = 0.002         -- less than this is rounding, not contact: a world position is a float, in steps of 0.001
+                            -- from 8192 on and 0.002 from 16384 on
 
 -- Facing for a throw from (0, 0) along (dx, dy) (x east, y south): the nearest of N/E/S/W.
 function Footprint.dirOf(dx, dy)
@@ -33,14 +34,14 @@ end
 -- The body of a VehicleScript's vehicle, in tiles from its centre (the point it spawns on; x across, y up, z ahead):
 -- parts, what collides: { x, y, z, edges (halfEdges) | r (a sphere) }, all (the outline as a box, then those),
 -- look (Footprint.under) and half, back, front (Footprint.size), reach (the farthest anything gets, whichever way the
--- vehicle leans), long. The numbers count everything: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
+-- vehicle leans), long, far. The numbers count everything: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
 -- and what collides, the chassis and the physics shapes, or the outline as a
 -- box when there are none (VehicleScript.java:592-640). On some trailers those shapes reach 3-6 tiles ahead of the
 -- outline: judged by the outline alone they land tilted on a wall or a tree (issue #12).
--- long: the engine's own question, which vehicle stands on this square, misses part of it. It knows the outline only
--- (a shape up to OUTSIDE past it is let pass: every intact vanilla car, not the trailers, so keeps the engine's
--- answer), and it looks at the chunks within 4 tiles of the square's corner only (IsoGridSquare.java:9144-9164), so it
--- can miss an end more than 3 tiles from the centre.
+-- long: the engine's own question, which vehicle stands on this square, misses part of it. It knows the outline only,
+-- not a shape past it (a trailer's nose, but also a vanilla pickup's bumper, 0.02-0.03 tiles: anything that touches
+-- counts, user decision 2026-12-30, issue #15), and it looks at the chunks within 4 tiles of the square's corner only
+-- (IsoGridSquare.java:9144-9164), so it can miss an end more than 3 tiles from the centre (far: the outline gets there).
 -- Kept per script: its shapes never change in a running game.
 -- shortcut: a "mesh" shape is skipped (its points cannot be read from Lua), upgrade when a vehicle has one: 0 of the
 -- 1191 vehicles in vanilla and the local Workshop cache (2026-12-28).
@@ -60,8 +61,9 @@ local function bodyOf(script)
         body.back, body.front = math.max(body.back, h[3] - z), math.max(body.front, h[3] + z)
         local fx, fy, fz = math.abs(x) + h[1], math.abs(y) + h[2], math.abs(z) + h[3]
         body.reach = math.max(body.reach, math.sqrt(fx * fx + fy * fy + fz * fz))
-        body.long = body.long or math.abs(x - centre:x()) + h[1] > e:x() / 2 + OUTSIDE
-            or math.abs(z - centre:z()) + h[3] > e:z() / 2 + OUTSIDE or fx * fx + fz * fz > 9
+        if #body.all == 0 then body.far = fx * fx + fz * fz > 9 end -- the outline comes first
+        body.long = body.long or body.far or math.abs(x - centre:x()) + h[1] > e:x() / 2 + TOUCH
+            or math.abs(z - centre:z()) + h[3] > e:z() / 2 + TOUCH
         body.all[#body.all + 1] = { x = x, y = y, z = z, edges = edges, r = r }
     end
     add(centre, halfEdges(e, nil), nil)
@@ -187,12 +189,13 @@ local function apart(edges, dx, dy, hx, hy)
     return false
 end
 
--- Whether any of these parts (standing) lies over the ground from (x1, y1) to (x2, y2); touching its edge does not count.
+-- Whether any of these parts (standing) lies over the ground from (x1, y1) to (x2, y2); touching its edge (TOUCH) does not
+-- count.
 -- Most ground is out of a part's reach along x or y: asked first, as `under` asks for every square around a vehicle.
 local function covers(parts, x1, y1, x2, y2)
-    local hx, hy = (x2 - x1) / 2, (y2 - y1) / 2
+    local mx, my, hx, hy = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2 - TOUCH, (y2 - y1) / 2 - TOUCH
     for _, p in ipairs(parts) do
-        local dx, dy = p.x - x1 - hx, p.y - y1 - hy
+        local dx, dy = p.x - mx, p.y - my
         local gx, gy = math.abs(dx) - hx, math.abs(dy) - hy
         if gx < p.hx and gy < p.hy then
             if p.r then
@@ -220,19 +223,22 @@ end
 
 -- Whether a long vehicle (bodyOf) standing on floor z lies over box, or any vehicle made a moment ago: without a current
 -- square yet, the engine finds it on none, so its outline counts as a box. Asked once for the whole box, after the
--- squares: the cursor asks every frame, so everything else loaded is passed over by its script or its distance.
+-- squares: the cursor asks every frame, so most of a full car park is passed over by its distance. The outline is asked
+-- again only where the squares cannot have found it: an end far away, or a height (getZ) that is not the floor.
 local function longOver(box, z)
     local hx, hy = (box.x2 + 1 - box.x1) / 2, (box.y2 + 1 - box.y1) / 2
     local list = getCell():getVehicles():iterator()
     while list:hasNext() do
         local v = list:next()
         local body = bodyOf(v:getScript())
-        local fresh = not v:getCurrentSquare()
-        if body and (body.long or fresh) and math.abs(v:getX() - box.x1 - hx) < hx + body.reach
-            and math.abs(v:getY() - box.y1 - hy) < hy + body.reach and M.Rules.vehicleFloor(v) == z
-            and (covers(standing(v, fresh and body.all or body.parts), box.x1, box.y1, box.x2 + 1, box.y2 + 1)
-                or outlineOver(v, box)) then
-            return true
+        if body and math.abs(v:getX() - box.x1 - hx) < hx + body.reach
+            and math.abs(v:getY() - box.y1 - hy) < hy + body.reach then
+            local fresh = not v:getCurrentSquare()
+            if (body.long or fresh) and M.Rules.vehicleFloor(v) == z
+                and (covers(standing(v, fresh and body.all or body.parts), box.x1, box.y1, box.x2 + 1, box.y2 + 1)
+                    or (body.far or math.floor(v:getZ()) ~= z) and outlineOver(v, box)) then
+                return true
+            end
         end
     end
     return false

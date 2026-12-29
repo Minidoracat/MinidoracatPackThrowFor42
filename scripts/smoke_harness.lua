@@ -7784,7 +7784,27 @@ do (function()
             same = same and clear(x, y, "E") == Footprint.blocked(function(i, k) return sq(i, k) end, box, 0)
         end
     end
-    check(same and measured == 0 and #Footprint.under(plain, 0) > 0, "一般車：每一個放車點都和以前一樣，只看引擎的外框、不量車身")
+    check(same and measured == 0 and #Footprint.under(plain, 0) > 0, "車身沒有伸出外框的車：每一個放車點都和以前一樣，只看引擎的外框、不量車身")
+    -- 原版皮卡（格）：保險桿比外框伸出去一點，車尾到 2.020018、外框到 1.989988。車頭朝東，車尾對著放車點
+    local bumper = { shapes = { { size = { 1.500044, 0.72, 4.020016 }, at = { 0, 0.327782, -0.01001 } } } }
+    local truck = { w = 1.579942, l = 3.979976, o = bumper, script = vehicleScript(1.579942, 3.979976, bumper) }
+    local function tail(at) return park(truck, at + 2.020018, 20.5, 0) end -- 車尾的邊停在 x = at
+    local gaps = {}
+    for _, at in ipairs({ 15, 14.999, 14.98 }) do
+        tail(at)
+        gaps[#gaps + 1] = tostring(clear(12, 20, "E")) -- 放車範圍的東邊是 x=15
+    end
+    check(table.concat(gaps, " ") == "nil nil VEHICLE", "原版皮卡的保險桿：剛好貼齊、差一個浮點數（0.001 格）都放得下，壓進 0.02 格就擋（" .. table.concat(gaps, " ") .. "）")
+    tail(26)
+    measured = 0
+    check(clear(12, 20, "E") == nil and measured == 0, "碰不到的皮卡只比距離，不量車身：停車場再多台也不會變慢")
+    -- 伺服器上停在樓上的車，z 還是公尺（2.6）的那一瞬間，引擎在格子上查不到它：外框照樣算
+    local thin = { shapes = { { size = { 1, 1, 6 }, at = { 0, 0, 0 } } } }
+    local lifted = park({ w = 2.2, l = 4, o = thin, script = vehicleScript(2.2, 4, thin) }, 15, 20, 0)
+    lifted.z, lifted.floor = 2.6, 1
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(Footprint.clear(small.script, 15, 23, 1, "E") == "VEHICLE" and Footprint.clear(small.script, 15, 24, 1, "E") == nil,
+        "樓上的車，引擎一時查不到：只碰到外框也擋")
     park(m967, 20, 20, 180).floor = 1
     check(clear(14, 20, "E") == nil, "樓上的拖車不擋樓下")
     park(small, 15, 20, 30).fresh = true
@@ -7852,6 +7872,8 @@ do (function()
     local flush = { w = 2, l = 2, o = { shapes = { { size = { 2, 1, 6 }, at = { 0, 0, 4 } } } } }
     flush.script = vehicleScript(2, 2, flush.o)
     check(rules(park(flush, 20, 20, 180), 13) == YES, "車頭剛好貼在界線上（x=13）：不算壓到")
+    local pressed, level = rules(tail(14.98), 15), rules(tail(15), 15)
+    check(pressed == NO and level == YES, "原版皮卡的保險桿壓到別人的安全屋 0.02 格：不能收；剛好貼齊收得走（" .. pressed .. "｜" .. level .. "）")
     local corner = rules(park(bar, 20, 20, 90), 19) -- 細桿從 (20,23) 斜伸，西端在 x=18.55
     check(corner == NO and rules(loadedCars[1], 18) == YES, "斜的細桿：碰到的那一格才算（" .. corner .. "）")
     local seek, tried = park(m967, 20.3, 20.4, 180), 0
