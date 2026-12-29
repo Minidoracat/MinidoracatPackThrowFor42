@@ -6355,10 +6355,10 @@ local function vehicleCases()
 
     getSpecificPlayer = function() return p end
     Fluid = { Petrol = "Petrol" }
-    -- 專用伺服器不執行 client 檔：載入 shared 檔與下面兩項檢查時，client 的表都不存在
-    local clientOnly = { M = M.CargoLock }
+    -- 專用伺服器不執行 client 檔，server 檔（VehicleUtils）比 shared 晚載入：載入 shared 檔與下面兩項檢查時，這些表都不存在
+    local later = { M = M.CargoLock }
     for _, n in ipairs({ "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
-        "ISVehiclePartMenu", "ISVehicleMechanics" }) do clientOnly[n], _G[n] = _G[n], nil end
+        "ISVehiclePartMenu", "ISVehicleMechanics", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
     M.CargoLock, M.hideCargo = nil, nil
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
 
@@ -6408,8 +6408,8 @@ local function vehicleCases()
         "只載入 shared 檔、自己也有：修引擎用掉自己的 2 個、洗車用完自己的 3 公升，貨物沒少")
     p.inv:Remove(mine[3])
 
-    M.CargoLock, clientOnly.M = clientOnly.M, nil
-    for n, v in pairs(clientOnly) do _G[n] = v end
+    M.CargoLock, later.M = later.M, nil
+    for n, v in pairs(later) do _G[n] = v end
     loadfile(MEDIA .. "/client/MinidoracatPackThrow/CargoLock.lua")()
     for _, fn in ipairs(starts) do fn() end
     local hood = item("Base.EngineDoor2")
