@@ -6301,10 +6301,15 @@ local function vehicleCases()
     ISRepairEngine = { complete = function(self) -- ISRepairEngine.lua:44-73
         if self.own then return self:own() end -- AnyCar 的翻新：同一個動作，材料自己算（它的 Repair.lua:435-438）
         local inv = self.chr:getInventory()
-        local n = inv:getNumberOfItem("EngineParts", false, true)
-        local items = inv:getSomeTypeRecurse("EngineParts", n)
-        for i = 0, items:size() - 1 do items:get(i):getContainer():DoRemoveItem(items:get(i)) end
-        self.cond = self.cond + 3 * n
+        local done = 0
+        for _ = 1, inv:getNumberOfItem("EngineParts", false, true) do
+            self.cond, done = math.min(self.cond + 3, 100), done + 1
+            if self.cond == 100 then break end
+        end
+        if done > 0 then
+            local items = inv:getSomeTypeRecurse("EngineParts", done)
+            for i = 0, items:size() - 1 do items:get(i):getContainer():DoRemoveItem(items:get(i)) end
+        end
         return true
     end }
     local ITEMS = ArrayList.new() -- ISWashVehicle.lua:9-37、161-170：每次清空再用同一份
@@ -6350,6 +6355,11 @@ local function vehicleCases()
 
     getSpecificPlayer = function() return p end
     Fluid = { Petrol = "Petrol" }
+    -- 專用伺服器不執行 client 檔：載入 shared 檔與下面兩項檢查時，client 的表都不存在
+    local clientOnly = { M = M.CargoLock }
+    for _, n in ipairs({ "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
+        "ISVehiclePartMenu", "ISVehicleMechanics" }) do clientOnly[n], _G[n] = _G[n], nil end
+    M.CargoLock, M.hideCargo = nil, nil
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
 
     local function item(t, fields)
@@ -6387,7 +6397,6 @@ local function vehicleCases()
     local before = cargo()
     local engine, wash = { chr = p, cond = 40 }, { chr = p }
 
-    -- 專用伺服器：只有 shared 檔，沒有 client 檔，也沒有 OnGameStart
     local worked = ISRepairEngine.complete(engine)
     ISWashVehicle.useWater(wash, 4)
     check(worked == true and engine.cond == 40 and ISWashVehicle.getWaterAmountForPlayer(p) == 0 and cargo() == before,
@@ -6399,6 +6408,8 @@ local function vehicleCases()
         "只載入 shared 檔、自己也有：修引擎用掉自己的 2 個、洗車用完自己的 3 公升，貨物沒少")
     p.inv:Remove(mine[3])
 
+    M.CargoLock, clientOnly.M = clientOnly.M, nil
+    for n, v in pairs(clientOnly) do _G[n] = v end
     loadfile(MEDIA .. "/client/MinidoracatPackThrow/CargoLock.lua")()
     for _, fn in ipairs(starts) do fn() end
     local hood = item("Base.EngineDoor2")
@@ -6451,6 +6462,14 @@ local function vehicleCases()
             and cargo() == before, "自己的在" .. where .. "：洗車用完自己的 3 公升、修引擎用掉自己的 2 個，膠囊裡的都沒少（" .. cargo() .. "）")
         for _, x in ipairs(own) do if x.container then x.container:Remove(x) end end
     end
+
+    -- 引擎快滿了：只用需要的個數
+    local two = put(pouch.inv, { item("Base.EngineParts"), item("Base.EngineParts") })
+    engine.cond = 99
+    ISRepairEngine.complete(engine)
+    check(engine.cond == 100 and two[1].container == nil and two[2].container == pouch.inv and cargo() == before,
+        "引擎 99 修到 100：自己的 2 個只用 1 個，膠囊裡的沒少")
+    pouch.inv:Remove(two[2])
 
     -- 修零件：自己的不夠時不拿貨物湊；用光的、正在修的那件不算
     put(pouch.inv, { item("Base.BlowTorch", { uses = -1 }), item("Base.BlowTorch", { uses = 1 }), item("Base.EngineParts") })
