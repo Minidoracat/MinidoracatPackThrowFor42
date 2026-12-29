@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "En la bomba de gasolina y al reparar o lavar vehículos ahora solo se usan tus objetos, nunca la carga de una cápsula."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "La base móvil ANCHOR ya no pierde las piezas del techo al guardarla y sacarla. Repliega la cabina antes de guardarla."
 }
