@@ -7797,7 +7797,7 @@ do (function()
     check(table.concat(gaps, " ") == "nil nil VEHICLE", "原版皮卡的保險桿：剛好貼齊、差一個浮點數（0.001 格）都放得下，壓進 0.02 格就擋（" .. table.concat(gaps, " ") .. "）")
     tail(26)
     measured = 0
-    check(clear(12, 20, "E") == nil and measured == 0, "碰不到的皮卡只比距離，不量車身：停車場再多台也不會變慢")
+    check(clear(12, 20, "E") == nil and measured == 0, "碰不到的皮卡只比距離，不量車身")
     -- 伺服器上停在樓上的車，z 還是公尺（2.6）的那一瞬間，引擎在格子上查不到它：外框照樣算
     local thin = { shapes = { { size = { 1, 1, 6 }, at = { 0, 0, 0 } } } }
     local lifted = park({ w = 2.2, l = 4, o = thin, script = vehicleScript(2.2, 4, thin) }, 15, 20, 0)
@@ -7805,6 +7805,22 @@ do (function()
     for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
     check(Footprint.clear(small.script, 15, 23, 1, "E") == "VEHICLE" and Footprint.clear(small.script, 15, 24, 1, "E") == nil,
         "樓上的車，引擎一時查不到：只碰到外框也擋")
+    -- 碰撞箱只比外框寬 0.0015 格，但整台超過 3 格：照樣算長車，同一瞬間查不到也擋
+    local edge = { shapes = { { size = { 1.681, 1, 5.76 }, at = { 0, 0, 0 } } } }
+    lifted = park({ w = 1.678, l = 5.76, o = edge, script = vehicleScript(1.678, 5.76, edge) }, 15, 20, 0)
+    lifted.z, lifted.floor = 2.6, 1
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(Footprint.clear(small.script, 15, 20, 1, "E") == "VEHICLE", "樓上的車，碰撞箱剛過 3 格、幾乎沒有伸出外框：引擎一時查不到也擋")
+    -- 高 3 格的車側傾 30 度：外框抬高的那一側伸過 3 格，落在引擎不查的 chunk，碰撞箱伸不到
+    local slab = { h = 3, shapes = { { size = { 0.5, 0.5, 6 }, at = { 0, 0, 2 } } } }
+    local wide = { w = 5.6, l = 2, o = slab, script = vehicleScript(5.6, 2, slab) }
+    local leant = park(wide, 20, 16, 0, 30)
+    local seen, reached = false, false
+    for x = 15, 24 do
+        reached = reached or leant:isIntersectingSquare(x, 12, 0)
+        seen = seen or sq(x, 12).vehicle ~= nil
+    end
+    check(reached and not seen and clear(20, 11, "E") == "VEHICLE", "側傾的高車：外框伸到引擎不查的 chunk，照樣擋")
     park(m967, 20, 20, 180).floor = 1
     check(clear(14, 20, "E") == nil, "樓上的拖車不擋樓下")
     park(small, 15, 20, 30).fresh = true
@@ -7874,6 +7890,9 @@ do (function()
     check(rules(park(flush, 20, 20, 180), 13) == YES, "車頭剛好貼在界線上（x=13）：不算壓到")
     local pressed, level = rules(tail(14.98), 15), rules(tail(15), 15)
     check(pressed == NO and level == YES, "原版皮卡的保險桿壓到別人的安全屋 0.02 格：不能收；剛好貼齊收得走（" .. pressed .. "｜" .. level .. "）")
+    -- 斜著伸進去 0.0035 格的尖角剛好落在格線上（y=23）：兩格都要認得，不能從中間漏掉
+    local tip = rules(park(bar, 18.9965 + 2.05 / math.sqrt(2), 20 - 1.95 / math.sqrt(2), 90), 19)
+    check(string.match(tip, "^SAFEHOUSE SAFEHOUSE SAFEHOUSE true"), "尖角落在兩格中間的格線上：照樣算壓到（" .. tip .. "）")
     local corner = rules(park(bar, 20, 20, 90), 19) -- 細桿從 (20,23) 斜伸，西端在 x=18.55
     check(corner == NO and rules(loadedCars[1], 18) == YES, "斜的細桿：碰到的那一格才算（" .. corner .. "）")
     local seek, tried = park(m967, 20.3, 20.4, 180), 0

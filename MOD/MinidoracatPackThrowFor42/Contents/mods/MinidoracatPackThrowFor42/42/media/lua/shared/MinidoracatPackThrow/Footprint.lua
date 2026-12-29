@@ -41,7 +41,8 @@ end
 -- long: the engine's own question, which vehicle stands on this square, misses part of it. It knows the outline only,
 -- not a shape past it (a trailer's nose, but also a vanilla pickup's bumper, 0.02-0.03 tiles: anything that touches
 -- counts, user decision 2026-12-30, issue #15), and it looks at the chunks within 4 tiles of the square's corner only
--- (IsoGridSquare.java:9144-9164), so it can miss an end more than 3 tiles from the centre (far: the outline gets there).
+-- (IsoGridSquare.java:9144-9164), so it can miss an end more than 3 tiles from the centre (far: the outline gets there,
+-- its height counted, half the vehicle's: VehiclePoly.java:62-86, which a lean turns into length).
 -- Kept per script: its shapes never change in a running game.
 -- shortcut: a "mesh" shape is skipped (its points cannot be read from Lua), upgrade when a vehicle has one: 0 of the
 -- 1191 vehicles in vanilla and the local Workshop cache (2026-12-28).
@@ -61,12 +62,12 @@ local function bodyOf(script)
         body.back, body.front = math.max(body.back, h[3] - z), math.max(body.front, h[3] + z)
         local fx, fy, fz = math.abs(x) + h[1], math.abs(y) + h[2], math.abs(z) + h[3]
         body.reach = math.max(body.reach, math.sqrt(fx * fx + fy * fy + fz * fz))
-        if #body.all == 0 then body.far = fx * fx + fz * fz > 9 end -- the outline comes first
-        body.long = body.long or body.far or math.abs(x - centre:x()) + h[1] > e:x() / 2 + TOUCH
+        body.long = body.long or fx * fx + fz * fz > 9 or math.abs(x - centre:x()) + h[1] > e:x() / 2 + TOUCH
             or math.abs(z - centre:z()) + h[3] > e:z() / 2 + TOUCH
         body.all[#body.all + 1] = { x = x, y = y, z = z, edges = edges, r = r }
     end
     add(centre, halfEdges(e, nil), nil)
+    body.far = body.half ^ 2 + math.max(body.back, body.front) ^ 2 + (e:y() / 2) ^ 2 > 9 -- only the outline is in yet
     local chassis = script:getPhysicsChassisShape()
     if script:useChassisPhysicsCollision() and chassis:x() > 0 then -- 0 x 0 when the script gives none
         add(centre, halfEdges(chassis, nil), nil)
@@ -147,7 +148,8 @@ end
 local function cellSquare(x, y, z) return getCell():getGridSquare(x, y, z) end
 
 -- These parts (bodyOf) of a vehicle in the world as they stand now, seen from above: { x, y, hx, hy (how far it gets
--- along x and y), r } or { x, y, hx, hy, edges = { { x, y } * 3 } }.
+-- along x and y), r } or { x, y, hx, hy, sides = { { x, y, ax, ay (across one of the box's edges, 1 long; the same without
+-- sign), half (how far the box gets that way) } } }. Each TOUCH smaller than it is, so that touching does not count.
 local function standing(vehicle, parts)
     local at, axes = BaseVehicle.allocVector3f(), {}
     vehicle:getWorldPos(0, 0, 0, at)
@@ -163,37 +165,39 @@ local function standing(vehicle, parts)
     local out = {}
     for i, p in ipairs(parts) do
         local x, y = flat(p.x, p.y, p.z)
-        local part = { x = ox + x, y = oy + y, hx = p.r or 0, hy = p.r or 0, r = p.r, edges = {} }
+        local r = (p.r or 0) - TOUCH
+        local part, edges = { x = ox + x, y = oy + y, hx = r, hy = r, r = p.r and r, sides = {} }, {}
         for j, e in ipairs(p.edges or {}) do
             local ex, ey = flat(e[1], e[2], e[3])
-            part.edges[j] = { x = ex, y = ey }
+            edges[j] = { x = ex, y = ey }
             part.hx, part.hy = part.hx + math.abs(ex), part.hy + math.abs(ey)
+        end
+        for _, e in ipairs(edges) do
+            local length = math.sqrt(e.x * e.x + e.y * e.y)
+            if length > 0 then -- an upright edge is a point from above
+                local nx, ny, half = -e.y / length, e.x / length, -TOUCH
+                for _, o in ipairs(edges) do half = half + math.abs(o.x * nx + o.y * ny) end
+                part.sides[#part.sides + 1] = { x = nx, y = ny, ax = math.abs(nx), ay = math.abs(ny), half = half }
+            end
         end
         out[i] = part
     end
     return out
 end
 
--- Whether a box (its edges seen from above) and ground hx, hy wide each way, dx, dy from its middle, lie apart across
--- one of the box's own edges.
-local function apart(edges, dx, dy, hx, hy)
-    local a, b, c = edges[1], edges[2], edges[3]
-    for _, e in ipairs(edges) do
-        local nx, ny = -e.y, e.x
-        if (nx ~= 0 or ny ~= 0) -- an upright edge is a point from above
-            and math.abs(dx * nx + dy * ny) >= hx * math.abs(nx) + hy * math.abs(ny) + math.abs(a.x * nx + a.y * ny)
-                + math.abs(b.x * nx + b.y * ny) + math.abs(c.x * nx + c.y * ny) then
-            return true
-        end
+-- Whether a box (its sides, standing) and ground hx, hy wide each way, dx, dy from its middle, lie apart across one of
+-- the box's own edges.
+local function apart(sides, dx, dy, hx, hy)
+    for _, n in ipairs(sides) do
+        if math.abs(dx * n.x + dy * n.y) >= hx * n.ax + hy * n.ay + n.half then return true end
     end
     return false
 end
 
--- Whether any of these parts (standing) lies over the ground from (x1, y1) to (x2, y2); touching its edge (TOUCH) does not
--- count.
+-- Whether any of these parts (standing) lies over the ground from (x1, y1) to (x2, y2).
 -- Most ground is out of a part's reach along x or y: asked first, as `under` asks for every square around a vehicle.
 local function covers(parts, x1, y1, x2, y2)
-    local mx, my, hx, hy = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2 - TOUCH, (y2 - y1) / 2 - TOUCH
+    local mx, my, hx, hy = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2
     for _, p in ipairs(parts) do
         local dx, dy = p.x - mx, p.y - my
         local gx, gy = math.abs(dx) - hx, math.abs(dy) - hy
@@ -201,7 +205,7 @@ local function covers(parts, x1, y1, x2, y2)
             if p.r then
                 gx, gy = math.max(gx, 0), math.max(gy, 0)
                 if gx * gx + gy * gy < p.r * p.r then return true end
-            elseif not apart(p.edges, dx, dy, hx, hy) then
+            elseif not apart(p.sides, dx, dy, hx, hy) then
                 return true
             end
         end
