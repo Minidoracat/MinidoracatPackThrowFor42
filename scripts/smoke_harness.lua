@@ -8846,7 +8846,7 @@ function cabinCases() -- 全域函式：主程式的 local 已到 200 個上限
     local thrown = Rules.captureWhyNot(packer, base, false, M.TYPES[1])
     local _, res = pcall(M.Pack.pack, packer, base, {}) -- 沒擋下會往下拍快照，假車撐不住：錯誤也算沒擋
     check(other == "OCCUPIED" and own == "OCCUPIED" and thrown == "OCCUPIED", "車廂裡有人：別人、他自己、丟出抓取都是 OCCUPIED")
-    check(type(res) == "table" and res.why == "OCCUPIED" and touched == 0, "伺服器收車（管理員那條也走這裡）：拒絕，車不存也不刪")
+    check(type(res) == "table" and res.ok == false and res.why == "OCCUPIED" and touched == 0, "伺服器收車（管理員那條也走這裡）：拒絕，車不存也不刪")
     check(Rules.vehicleWhyNot(packer, beside) == nil, "旁邊另一台沒人的移動基地：照常可收")
 
     isServer, isClient = function() return false end, function() return true end
