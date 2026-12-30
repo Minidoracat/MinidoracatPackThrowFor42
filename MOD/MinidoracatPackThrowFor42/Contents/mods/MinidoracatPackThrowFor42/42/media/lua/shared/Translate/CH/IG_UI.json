@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "沒有放出動物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丟出收納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "移動基地 ANCHOR 收進膠囊再放出，車頂的配件不會再不見。車廂展開著時不能收，要先收合。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "帶著裝了車的膠囊時，發電機、換燈泡、點營火這類動作只用你自己的東西，不會再被膠囊裡的貨物擋住。"
 }

@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "没有放出动物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丢出收纳",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "移动基地 ANCHOR 收进胶囊再放出，车顶的配件不会再不见。车厢展开着时不能收，要先收起。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "带着装了车的胶囊时，发电机、换灯泡、点营火这类动作只用你自己的东西，不会再被胶囊里的货物挡住。"
 }

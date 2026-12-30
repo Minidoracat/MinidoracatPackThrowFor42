@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空の%1がインベントリに戻りました。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "動物を出せませんでした",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "投げて収納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "移動拠点 ANCHOR をカプセルに入れて出しても、屋根の装備が消えなくなりました。先にキャビンを収納してください。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "発電機、電球の交換、たき火などで、カプセルの積み荷が選ばれなくなり、自分の持ち物だけを使います。"
 }

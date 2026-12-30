@@ -129,5 +129,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "The ANCHOR mobile base no longer loses its roof parts when packed and unpacked. Retract its cabin before packing."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Generators, light bulbs, campfires and more now use only your own items, never the cargo in a capsule you carry."
 }
