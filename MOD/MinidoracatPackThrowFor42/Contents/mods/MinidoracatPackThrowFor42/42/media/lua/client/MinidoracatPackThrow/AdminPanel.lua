@@ -1330,7 +1330,7 @@ function Win:buildSettings(p)
                 row.chips[v] = b
                 need = need + b.width + (v > 1 and 6 or 0)
             end
-            tip = lines[1]
+            tip = string.gsub(lines[1], "<LINE>", "\n") -- a break inside a paragraph: "\n" would shift the chips' lines
             if PAD + Kit.measure(label) + GAP + need <= w - PAD then
                 controlX = w - PAD - need
                 local x = controlX

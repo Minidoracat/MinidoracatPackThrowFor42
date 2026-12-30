@@ -5874,8 +5874,9 @@ end
 infoCases()
 
 print("CargoLock：容器欄不列容器是空的裝車膠囊與帕魯球（貨物在貨物倉的也算空）；容器裡有貨物的膠囊、別的空袋子照列，照版面往前補位")
-ISRepairEngine, ISWashVehicle = {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
+ISRepairEngine, ISWashVehicle, ISFixGenerator, ISCleanBlood, ISCleanGraffiti = {}, {}, {}, {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
 loaded["Vehicles/TimedActions/ISRepairEngine"], loaded["Vehicles/TimedActions/ISWashVehicle"] = true, true
+loaded["TimedActions/ISFixGenerator"], loaded["TimedActions/ISCleanBlood"], loaded["TimedActions/ISCleanGraffiti"] = true, true, true
 local function shellCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { Events = Events, xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, loaded = {} }
@@ -5940,7 +5941,7 @@ local function fuelCases()
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, vmenu = ISVehicleMenu,
         pmenu = ISVehiclePartMenu, utils = VehicleUtils, ic = ItemContainer, cmt = __classmetatables, Events = Events, loaded = {} }
-    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = {}, {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
     for _, k in ipairs(keys) do saved.loaded[k] = loaded[k]; loaded[k] = true end
     local starts = {}
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } },
@@ -6121,7 +6122,7 @@ local function fuelCases()
 
     ISInventoryTransferAction, ISInventoryPaneContextMenu, ISVehicleMenu, ISVehiclePartMenu = saved.xfer, saved.menu, saved.vmenu, saved.pmenu
     VehicleUtils, ItemContainer, __classmetatables, Events = saved.utils, saved.ic, saved.cmt, saved.Events
-    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = nil, nil, nil
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = nil, nil, nil, nil
     for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
 end
 fuelCases()
@@ -6133,17 +6134,20 @@ do -- 主程式的 local 已到 200 個上限
 local function vehicleCases()
     local NAMES = { "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
         "ISVehiclePartMenu", "ISVehicleMechanics", "ISRepairEngine", "ISWashVehicle", "VehicleUtils", "ItemContainer", "Fixing",
-        "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer" }
+        "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer", "ISFixGenerator", "ISCleanBlood",
+        "ISCleanGraffiti", "ISCampingMenu", "ItemTag", "ZomboidGlobals" }
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved, savedLoaded, starts = {}, {}, {}
     for _, n in ipairs(NAMES) do saved[n] = _G[n] end
     for _, k in ipairs(keys) do savedLoaded[k] = loaded[k]; loaded[k] = true end
-    local preFill
+    local preFill, fillMenu
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end },
-        OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end } },
+        OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end },
+        OnFillWorldObjectContextMenu = { Add = function(fn) fillMenu = fn end } },
         { __index = function() return { Add = function() end } end })
     function instanceof(o, cls)
         if cls == "DrainableComboItem" then return o.uses ~= nil end
+        if cls == "IsoWindowFrame" then return o.frame == true end
         return saved.instanceof(o, cls)
     end
 
@@ -6181,6 +6185,11 @@ local function vehicleCases()
         getAllTypeEvalRecurse = function(inv, what, pred, list) return into(list, walk(inv, is(what, pred), {})) end,
         getSomeTypeRecurse = function(inv, what, n) return into(nil, some(walk(inv, is(what), {}), n)) end,
         getSomeTypeEvalRecurse = function(inv, what, pred, n) return into(nil, some(walk(inv, is(what, pred), {}), n)) end,
+        getAllTagEvalRecurse = function(inv, tag, pred, list) return into(list, walk(inv, tagged(tag, pred), {})) end,
+        containsTagEvalRecurse = function(inv, tag, pred) return #walk(inv, tagged(tag, pred), {}) > 0 end,
+        containsTagEval = function(inv, tag, pred) return #walk(inv, tagged(tag, pred), {}) > 0 end, -- 名字沒寫，也進袋子（:1206、1567）
+        containsTypeRecurse = function(inv, what) return #walk(inv, is(what, function(x) return not x.broken end), {}) > 0 end,
+        getCountTypeEvalRecurse = function(inv, what, pred) return #walk(inv, is(what, pred), {}) end,
         getBestTypeEvalRecurse = function(inv, what, compare)
             local best
             for _, x in ipairs(walk(inv, is(what), {})) do if not best or compare(x, best) > 0 then best = x end end
@@ -6335,6 +6344,7 @@ local function vehicleCases()
     }
     local p = newPlayer("mechanic")
     ISVehiclePartMenu.player = p
+    local world = {} -- 世界右鍵選單的工作（issue #16），在下面的 worldVanilla 填
     p.inv.getFirstTypeRecurse = nil -- 假容器自己的方法會蓋住被測的那份
     setmetatable(p.inv, { __index = methods })
     VehicleUtils = { getContainers = function(n)
@@ -6356,11 +6366,108 @@ local function vehicleCases()
     end
 
     getSpecificPlayer = function() return p end
-    Fluid = { Petrol = "Petrol" }
+    Fluid = { Petrol = "Petrol", Bleach = "Bleach" }
+    ItemTag = { CAR_BATTERY = "carBattery", SCREWDRIVER = "screwdriver", PIPE_WRENCH = "pipeWrench", START_FIRE = "startFire",
+        HAMMER = "hammer", CLEAN_STAINS = "mop" }
+    ZomboidGlobals = { CleanBloodBleachAmount = 0.24999, CleanGraffitiPetrolAmount = 1.24999 }
+    local function fluidOver(kind, litres)
+        return function(x)
+            local f = x:getFluidContainer()
+            return f ~= nil and f:contains(kind) and f:getAmount() >= litres
+        end
+    end
+    local bleach, stainPetrol = fluidOver("Bleach", ZomboidGlobals.CleanBloodBleachAmount), fluidOver("Petrol", ZomboidGlobals.CleanGraffitiPetrolAmount)
+    local function worldVanilla() -- 原版函式，只留找東西、用東西那幾行
+        local W = ISWorldObjectContextMenu
+        local function charge(x) return x.charge ~= nil and x.charge < 1 end
+        local inv = p.inv
+        local function list(key, l) for i = 0, l:size() - 1 do world[key .. (i + 1)] = l:get(i) end end
+        function W.handleCarBatteryCharger() -- ISWorldObjectContextMenu.lua:472-475
+            local l = inv:getAllTypeEvalRecurse("Base.CarBattery1", charge)
+            inv:getAllTypeEvalRecurse("Base.CarBattery2", charge, l)
+            inv:getAllTypeEvalRecurse("Base.CarBattery3", charge, l)
+            inv:getAllTagEvalRecurse(ItemTag.CAR_BATTERY, charge, l)
+            list("charge", l)
+        end
+        function W.onAddFuelGenerator() list("genfuel", inv:getAllEvalRecurse(fluidOver("Petrol", 0.001))) end -- :571-578
+        function W.onFixGenerator() world.genfix = inv:getFirstTypeRecurse("ElectronicsScrap") end -- :557
+        function W.doLightSwitchOption() -- :1250、1267-1270、1299
+            world.modify = inv:containsTagEvalRecurse(ItemTag.SCREWDRIVER, notBroken) and inv:containsTypeRecurse("ElectronicsScrap") or nil
+            world.addBattery = inv:containsTypeRecurse("Battery") or nil
+            list("battery", inv:getAllTypeEvalRecurse("Battery", function(x) return x.uses > 0 end))
+            list("bulb", inv:getAllEvalRecurse(function(x) return x.type:find("LightBulb", 1, true) ~= nil end))
+        end
+        function W.onLightModify() -- :1374-1375
+            world.driver, world.scrap = inv:getFirstTagEvalRecurse(ItemTag.SCREWDRIVER, notBroken), inv:getFirstTypeRecurse("ElectronicsScrap")
+        end
+        function W.onPlumbItem() -- :1532
+            world.wrench = inv:getFirstTypeEvalRecurse("PipeWrench", notBroken) or inv:getFirstTagEvalRecurse(ItemTag.PIPE_WRENCH, notBroken)
+            assert(world.wrench, "vanilla equips nil")
+        end
+        function W.onBurnCorpse() -- :1642-1645
+            world.fire = inv:getFirstTagRecurse(ItemTag.START_FIRE) or inv:getFirstTypeRecurse("Lighter") or inv:getFirstTypeRecurse("Matches")
+            world.petrol = W.equip(p, fluidOver("Petrol", 0.099))
+        end
+        function W.onAddSheet() world.sheet = inv:getFirstTypeRecurse("Sheet") end -- :2077
+        function W.onAddSheetRope(_, window, _, sheetRope) -- :2193-2212
+            local n = window:countAddSheetRope()
+            local first, second = "Rope", "SheetRope"
+            if sheetRope then first, second = second, first end
+            local l = inv:getSomeTypeRecurse(first, n)
+            if l:size() < n then l = inv:getSomeTypeRecurse(second, n) end
+            if l:size() < n then return end
+            if not window:getSprite():getProperties():has("TieSheetRope") then
+                world.hammer, world.nail = inv:getFirstTagEvalRecurse(ItemTag.HAMMER, notBroken), inv:getFirstTypeRecurse("Nails")
+                if not world.hammer or not world.nail then return end
+            end
+            list("rope", l)
+        end
+        function W.canCleanBlood(pl, square) -- :2304-2308
+            return square ~= nil and pl:getInventory():containsEvalRecurse(bleach) and pl:getInventory():containsTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.doCleanBlood() -- :2326、2333
+            world.bleach, world.mop = inv:getFirstEvalRecurse(bleach), inv:getFirstTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.canCleanGraffiti(pl, square) -- :2348-2355：不看油量
+            return square ~= nil and pl:getInventory():containsEvalRecurse(fluidOver("Petrol", 0.001))
+                and pl:getInventory():containsTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.doCleanGraffiti() -- :2374、2383
+            world.solvent = inv:getFirstEvalRecurse(fluidOver("Petrol", 0.001))
+            world.wallMop = inv:getFirstTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.addToolTip() return {} end
+        ISCampingMenu = { -- ISCampingMenu.lua:509-526、585-601；getContainers 已濾掉膠囊，主背包還會往下找
+            onAddFuel = function() world.fuel = inv:getFirstTypeEvalRecurse("Base.Book", notBroken) end,
+            onLightFromLiterature = function() world.tinder = inv:getFirstTypeEvalRecurse("Base.Book", notBroken) end,
+        }
+    end
+    worldVanilla()
+    local queued -- 修理發電機：做完接著修的那一份
+    ISFixGenerator = { -- ISFixGenerator.lua:6-10、36-49、62-77；扣料只看主背包，拿到的不在那裡就等於沒扣
+        isValid = function(self) return self.cond < 100 and self.chr:getInventory():containsTypeRecurse("ElectronicsScrap") end,
+        continueFixing = function(self) queued = self.chr:getInventory():getFirstTypeRecurse("ElectronicsScrap") end,
+        complete = function(self)
+            local scrap = self.chr:getInventory():getFirstTypeRecurse("ElectronicsScrap")
+            if not scrap then return false end
+            self.chr:getInventory():Remove(scrap)
+            self.cond, self.used = self.cond + 4, scrap
+            if self.sp then ISFixGenerator.continueFixing(self) end
+            return true
+        end,
+    }
+    ISCleanBlood = { isValid = function(self) -- ISCleanBlood.lua:17-19
+        local inv = self.chr:getInventory()
+        return inv:containsEvalRecurse(bleach) and inv:containsTagEval(ItemTag.CLEAN_STAINS, notBroken)
+    end }
+    ISCleanGraffiti = { isValid = function(self) -- ISCleanGraffiti.lua:13-15
+        local inv = self.chr:getInventory()
+        return inv:containsEvalRecurse(stainPetrol) and inv:containsTagEval(ItemTag.CLEAN_STAINS, notBroken)
+    end }
     -- 專用伺服器不執行 client 檔，server 檔（VehicleUtils）比 shared 晚載入：載入 shared 檔與下面兩項檢查時，這些表都不存在
     local later = { M = M.CargoLock }
     for _, n in ipairs({ "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
-        "ISVehiclePartMenu", "ISVehicleMechanics", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
+        "ISVehiclePartMenu", "ISVehicleMechanics", "ISCampingMenu", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
     M.CargoLock, M.hideCargo = nil, nil
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
 
@@ -6370,9 +6477,9 @@ local function vehicleCases()
         function it:getCurrentUses() return self.uses end
         function it:isBroken() return self.broken == true end
         function it:getFluidContainer()
-            local litres = self.litres
+            local litres, kind = self.litres or self.bleach, self.bleach and "Bleach" or "Petrol"
             if not litres then return nil end
-            return { isEmpty = function() return litres == 0 end, contains = function(_, f) return f == "Petrol" and litres > 0 end,
+            return { isEmpty = function() return litres == 0 end, contains = function(_, f) return f == kind and litres > 0 end,
                 getAmount = function() return litres end, getCapacity = function() return 10 end }
         end
         return it
@@ -6387,7 +6494,7 @@ local function vehicleCases()
     local capsule, inner = instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
     p.inv:AddItem(capsule)
     put(capsule.inv, kit(20, 5, 1))
-    put(capsule.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.EngineParts"), inner })
+    put(capsule.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.EngineParts"), item("Base.ElectronicsScrap"), inner })
     put(inner.inv, { item("Base.EngineParts"), item("Base.TirePump") })
     local function cargo() -- 貨物有沒有少：件數、噴燈次數、水、油
         local n, uses, water, litres = 0, 0, 0, 0
@@ -6397,8 +6504,14 @@ local function vehicleCases()
         return n .. "/" .. uses .. "/" .. water .. "/" .. litres
     end
     local before = cargo()
-    local engine, wash = { chr = p, cond = 40 }, { chr = p }
+    local engine, wash, generator = { chr = p, cond = 40 }, { chr = p }, { chr = p, cond = 50 }
 
+    check(ISFixGenerator.complete(generator) == false and generator.cond == 50 and cargo() == before,
+        "只載入 shared 檔、廢料只在膠囊裡：修發電機做不成、狀況不變，貨物沒少")
+    local scrap = item("Base.ElectronicsScrap")
+    p.inv:AddItem(scrap)
+    check(ISFixGenerator.complete(generator) == true and generator.cond == 54 and generator.used == scrap and scrap.container == nil
+        and cargo() == before, "只載入 shared 檔、自己也有廢料：修發電機用掉自己的，貨物沒少")
     local worked = ISRepairEngine.complete(engine)
     ISWashVehicle.useWater(wash, 4)
     check(worked == true and engine.cond == 40 and ISWashVehicle.getWaterAmountForPlayer(p) == 0 and cargo() == before,
@@ -6518,7 +6631,216 @@ local function vehicleCases()
     ISRepairEngine.complete(engine)
     check(engine.cond == 49 and cargo() == before, "膠囊放在書包裡：修引擎只用自己的 3 個")
 
+    print("CargoLock：電瓶充電器、發電機、燈、接水、燒屍、營火、床單與繩梯、清潔都不選也不用掉膠囊貨物（issue #16），一般背包照找")
+    local function worldCases()
+        for i = #p.inv.list, 1, -1 do p.inv:Remove(p.inv.list[i]) end
+        local function goods()
+            return { item("Base.CarBattery1", { charge = 0.5 }), item("Base.CarBattery2", { charge = 0.5 }), item("Mod.Cell", { charge = 0.5, tag = "carBattery" }),
+                item("Base.PetrolCan", { litres = 2 }), item("Base.ElectronicsScrap"), item("Base.LightBulbRed"), item("Base.Battery", { uses = 3 }),
+                item("Base.Screwdriver", { tag = "screwdriver" }), item("Base.PipeWrench", { tag = "pipeWrench" }), item("Mod.Flint", { tag = "startFire" }),
+                item("Base.Sheet"), item("Base.SheetRope"), item("Base.SheetRope"), item("Base.Hammer", { tag = "hammer" }), item("Base.Nails"),
+                item("Base.Bleach", { bleach = 1 }), item("Base.Mop", { tag = "mop" }), item("Base.Book"), item("Base.Rope"), item("Base.Rope") }
+        end
+        -- 膠囊放在自己的書包前面的另一個袋子裡，貨物有一半在貨物裡的袋子：引擎先找到的是貨物
+        local satchel, mine, box, inside = newItem("Base.Bag_Schoolbag", true), newItem("Base.Bag_Schoolbag", true),
+            instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
+        satchel.inv:AddItem(box)
+        box.inv:AddItem(inside)
+        for i, x in ipairs(goods()) do (i % 2 == 0 and inside or box).inv:AddItem(x) end
+        box.inv:AddItem(item("Base.Lighter"))
+        local total = #walk(box.inv, yes, {})
+        local function wall(tie, frame)
+            return { frame = frame, countAddSheetRope = function() return 2 end, getSprite = function() return { getProperties = function()
+                return { has = function(_, k) return tie == true and k == "TieSheetRope" end } end } end }
+        end
+        -- 引擎自己判斷要不要列（ISWorldObjectContextMenuLogic.java，行號見 CargoLock.lua）：故意不經過被換掉的搜尋
+        local function engineMenu(window)
+            local W, sub = ISWorldObjectContextMenu, { options = {} }
+            local top, by = { options = { { name = "Mod", subOption = 0 }, { name = "Window", subOption = 7 } }, -- 別的 MOD 沒登記的子選單查不到
+                getSubMenu = function(_, n) return n == 7 and sub or nil end }, {}
+            local function has(pred) return #walk(p.inv, pred, {}) > 0 end
+            local function add(menu, fn, ...)
+                local a, b, c = ...
+                local o = { param1 = W[fn], param2 = "objects", param3 = a, param4 = b, param5 = c }
+                menu.options[#menu.options + 1] = o
+                by[fn] = o
+                return o
+            end
+            local burn = has(function(x) return x.litres ~= nil and x.litres > 0.5 end)
+            if burn and (has(tagged("startFire")) or has(is("Lighter", notBroken)) or has(is("Matches", notBroken))) then add(top, "onBurnCorpse", 0, "corpse") end
+            if not has(is("PipeWrench", notBroken)) and not has(tagged("pipeWrench", notBroken)) then
+                add(top, "onPlumbItem", 0, "sink").notAvailable = true
+            else add(top, "onPlumbItem", 0, "sink") end
+            local fix = add(sub, "onFixGenerator", "generator", 0)
+            if not has(is("ElectronicsScrap", notBroken)) then fix.notAvailable, fix.toolTip = true, "vanilla" end
+            if has(is("Sheet", notBroken)) then add(sub, "onAddSheet", window, 0) end
+            local sheets, ropes = #walk(p.inv, is("SheetRope"), {}) >= 2, #walk(p.inv, is("Rope"), {}) >= 2
+            if window.frame then
+                if has(is("Nails", notBroken)) and (sheets or ropes) then add(sub, "onAddSheetRope", window, 0, sheets).name = sheets and "sheet ropes" or "ropes" end
+            elseif window:getSprite():getProperties():has("TieSheetRope") or has(is("Nails", notBroken)) and has(tagged("hammer", notBroken)) then
+                if sheets then by.sheets = add(sub, "onAddSheetRope", window, 0, true) end
+                if ropes then by.ropes = add(sub, "onAddSheetRope", window, 0, false) end
+            end
+            fillMenu(0, top, "objects", false)
+            return by
+        end
+        local function on(option) return option ~= nil and not option.notAvailable end
+        local FULL = "addBattery battery1 bleach bulb1 charge1 charge2 charge3 driver fire fuel genfix genfuel1 hammer modify mop nail petrol rope1 rope2 scrap sheet solvent tinder wallMop wrench"
+        -- 每個工作都做一次：挑到、列出的名字；挑到貨物的寫 !名字
+        local function jobs()
+            local W = ISWorldObjectContextMenu
+            for k in pairs(world) do world[k] = nil end
+            for _, fn in ipairs({ "handleCarBatteryCharger", "onAddFuelGenerator", "onFixGenerator", "doLightSwitchOption", "onLightModify",
+                "onPlumbItem", "onBurnCorpse", "onAddSheet", "doCleanBlood", "doCleanGraffiti" }) do W[fn]() end
+            W.onAddSheetRope(nil, wall(), 0, true)
+            ISCampingMenu.onAddFuel()
+            ISCampingMenu.onLightFromLiterature()
+            local out = {}
+            for k, x in pairs(world) do out[#out + 1] = (type(x) == "table" and M.inCapsule(x) and "!" or "") .. k end
+            table.sort(out)
+            return table.concat(out, " ")
+        end
+        local function menu()
+            local by = engineMenu(wall())
+            local W, out = ISWorldObjectContextMenu, {}
+            W.fetchVars = { haveBlood = "square", haveGraffiti = "square" } -- 引擎連貨物一起找，所以兩個都記下了
+            preFill(0)
+            for _, k in ipairs({ "onBurnCorpse", "onPlumbItem", "onFixGenerator", "onAddSheet", "sheets", "ropes" }) do
+                if on(by[k]) then out[#out + 1] = k end
+            end
+            if W.fetchVars.haveBlood then out[#out + 1] = "blood" end
+            if W.fetchVars.haveGraffiti then out[#out + 1] = "graffiti" end
+            return table.concat(out, " "), by
+        end
+        local clean = { chr = p }
+        local ALL = "onBurnCorpse onPlumbItem onFixGenerator onAddSheet sheets ropes blood graffiti"
+
+        p.inv:AddItem(satchel)
+        local seen, listed, by = jobs(), menu()
+        check(seen == "" and listed == "" and by.onBurnCorpse.toolTip.description == getText("IGUI_MinidoracatPackThrow_CargoLocked")
+            and by.onFixGenerator.toolTip.description == by.onBurnCorpse.toolTip.description,
+            "東西只在膠囊裡：一樣都不選（" .. seen .. "），引擎自己列的選項變灰並寫原因（" .. listed .. "）")
+        local gen = { chr = p, cond = 50, sp = true }
+        queued = nil
+        check(ISFixGenerator.isValid(gen) == false and ISFixGenerator.complete(gen) == false and gen.cond == 50 and queued == nil
+            and not ISCleanBlood.isValid(clean) and not ISCleanGraffiti.isValid(clean),
+            "東西只在膠囊裡：修發電機不加狀況、也不接著修；清血跡、清塗鴉的動作不成立")
+        ISFixGenerator.continueFixing(gen) -- 多人的客戶端：perform 直接找下一份
+        check(queued == nil, "東西只在膠囊裡：多人接著修也不排膠囊裡的廢料")
+
+        for _, where in ipairs({ "主背包", "一般書包", "一般書包，沒帶膠囊" }) do
+            p.inv:AddItem(mine)
+            local home = where == "主背包" and p.inv or mine.inv
+            local own = put(home, goods())
+            if where == "一般書包，沒帶膠囊" then p.inv:Remove(satchel) end
+            seen, listed = jobs(), menu()
+            check(seen == FULL and listed == ALL, "自己的在" .. where .. "：每個工作挑到的、列出的都是自己的（" .. seen .. "；" .. listed .. "）")
+            check(ISCleanBlood.isValid(clean) and ISCleanGraffiti.isValid(clean), "自己的在" .. where .. "：清血跡、清塗鴉做得下去")
+            for _, x in ipairs(own) do x.container:Remove(x) end
+            p.inv:Remove(mine)
+        end
+        listed, by = menu()
+        check(by.onFixGenerator.toolTip == "vanilla" and by.onBurnCorpse == nil and by.onAddSheet == nil, "身上什麼都沒有：原版自己的灰字與不列照舊")
+
+        -- 修發電機：廢料先搬到主背包再用；做完找下一份，也只找自己的
+        p.inv:AddItem(satchel)
+        p.inv:AddItem(mine)
+        local first, second = item("Base.ElectronicsScrap"), item("Base.ElectronicsScrap")
+        p.inv:AddItem(first)
+        mine.inv:AddItem(second)
+        ISFixGenerator.complete(gen)
+        local next1 = queued
+        second.container:Remove(second)
+        p.inv:AddItem(second)
+        ISFixGenerator.complete(gen)
+        check(gen.cond == 58 and next1 == second and gen.used == second and queued == nil and second.container == nil and #walk(box.inv, yes, {}) == total,
+            "修發電機：用掉自己的 2 份、接著修只排自己的，膠囊裡的沒少（狀況 " .. gen.cond .. "）")
+
+        -- 門檻：燒屍的汽油要超過 0.5 公升、清塗鴉要 1.25 公升，自己的不夠就不拿貨物湊
+        local own = item("Base.PetrolCan", { litres = 0.5 })
+        put(mine.inv, { own, item("Base.Matches"), item("Base.Mop", { tag = "mop" }) })
+        local half = menu()
+        own.litres = 0.6
+        local more = menu()
+        own.litres = 1.25
+        local enough = menu()
+        check(half == "" and more == "onBurnCorpse" and enough == "onBurnCorpse graffiti",
+            "自己的汽油 0.5／0.6／1.25 公升：燒屍要超過 0.5、清塗鴉要 1.25（" .. half .. "｜" .. more .. "｜" .. enough .. "）")
+        for i = #mine.inv.list, 1, -1 do mine.inv:Remove(mine.inv.list[i]) end
+
+        -- 沒有點火標籤的打火機（引擎的型別備援，這條才看壞沒壞；原版的打火機有標籤）：自己的壞了、膠囊裡有好的就不能燒
+        local lighter = item("Base.Lighter", { broken = true })
+        put(mine.inv, { item("Base.PetrolCan", { litres = 2 }), lighter })
+        local broke = menu()
+        lighter.broken = false
+        check(broke == "" and menu() == "onBurnCorpse", "燒屍：沒有點火標籤的打火機壞了就變灰，好的才能用")
+        for i = #mine.inv.list, 1, -1 do mine.inv:Remove(mine.inv.list[i]) end
+
+        -- 要兩樣東西的工作：自己只有其中一樣、另一樣在膠囊裡，也做不了
+        local crossed = {}
+        for _, x in ipairs({ item("Base.Mop", { tag = "mop" }), item("Base.Bleach", { bleach = 1 }), item("Base.PetrolCan", { litres = 2 }),
+            item("Base.ElectronicsScrap"), item("Base.Screwdriver", { tag = "screwdriver" }) }) do
+            local W = ISWorldObjectContextMenu
+            mine.inv:AddItem(x)
+            world.modify = nil
+            W.doLightSwitchOption()
+            if ISCleanBlood.isValid(clean) or ISCleanGraffiti.isValid(clean) or W.canCleanBlood(p, "square") or W.canCleanGraffiti(p, "square")
+                or world.modify then crossed[#crossed + 1] = x.type end
+            mine.inv:Remove(x)
+        end
+        check(#crossed == 0, "清血跡、清塗鴉、改裝檯燈：自己只有一樣、另一樣在膠囊裡，不能做（" .. table.concat(crossed, ",") .. "）")
+
+        -- 扳手：壞的不算；自己只有別的 MOD 的（標籤）扳手也算，而且就用那支
+        local bad = item("Base.PipeWrench", { broken = true, tag = "pipeWrench" })
+        mine.inv:AddItem(bad)
+        local withBad = on(engineMenu(wall()).onPlumbItem)
+        local tag = item("Mod.Wrench", { tag = "pipeWrench" })
+        mine.inv:AddItem(tag)
+        ISWorldObjectContextMenu.onPlumbItem()
+        check(not withBad and on(engineMenu(wall()).onPlumbItem) and world.wrench == tag, "接水：自己的扳手壞了就變灰，自己只有標籤扳手時用那支")
+        mine.inv:Remove(bad)
+        mine.inv:Remove(tag)
+        world.wrench = nil
+        check(pcall(ISWorldObjectContextMenu.onPlumbItem, "objects", 0, "sink") and world.wrench == nil,
+            "接水：點下去時自己的扳手已經不在身上，什麼都不做（原版會拿著空值往下做、引擎報錯）")
+
+        -- 繩梯：需要 2 條，自己的不夠不湊；兩種繩子分開看；窗框只有一項，自己的普通繩夠就能做；鎚子、釘子要自己的
+        local ropes = put(mine.inv, { item("Base.SheetRope"), item("Base.Rope"), item("Base.Nails"), item("Base.Hammer", { tag = "hammer" }) })
+        local mixed = engineMenu(wall())
+        local extra = item("Base.Rope")
+        local mixedFrame = engineMenu(wall(false, true)).onAddSheetRope
+        mine.inv:AddItem(extra)
+        local two, frame = engineMenu(wall()), engineMenu(wall(false, true)).onAddSheetRope
+        local sheet2 = item("Base.SheetRope")
+        mine.inv:AddItem(sheet2)
+        local both = engineMenu(wall(false, true)).onAddSheetRope
+        mine.inv:Remove(sheet2)
+        world.rope1, world.rope2 = nil, nil
+        ISWorldObjectContextMenu.onAddSheetRope(nil, frame.param3, 0, frame.param5)
+        check(not on(mixed.sheets) and not on(mixed.ropes) and not on(two.sheets) and on(two.ropes) and on(frame)
+            and world.rope1 == ropes[2] and world.rope2 == extra, "繩梯：床單繩與普通繩各 1 條不夠；普通繩 2 條只亮普通繩那項，窗框那一項照樣能用普通繩")
+        check(frame.param5 == false and frame.name == getText("ContextMenu_Add_escape_rope") and on(both) and both.param5 and both.name == "sheet ropes"
+            and not on(mixedFrame) and mixedFrame.param5 and mixedFrame.name == "sheet ropes",
+            "窗框那一項寫的是真的會用掉的繩子：自己只有普通繩夠就改成普通繩，床單繩夠或兩種都不夠就不改")
+        mine.inv:Remove(ropes[4])
+        local noHammer, tied = engineMenu(wall()), engineMenu(wall(true))
+        local bareFrame = on(engineMenu(wall(false, true)).onAddSheetRope)
+        mine.inv:AddItem(ropes[4])
+        mine.inv:Remove(ropes[3])
+        local noNails = engineMenu(wall())
+        check(not on(noHammer.ropes) and not bareFrame and on(tied.ropes) and not on(noNails.ropes),
+            "繩梯：鎚子或釘子只在膠囊裡就變灰（窗框也一樣），能直接綁的不用工具")
+        mine.inv:AddItem(ropes[3])
+        mine.inv:Remove(ropes[4])
+        p.inv:Remove(satchel)
+        check(on(engineMenu(wall(false, true)).onAddSheetRope), "窗框：身上完全沒有鎚子、也沒帶膠囊，原版照樣列，這裡不改")
+        check(pcall(fillMenu, 0, nil, "objects", true), "手把的試探呼叫（test）不碰選單")
+        p.inv:Remove(mine)
+    end
+    worldCases()
+
     local real = ISVehicleMenu.FillMenuOutsideVehicle
+    p.inv:AddItem(capsule)
     p.getInventory = function() error("vanilla broke") end
     local ok, err = pcall(real, p)
     local okWash = pcall(ISWashVehicle.useWater, wash, 1)
@@ -7720,6 +8042,35 @@ do (function()
     callback(true)
     callback(true)
     check(sent == 1, "本人確認當前紀錄後只補一次")
+
+    -- 段落裡的斷行寫成 <LINE>（原版說明框認得）；面板自己畫第 1 段，要換成真的換行，三顆 chip 的說明不能錯位
+    local function widget(o) return setmetatable(o or {}, { __index = function() return function() end end }) end
+    local control = { new = function(o) o.width = 40; return widget(o) end }
+    kit.UI.Checkbox, kit.UI.Slider, kit.UI.Button = control, control, control
+    kit.measure, kit.flow = function() return 40 end, function() return 1 end
+    kit.wrap, kit.fit = function(s) return { s } end, function(s) return s end
+    local text = { PackPermission_tooltip = "一。<LINE>二。<LINE>三。\n甲說明\n乙說明\n丙說明" }
+    env.getText = function(k) return text[k:gsub("^Sandbox_MinidoracatPackThrow_", "")] or k end
+    local panel2 = assert(loadfile(MEDIA .. "/client/MinidoracatPackThrow/AdminPanel.lua", "t", env))()
+    local function upvalue(fn, name, value)
+        for i = 1, math.huge do
+            local n, v = debug.getupvalue(fn, i)
+            if n == nil then error("no upvalue " .. name) end
+            if n == name then
+                if value then debug.setupvalue(fn, i, value) end
+                return v
+            end
+        end
+    end
+    local build = upvalue(panel2.open, "Win").buildSettings
+    upvalue(build, "newConfig", function() return { scroll = widget(), body = widget(), w = 600 } end)
+    local built = {}
+    build(built, widget())
+    local row
+    for _, r in ipairs(built.cfgRows) do if r.field.key == "PackPermission" then row = r end end
+    check(table.concat(row.desc, "|") == "一。|二。|三。" and row.chips[1].tooltip == "甲說明" and row.chips[2].tooltip == "乙說明"
+        and row.chips[3].tooltip == "丙說明",
+        "「誰能收車」第 1 段裡的 <LINE> 在管理面板換成真的換行，三顆 chip 的說明各就各位（" .. table.concat(row.desc, "|") .. "）")
 end)() end
 
 print("Join：帶 63 顆裝車膠囊（53 桶、每桶 19 筆）的玩家，開服後第一次連入不能卡住一個 tick")
