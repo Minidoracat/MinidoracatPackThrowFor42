@@ -49,19 +49,16 @@ end
 
 -- SAFEHOUSE when a square of box (floor z) lies in a safehouse this player may not touch, else nil: the vanilla rule
 -- SafeHouse.isSafehouseAllowInteract (no safehouse there, the owner or a member, Capability.CanGoInsideSafehouses, or
--- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` only the squares under its
--- outline count, not a nose reaching out of it (vehicle:isIntersectingSquare over Footprint.bodyBox): a square's
--- getVehicleContainer() names only the first vehicle over it (IsoGridSquare.java:9837-9845), so a neighbour sharing the
--- edge squares hid the target's. Packing (menu or capture) asks for the vehicle's outline or the animal's square;
--- releasing (throw, press, admin restore) for the landing ground (Footprint.clear's box: the whole body).
+-- at war: SafeHouse.java:245-260; works on both sides, SP has no safehouses). With `vehicle` (box nil) the squares under
+-- its whole body (Footprint.under), not getVehicleContainer(): that names only the first vehicle over a square
+-- (IsoGridSquare.java:9837-9845), so a neighbour sharing the edge squares hid the target's. Packing (menu or capture)
+-- asks for the vehicle or the animal's square; releasing (throw, press, admin restore) for the landing ground
+-- (Footprint.clear's box: the whole body and a little room).
 function Rules.safehouseWhyNot(player, box, z, vehicle)
     local list = SafeHouse and SafeHouse.getSafehouseList()
     if not (list and list:size() > 0) then return nil end
-    for _, sq in ipairs(M.Footprint.squares(box, z)) do
-        if (not vehicle or vehicle:isIntersectingSquare(sq:getX(), sq:getY(), sq:getZ()))
-            and not SafeHouse.isSafehouseAllowInteract(sq, player) then
-            return "SAFEHOUSE"
-        end
+    for _, sq in ipairs(vehicle and M.Footprint.under(vehicle, z) or M.Footprint.squares(box, z)) do
+        if not SafeHouse.isSafehouseAllowInteract(sq, player) then return "SAFEHOUSE" end
     end
     return nil
 end
@@ -120,7 +117,7 @@ function Rules.vehicleWhyNot(player, vehicle, range)
             end
         end
     end
-    return Rules.safehouseWhyNot(player, M.Footprint.bodyBox(vehicle), z, vehicle)
+    return Rules.safehouseWhyNot(player, nil, z, vehicle)
 end
 
 -- Another Vehicle Claim System (AVCS, optional; issue #1): a vehicle claimed there also needs AVCS's own yes,

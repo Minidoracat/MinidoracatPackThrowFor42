@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "the capsule is in someone else's safehouse",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "leave room to stand beside the capsule, outside the vehicle outline",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "the spot is in someone else's safehouse",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "the vehicle's body reaches into someone else's safehouse; move it out first",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "no animal or vehicle there",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capture: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Success chance: %1%%",

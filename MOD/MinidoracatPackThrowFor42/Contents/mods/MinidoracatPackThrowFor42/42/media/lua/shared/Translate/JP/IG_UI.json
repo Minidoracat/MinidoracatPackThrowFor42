@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "カプセルが他人のセーフハウス内にあります",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "カプセルのそばで、車両の枠の外に立てる場所を確保してください",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "その場所は他人のセーフハウスの中です",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "車体が他人のセーフハウスにかかっています。先に車両を動かしてください",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "そこに動物も車両もいません",
     "IGUI_MinidoracatPackThrow_CaptureFits": "捕獲：%1",
     "IGUI_MinidoracatPackThrow_WildChance": "成功率：%1%%",

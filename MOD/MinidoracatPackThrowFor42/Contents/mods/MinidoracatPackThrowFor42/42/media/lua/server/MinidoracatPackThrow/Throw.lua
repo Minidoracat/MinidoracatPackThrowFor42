@@ -60,9 +60,11 @@ function Throw.safehouse(player, snap, x, y, z, dir)
         box = select(2, Footprint.animalClear(x, y, z))
     else
         local sc = getScriptManager():getVehicle(snap.script)
-        box = sc and select(2, Footprint.clear(sc, x, y, z, dir, nil))
+        if not sc then return nil end
+        local half, back, front = Footprint.size(sc)
+        box = Footprint.box(x, y, dir, half, back, front)
     end
-    return box and Rules.safehouseWhyNot(player, box, z) or nil
+    return Rules.safehouseWhyNot(player, box, z)
 end
 
 -- An empty capsule thrown at an animal or a vehicle (spec B) lands: p.cap names the target (Footprint.find). It must
@@ -184,19 +186,18 @@ function Throw.schedule(p, at)
     Throw.pending[#Throw.pending + 1] = p
 end
 
+-- One a tick: a vehicle made in this tick is not among the cell's vehicles yet (BaseVehicle.java:896-913), so the next
+-- landing's check would not know the whole of it.
 Events.OnTick.Add(function()
     if #Throw.pending == 0 then return end
-    local now, due = getTimestampMs(), nil
-    for i = #Throw.pending, 1, -1 do
-        if Throw.pending[i].at <= now then
-            due = due or {}
-            table.insert(due, 1, table.remove(Throw.pending, i))
+    local now = getTimestampMs()
+    for i, p in ipairs(Throw.pending) do
+        if p.at <= now then
+            table.remove(Throw.pending, i)
+            local ok, err = pcall(Throw.land, p)
+            if not ok then M.log("land failed capsule=" .. tostring(p.capsuleId) .. ": " .. tostring(err)) end
+            return
         end
-    end
-    if not due then return end
-    for _, p in ipairs(due) do
-        local ok, err = pcall(Throw.land, p)
-        if not ok then M.log("land failed capsule=" .. tostring(p.capsuleId) .. ": " .. tostring(err)) end
     end
 end)
 

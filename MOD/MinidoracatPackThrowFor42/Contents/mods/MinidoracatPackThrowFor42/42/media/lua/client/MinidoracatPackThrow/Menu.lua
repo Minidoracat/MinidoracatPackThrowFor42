@@ -55,7 +55,7 @@ function Menu.packTooltip(player, vehicle, t, single)
     local text = Notify.row(may, permText) .. Notify.row(idle, tr(idle and "Idle" or "IdleNo"))
     local capsule, row = capsuleRow(t, single)
     text = text .. row
-    if other then text = text .. Notify.row(false, Notify.reason(other)) end
+    if other then text = text .. Notify.row(false, Notify.reason(other, false, true)) end
     text = text .. " <RGB:1,1,1> <LINE> " .. tr("PackInfo", Rules.cargoCount(vehicle), Rules.PACK_SECONDS)
     return may and idle and capsule and other == nil, text, may, permText
 end

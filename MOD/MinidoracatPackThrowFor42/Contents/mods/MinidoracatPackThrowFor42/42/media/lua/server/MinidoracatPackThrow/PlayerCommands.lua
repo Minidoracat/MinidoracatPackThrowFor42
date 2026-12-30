@@ -258,7 +258,8 @@ function Play.throw(action)
         -- the release may already have shown it flying (the target or the spot changed in between): end that flight,
         -- the capsule stayed in the inventory
         if action.flightAt then Fx.broadcast("miss", { x = x, y = y, z = z, capsuleId = id }) end
-        Play.send(player, "landed", { ok = false, why = why, capsuleId = id, mode = kind })
+        local cap = captureOf(action, intent)
+        Play.send(player, "landed", { ok = false, why = why, capsuleId = id, mode = kind, kind = cap and cap.kind })
         return refuse(player, kind, why, id)
     end
     -- No release event: the admin power "timed action instant" ends the action on its first tick, before the clip

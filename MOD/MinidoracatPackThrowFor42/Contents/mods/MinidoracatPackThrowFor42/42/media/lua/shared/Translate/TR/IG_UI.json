@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "kapsül başkasının sığınağında",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "kapsülün yanında, araç sınırlarının dışında duracak yer bırak",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "o nokta başkasının sığınağında",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "aracın bir kısmı başkasının sığınağında; önce aracı çek",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "orada hayvan ya da araç yok",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Yakala: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Başarı şansı: %%%1",

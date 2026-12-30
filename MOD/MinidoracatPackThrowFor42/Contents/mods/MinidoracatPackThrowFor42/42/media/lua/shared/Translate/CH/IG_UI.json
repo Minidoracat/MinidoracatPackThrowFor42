@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "膠囊在別人的安全屋裡",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "請在膠囊旁留一格能站的位置，要在車框外",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "落點在別人的安全屋裡",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "車身壓到別人的安全屋，先把車移開",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "那裡沒有動物或車",
     "IGUI_MinidoracatPackThrow_CaptureFits": "抓取：%1",
     "IGUI_MinidoracatPackThrow_WildChance": "成功率：%1%%",

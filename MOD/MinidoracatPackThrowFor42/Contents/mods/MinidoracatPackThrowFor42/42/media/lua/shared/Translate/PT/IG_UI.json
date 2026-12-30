@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "a cápsula está no asilo de outra pessoa",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "deixa espaço para ficares junto à cápsula, fora do contorno do veículo",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "o local está no asilo de outra pessoa",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "parte do veículo está no asilo de outra pessoa; mova-o primeiro",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "não há nenhum animal nem veículo ali",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capturar: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Chance de sucesso: %1%%",

@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "kapsuła znajduje się w cudzym schronieniu",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "obok kapsuły zostaw wolne pole poza obrysem pojazdu",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "to miejsce jest w cudzym schronieniu",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "część pojazdu znajduje się w cudzym schronieniu; najpierw go przestaw",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "nie ma tam zwierzęcia ani pojazdu",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Złap: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Szansa powodzenia: %1%%",
