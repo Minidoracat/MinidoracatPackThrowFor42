@@ -66,9 +66,20 @@ function Rules.safehouseWhyNot(player, box, z, vehicle)
     return nil
 end
 
+-- Someone in a seat, or in the cabin of a KK ANCHOR base (optional; user 2026-12-29): people stand, sit and sleep there
+-- without a seat. AnchorRuntime.active(player) is the base that player is in, nil outside; a client knows it for the
+-- players near it (ANCHOR sends them every 100 ms), the server's answer counts. When it fails, only the seats count.
 function Rules.occupied(vehicle)
     for seat = 0, vehicle:getMaxPassengers() - 1 do
         if vehicle:getCharacter(seat) then return true end
+    end
+    local anchor = AnchorRuntime
+    if anchor and anchor.active then
+        for _, p in ipairs(M.players()) do
+            local ok, base = pcall(anchor.active, p)
+            if not ok then return false end
+            if base == vehicle then return true end
+        end
     end
     return false
 end
