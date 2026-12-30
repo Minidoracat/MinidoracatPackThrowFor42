@@ -4,8 +4,9 @@
 --     item into the main inventory first) is an ISInventoryTransferAction: refuse it and say why;
 --   * the context menu of cargo shows only that hint;
 --   * capsule containers are not offered to crafting and building (ISInventoryPaneContextMenu.getContainers);
---   * refuelling, siphoning, filling cans at a gas pump and working on a vehicle (repairs, parts, tires, washing, burnt
---     wrecks) neither list nor pick anything inside a capsule (M.hideCargo, below).
+--   * refuelling, siphoning, filling cans at a gas pump, working on a vehicle (repairs, parts, tires, washing, burnt
+--     wrecks) and the world menu's jobs (battery charger, generator, lamps, plumbing, burning a corpse, campfires, sheets
+--     and ropes on windows, cleaning) neither offer nor pick anything inside a capsule (M.hideCargo, below).
 -- Sandbox AllowCargoTakeOut opens the first two for a capsule whose record is a confirmed PACKED one (Rules.cargoOpen);
 -- the last two still use nothing inside a capsule, and nothing can be put in (MaxItemSize).
 -- The inventory and loot windows show no container button for a loaded capsule or sphere whose container is empty.
@@ -77,15 +78,77 @@ local function canFill(item)
     return fluid:isEmpty() or (fluid:contains(Fluid.Petrol) and fluid:getAmount() < fluid:getCapacity() and not item:isBroken())
 end
 
+local function notCargo(item) return not M.inCapsule(item) end
+local function whole(item) return not item:isBroken() and notCargo(item) end
+local function petrol(litres)
+    return function(item)
+        local fluid = item:getFluidContainer()
+        return fluid ~= nil and fluid:contains(Fluid.Petrol) and fluid:getAmount() > litres and notCargo(item)
+    end
+end
+
+-- The same for cleaning: the engine looked for the liquid and the tool (:514-519). canCleanBlood repeats its test;
+-- canCleanGraffiti leaves out how much petrol that takes.
 Events.OnPreFillWorldObjectContextMenu.Add(function(playerNum)
-    local fetch = ISWorldObjectContextMenu.fetchVars
-    if fetch.haveFuel and not getSpecificPlayer(playerNum):getInventory():containsEvalRecurse(canFill) then
-        fetch.haveFuel = nil
+    local fetch, player = ISWorldObjectContextMenu.fetchVars, getSpecificPlayer(playerNum)
+    local inv = player:getInventory()
+    if fetch.haveFuel and not inv:containsEvalRecurse(canFill) then fetch.haveFuel = nil end
+    if fetch.haveBlood and not ISWorldObjectContextMenu.canCleanBlood(player, fetch.haveBlood) then fetch.haveBlood = nil end
+    if fetch.haveGraffiti and not (ISWorldObjectContextMenu.canCleanGraffiti(player, fetch.haveGraffiti)
+        and inv:containsEvalRecurse(petrol(ZomboidGlobals.CleanGraffitiPetrolAmount))) then
+        fetch.haveGraffiti = nil
     end
 end)
 
--- Vanilla's fuel, repair and wash menus pick the can, tool or material to use at any depth of what the player carries
--- (issues #11 and #14), so each of them searches without cargo (M.hideCargo, with the searches it makes).
+-- The other options the engine adds by its own search, cargo included: what each needs outside capsules, by the
+-- engine's rule (ISWorldObjectContextMenuLogic.java:1295,1567,1792,2250,2352,2620,2870,2885). Short of it the option
+-- stays, greyed out with the reason.
+local needs = {
+    onFixGenerator = function(inv) return inv:getFirstTypeEvalRecurse("ElectronicsScrap", whole) end,
+    onPlumbItem = function(inv)
+        return inv:getFirstTypeEvalRecurse("PipeWrench", whole) or inv:getFirstTagEvalRecurse(ItemTag.PIPE_WRENCH, whole)
+    end,
+    onBurnCorpse = function(inv)
+        return inv:containsEvalRecurse(petrol(0.5)) and (inv:getFirstTagEvalRecurse(ItemTag.START_FIRE, notCargo)
+            or inv:getFirstTypeEvalRecurse("Lighter", whole) or inv:getFirstTypeEvalRecurse("Matches", whole))
+    end,
+    onAddSheet = function(inv) return inv:getFirstTypeEvalRecurse("Sheet", whole) end,
+    -- (worldobjects, window, player, sheetRope). doSheetRopeOptions adds this one, but the engine tells it about hammers.
+    onAddSheetRope = function(inv, option)
+        local window = option.param3
+        local function enough(what) return inv:getCountTypeEvalRecurse(what, notCargo) >= window:countAddSheetRope() end
+        -- a window frame gets one option, for sheet ropes when there are enough: without the cargo's it is for ropes
+        if option.param5 and instanceof(window, "IsoWindowFrame") and not enough("SheetRope") and enough("Rope") then
+            option.param5, option.name = false, getText("ContextMenu_Add_escape_rope")
+        end
+        if not enough(option.param5 and "SheetRope" or "Rope") then return false end
+        if window:getSprite():getProperties():has("TieSheetRope") then return true end
+        -- the engine offers a frame without any hammer: that is not the cargo's fault
+        return inv:getFirstTypeEvalRecurse("Nails", whole) and (inv:getFirstTagEvalRecurse(ItemTag.HAMMER, whole)
+            or not inv:getFirstTagEvalRecurse(ItemTag.HAMMER, function(item) return not item:isBroken() end))
+    end,
+}
+
+local function greyOut(context, inv)
+    for _, option in ipairs(context.options) do
+        for name, has in pairs(needs) do
+            if option.param1 == ISWorldObjectContextMenu[name] and not option.notAvailable and not has(inv, option) then
+                option.notAvailable = true
+                option.toolTip = ISWorldObjectContextMenu.addToolTip()
+                option.toolTip.description = getText("IGUI_MinidoracatPackThrow_CargoLocked")
+            end
+        end
+        local sub = option.subOption and context:getSubMenu(option.subOption) -- nil when another mod's submenu is not registered
+        if sub then greyOut(sub, inv) end
+    end
+end
+
+Events.OnFillWorldObjectContextMenu.Add(function(playerNum, context, _, test)
+    if not test then greyOut(context, getSpecificPlayer(playerNum):getInventory()) end
+end)
+
+-- Vanilla's menus pick the can, tool or material to use at any depth of what the player carries (issues #11, #14 and
+-- #16), so each of them searches without cargo (M.hideCargo, with the searches it makes).
 -- Wrapped at game start, so it is outside the wrapper tsarslib puts on FillPartMenu when its file loads (its tank
 -- trailers ask VehicleUtils.getItems for a can). FillPartMenu and FillMenuOutsideVehicle never call getAllEvalRecurse
 -- themselves, and rSemiTruck's wrapper lists the containers for its water tanks with it, so that one stays as it is
@@ -111,6 +174,34 @@ Events.OnGameStart.Add(function()
     -- burnt vehicles: torch and mask. How much water there is to wash with comes from ISWashVehicle
     M.hideCargo(ItemContainer, ISVehicleMenu, "FillMenuOutsideVehicle", { "containsEvalRecurse", "getBestTypeEvalRecurse" })
     M.hideCargo(ItemContainer, ISVehicleMenu, "onRemoveBurntVehicle", { "getFirstEvalRecurse" })
+    -- the world menu: what it lists, then what the option picks
+    for name, searches in pairs({
+        handleCarBatteryCharger = { "getAllTypeEvalRecurse", "getAllTagEvalRecurse" },
+        onAddFuelGenerator = { "getAllEvalRecurse" },
+        onFixGenerator = { "getFirstTypeRecurse" },
+        doLightSwitchOption = { "containsTagEvalRecurse", "containsTypeRecurse", "getAllTypeEvalRecurse", "getAllEvalRecurse" },
+        onLightModify = { "getFirstTagEvalRecurse", "getFirstTypeRecurse" },
+        onPlumbItem = { "getFirstTypeEvalRecurse", "getFirstTagEvalRecurse" },
+        onBurnCorpse = { "getFirstTagRecurse", "getFirstTypeRecurse", "getFirstEvalRecurse" },
+        onAddSheet = { "getFirstTypeRecurse" },
+        onAddSheetRope = { "getSomeTypeRecurse", "getFirstTagEvalRecurse", "getFirstTypeRecurse" },
+        canCleanBlood = { "containsEvalRecurse", "containsTagEvalRecurse" },
+        doCleanBlood = { "getFirstEvalRecurse", "getFirstTagEvalRecurse" },
+        canCleanGraffiti = { "containsEvalRecurse", "containsTagEvalRecurse" },
+        doCleanGraffiti = { "getFirstEvalRecurse", "getFirstTagEvalRecurse" },
+    }) do
+        M.hideCargo(ItemContainer, ISWorldObjectContextMenu, name, searches)
+    end
+    -- One's own wrench may be gone by the time the option runs. The cargo's used to be refused by the lock; with none
+    -- found vanilla goes on, with an engine error and no tool in hand (ISWorldObjectContextMenu.lua:1530-1536).
+    local plumb = ISWorldObjectContextMenu.onPlumbItem
+    ISWorldObjectContextMenu.onPlumbItem = function(objects, playerNum, sink)
+        if needs.onPlumbItem(getSpecificPlayer(playerNum):getInventory()) then plumb(objects, playerNum, sink) end
+    end
+    -- campfires, and the fireplaces and barbecues that share these two: getContainers leaves the capsules out, the
+    -- search in the main inventory still goes down into them
+    M.hideCargo(ItemContainer, ISCampingMenu, "onAddFuel", { "getFirstTypeEvalRecurse" })
+    M.hideCargo(ItemContainer, ISCampingMenu, "onLightFromLiterature", { "getFirstTypeEvalRecurse" })
 
     -- Every other tool and part (installing, uninstalling, taking engine parts, the siphon hose) comes from the containers
     -- this lists. Filtered for good, not per function: the engine calls the install tests by name.

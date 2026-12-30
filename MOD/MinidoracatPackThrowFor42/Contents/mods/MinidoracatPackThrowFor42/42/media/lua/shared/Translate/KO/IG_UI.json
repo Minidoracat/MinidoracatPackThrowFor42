@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "이동 기지 ANCHOR를 캡슐에 넣었다 꺼내도 지붕 부품이 사라지지 않습니다. 넣기 전에 캐빈을 접으십시오."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 발전기, 전구 교체, 모닥불 등에 자신의 물건만 쓰고, 지니고 있는 캡슐의 화물은 쓰지 않습니다."
 }

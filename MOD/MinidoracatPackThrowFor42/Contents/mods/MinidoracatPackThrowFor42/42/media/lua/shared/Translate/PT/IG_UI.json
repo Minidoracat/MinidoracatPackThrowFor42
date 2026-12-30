@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Uma %1 vazia voltou para o seu inventário.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "O animal não foi solto",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "A base móvel ANCHOR já não perde as peças do teto ao ser guardada e retirada. Recolha a cabine antes de guardar."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Com geradores, lâmpadas, fogueiras e mais, agora só são usados os seus objetos, nunca a carga de uma cápsula."
 }

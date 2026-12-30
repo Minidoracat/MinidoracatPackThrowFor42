@@ -1,22 +1,22 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.27[/h1]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.28[/h1]
 [i]2026-12-30[/i]
 
 [b]English summary[/b]
 [list]
-[*] KK's ANCHOR mobile base no longer loses its roof parts (solar panel, water tank, battery and so on) when you pack it into a capsule and unpack it.
-[*] Water you just added, and items you just moved into or out of the cabin, now come back exactly as they were when you packed.
-[*] The base can't be packed while its cabin is extended. The menu tells you to retract it first.
-[*] Bases already in a capsule from before this update come out with their roof parts. Parts that already vanished from an unpacked base can't be restored automatically.
+[*] While you carry a loaded capsule, many everyday actions no longer try to use the same kind of item from its cargo, which used to cancel them. They now use only what is outside the capsule.
+[*] Covers car battery chargers, generator refueling and repair, lamp bulbs and batteries, plumbing with a wrench, burning corpses, campfires, hanging sheets, sheet ropes, and cleaning blood and graffiti.
+[*] If what you need is only inside the capsule, the option turns red and can't be clicked (hover it to see why), or it doesn't appear.
+[*] Long sandbox option descriptions in Chinese and Japanese now wrap, so the end of the text is no longer cut off on smaller screens.
 [*] Affects single player and multiplayer. On a server it takes effect once the server has updated and restarted.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]KK 的 ANCHOR 移動基地收進膠囊再放出，裝在車頂的配件（太陽能板、水箱、電池…）會全部不見[/b]（單人、多人都會），現在收放後都還在。
+[*] [b]身上帶著裝了車的膠囊、車上的貨物裡有同樣的東西時，很多動作會選到貨物裡的那一份，自己有也做不成[/b]（跳出「展開車才拿得到」；單人、多人都會），現在只用膠囊外面的。
 [list]
-[*] 剛加的水、剛搬進車廂或拿走的東西，也會照收車當下的樣子回來。
-[*] 車廂展開著時不能收，會提示先收合。
-[*] 更新前收進膠囊、還沒放出的車，更新後放出配件就在。更新前已經放出、配件不見的車沒辦法自動恢復。
+[*] 包括：電瓶充電器、替發電機加油和修理、換燈泡和電池、改裝檯燈、用扳手接水、燒屍體、營火加燃料和點火、掛床單、裝繩梯、清血跡和塗鴉。
+[*] 需要的東西只在膠囊裡時，選項會變成紅字、不能點，滑鼠移上去看得到原因；有些選項則不會出現。
 [*] 單人更新後生效；多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效。
 [/list]
+[*] [b]沙盒選項的說明太長時，螢幕較小會看不到句尾[/b]（繁中 12 條、簡中 12 條、日文 28 條），現在會換行顯示，內容沒有改。
 [/list]
