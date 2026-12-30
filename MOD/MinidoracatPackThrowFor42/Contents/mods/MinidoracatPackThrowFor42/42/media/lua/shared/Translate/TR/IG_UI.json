@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Boş %1 envanterine geri döndü.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Hayvan serbest bırakılmadı",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Jeneratör, ampul, kamp ateşi ve benzeri işlerde artık yalnızca kendi eşyaların kullanılıyor, kapsüldeki yük değil."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Artık aracın tamamı sayılır: park hâlindeki aracın üstüne çıkarılamaz, başkasının sığınağına taşıyorsa konamaz."
 }

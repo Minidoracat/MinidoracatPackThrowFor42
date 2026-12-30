@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空の%1がインベントリに戻りました。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "動物を出せませんでした",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "投げて収納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "発電機、電球の交換、たき火などで、カプセルの積み荷が選ばれなくなり、自分の持ち物だけを使います。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "車体全体で判定します。停車中の車に触れる場所には出せず、他人のセーフハウスにかかる車は収納できません。"
 }

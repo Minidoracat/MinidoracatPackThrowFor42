@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 발전기, 전구 교체, 모닥불 등에 자신의 물건만 쓰고, 지니고 있는 캡슐의 화물은 쓰지 않습니다."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 차체 전체로 판정합니다. 주차된 차에 닿으면 꺼낼 수 없고, 다른 사람의 은신처에 걸친 차는 넣을 수 없습니다."
 }

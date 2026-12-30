@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Пустая %1 вернулась в ваш инвентарь.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Животное не выпущено",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Для генератора, лампочек, костра и прочего теперь берутся только ваши вещи, а не груз из капсулы."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Теперь учитывается весь корпус: нельзя выставить на стоящую машину или упаковать, если часть в чужом убежище."
 }

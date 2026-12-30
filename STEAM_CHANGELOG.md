@@ -1,22 +1,25 @@
-[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.28[/h1]
+[h1]Minidoracat Pack & Throw for B42 42.23.0-0.5.29[/h1]
 [i]2026-12-30[/i]
 
 [b]English summary[/b]
 [list]
-[*] While you carry a loaded capsule, many everyday actions no longer try to use the same kind of item from its cargo, which used to cancel them. They now use only what is outside the capsule.
-[*] Covers car battery chargers, generator refueling and repair, lamp bulbs and batteries, plumbing with a wrench, burning corpses, campfires, hanging sheets, sheet ropes, and cleaning blood and graffiti.
-[*] If what you need is only inside the capsule, the option turns red and can't be clicked (hover it to see why), or it doesn't appear.
-[*] Long sandbox option descriptions in Chinese and Japanese now wrap, so the end of the text is no longer cut off on smaller screens.
+[*] A parked long trailer (the M967 tanker, a 53 ft semi-trailer) now takes up all the space its body covers. You can no longer unpack another vehicle under its nose.
+[*] Packing follows the same rule. If any part of a vehicle reaches into someone else's safehouse, you can't pack it, and the menu asks you to move it out first.
+[*] Some vanilla and modded vehicles, such as pickups, step vans and sports cars, stick out slightly more than before. Very tight spots next to them may now be refused.
+[*] Vehicles parked beside a safehouse without touching it can still be packed. Owners, members and admins with safehouse access are not affected.
 [*] Affects single player and multiplayer. On a server it takes effect once the server has updated and restarted.
 [/list]
 
 [h3]🔧 修正[/h3]
 [list]
-[*] [b]身上帶著裝了車的膠囊、車上的貨物裡有同樣的東西時，很多動作會選到貨物裡的那一份，自己有也做不成[/b]（跳出「展開車才拿得到」；單人、多人都會），現在只用膠囊外面的。
+[*] [b]停好的長拖車（例如軍用油罐拖車、53 呎半掛拖車），車頭底下還能放出另一台車，兩台疊在一起[/b]（單人、多人都會），現在會顯示紅色和「有車擋著」，移開到碰不到的地方就放得下。(#15)
 [list]
-[*] 包括：電瓶充電器、替發電機加油和修理、換燈泡和電池、改裝檯燈、用扳手接水、燒屍體、營火加燃料和點火、掛床單、裝繩梯、清血跡和塗鴉。
-[*] 需要的東西只在膠囊裡時，選項會變成紅字、不能點，滑鼠移上去看得到原因；有些選項則不會出現。
+[*] 斜停的車照它實際停的角度算，碰到一點點也算擋著，剛好貼齊沒有碰到的不算。
+[*] 部分原版車（例如皮卡、廂型貨車、跑車）和 MOD 車，保險桿或車側比以前算的範圍多出一點，貼得很近時會比以前嚴一點；一般轎車的距離沒有變。原版小拖車前端的牽引架現在也算車身。
+[/list]
+[*] [b]長拖車只有車頭伸進別人的安全屋時，以前還收得走，現在車身任何一部分壓到就不能收[/b]（多人；選單和丟膠囊都一樣，皮卡只有保險桿壓到也算），提示會請你先把車移開。(#15)
+[list]
+[*] 停在安全屋旁邊、沒有壓到的車照舊收得走；屋主、成員和有安全屋權限的管理員不受影響。
 [*] 單人更新後生效；多人遊戲在伺服器更新並重新啟動後，玩家下次連線生效。
 [/list]
-[*] [b]沙盒選項的說明太長時，螢幕較小會看不到句尾[/b]（繁中 12 條、簡中 12 條、日文 28 條），現在會換行顯示，內容沒有改。
 [/list]
