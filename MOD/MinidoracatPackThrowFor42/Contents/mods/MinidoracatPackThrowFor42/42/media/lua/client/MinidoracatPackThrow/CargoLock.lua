@@ -169,7 +169,8 @@ local needs = {
     onRakeDung = carries(1, ItemTag.TAKE_DUNG),
     onDigGraves = carries(2, ItemTag.DIG_GRAVE),
     onFillGrave = carries(2, ItemTag.DIG_GRAVE),
-    onDestroy = function(inv, option, first) return sledge(inv, option, first) or option["param" .. first]:isBuildCheat() end,
+    -- the cheat keeps the tool it was given: the cursor asks for its type if the cheat is turned off meanwhile
+    onDestroy = function(inv, option, first) return option["param" .. first]:isBuildCheat() or sledge(inv, option, first) end,
     onFishingNet = listed(2),
     onAddBaitToWater = listed(1),
     onAddBaitToFishingNet = listed(3),

@@ -120,13 +120,9 @@ local skipping = {
     getItemsFromType = bagsToo(function(_, inv, what) return inv:getAllTypeEvalRecurse(what, notCargo) end),
     getItemFromType = firstOf("getFirstTypeEvalRecurse"),
     getItemFromTag = firstOf("getFirstTagEvalRecurse"),
-    -- Takes one from the container it lies in, where vanilla goes down into the bags (ItemContainer.java:2250-2282)
-    RemoveOneOf = function(search, inv, ...)
-        local what, inBags = ...
-        if inBags ~= true then return search(inv, ...) end
-        local own = inv:getFirstTypeEvalRecurse(what, notCargo)
-        return own and search(own:getContainer(), what, false)
-    end,
+    -- The main inventory only, where the reload menus put the rounds first: the caller tells the client that the item left
+    -- the main inventory, so one taken out of a bag would stay on the player's screen (ISChamberRound.lua:53-56)
+    RemoveOneOf = function(search, inv, what) return search(inv, what, false) end,
     -- of the class HandWeapon: the fullest magazine that fits (HandWeapon.java:2073-2075, which searches in Java)
     getBestMagazine = function(_, gun, chr)
         local what = gun:getMagazineType()
@@ -231,6 +227,18 @@ items.getSoapList = function(...) return withoutCargo(getSoapList(...)) end
 for _, class in ipairs({ ISWashClothing, ISWashYourself }) do
     local remaining = class.GetSoapRemaining
     class.GetSoapRemaining = function(soaps) return remaining(withoutCargo(soaps)) end
+end
+-- A spoon or fork makes eating faster and more pleasant. `new` finds them and asks here which one to use.
+local getSecondItem = ISEatFoodAction.getSecondItem
+function ISEatFoodAction:getSecondItem()
+    local inv = self.character:getInventory()
+    if M.inCapsule(self.spoon) then
+        self.spoon = inv:getFirstTagEvalRecurse(ItemTag.SPOON, whole) or inv:getFirstTypeEvalRecurse("Base.Spoon", whole)
+    end
+    if M.inCapsule(self.fork) then
+        self.fork = inv:getFirstTagEvalRecurse(ItemTag.FORK, whole) or inv:getFirstTypeEvalRecurse("Base.Fork", whole)
+    end
+    return getSecondItem(self)
 end
 -- Smoking uses up the lighter where it lies, hair gel and wallpaper paste go the same way.
 M.hideCargo(ItemContainer, ISEatFoodAction, "getRequiredItem", { "getFirstTypeEvalRecurse" })

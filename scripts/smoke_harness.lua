@@ -5891,7 +5891,7 @@ SEARCHES = {
         ISWashClothing = {}, -- new 用 getSoapList，扣子彈的 RemoveOneOf 也是：另外寫檢查
         ISWashYourself = {},
         ISChamberRound = {},
-        ISEatFoodAction = { getRequiredItem = "getFirstTypeEvalRecurse" }, -- new 只找湯匙、叉子來顯示
+        ISEatFoodAction = { getRequiredItem = "getFirstTypeEvalRecurse" }, -- new 找湯匙、叉子，用不用問 getSecondItem：另外寫檢查
         ISTakePillAction = { getRequiredItem = "getFirstTypeEvalRecurse" },
         ISCutHair = { complete = "getFirstTagRecurse getItemFromType" },
         ISWallpaperAction = { complete = "getFirstTagRecurse" },
@@ -6319,7 +6319,7 @@ local function vehicleCases()
         getItemFromTag = function(inv, tag, whole, bags)
             return bags and walk(inv, tagged(tag, function(x) return not (whole and x.broken) end), {})[1] or nil
         end,
-        getSoapList = function(inv, list) return into(list, walk(inv, function(x) return x.soap == true end, {})) end,
+        getSoapList = function(inv, list, cleaner) return into(list, walk(inv, function(x) return x.soap == true or cleaner and x.cleaner == true end, {})) end,
         RemoveOneOf = function(inv, what, bags) -- 從袋子裡拿的，回傳的是袋子（ItemContainer.java:2250-2282）
             for _, x in ipairs(inv.list) do if is(what)(x) then inv:Remove(x); return x end end
             for _, x in ipairs(bags and inv.list or {}) do if x.inv and x.inv:RemoveOneOf(what, bags) then return x end end
@@ -6662,10 +6662,12 @@ local function vehicleCases()
     M.CargoLock, M.hideCargo = nil, nil
     local engineSoapList, news = methods.getSoapList, {}
     for owner in pairs(SEARCHES.shared) do
-        news[owner] = function(_, character, sink) return { sink = sink, soaps = character:getInventory():getSoapList(nil, true) } end
+        -- 洗衣也收清潔液，洗身體只收肥皂（ISWashClothing.lua:237、ISWashYourself.lua:168）
+        news[owner] = function(_, character, sink) return { sink = sink, soaps = character:getInventory():getSoapList(nil, owner == "ISWashClothing") } end
         _G[owner].new = news[owner]
     end
     function ISChamberRound:chamberRound() return self.chr:getInventory():RemoveOneOf("Thing", true) end -- ISChamberRound.lua:53
+    function ISEatFoodAction:getSecondItem() return self.fork or self.spoon end -- ISEatFoodAction.lua:256-272
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
     check(methods.getSoapList ~= engineSoapList, "肥皂清單一直都不算貨物，不是包動作的 new")
     original.getSoapList = methods.getSoapList
@@ -7126,14 +7128,17 @@ local function vehicleCases()
         -- 肥皂：引擎把連貨物一起算的清單交過來，剩幾次只算自己的
         local engineSoaps, washing = engineSoapList(p.inv, nil, true), ISWashClothing.new(ISWashClothing, p, "sink")
         check(washing.sink == "sink" and washing.soaps:size() == 1 and washing.soaps:get(0) == own, "洗衣動作自己建的肥皂清單只有自己的")
+        local bleach = item("Base.Bleach", { cleaner = true })
+        mine.inv:AddItem(bleach)
+        check(ISWashClothing.new(ISWashClothing, p).soaps:size() == 2 and ISWashYourself.new(ISWashYourself, p).soaps:size() == 1, "清潔液照原版：洗衣算、洗身體不算")
+        mine.inv:Remove(bleach)
         -- 上膛：子彈在執行時才扣
         local gunner = { chr = p }
         local loose, cargoLeft = a(), #walk(box.inv, yes, {})
         p.inv:AddItem(loose)
-        local first, second, third = ISChamberRound.chamberRound(gunner), ISChamberRound.chamberRound(gunner), ISChamberRound.chamberRound(gunner)
-        check(first == loose and second == own and own.container == nil and not third and #walk(box.inv, yes, {}) == cargoLeft and vanillaAgain(),
-            "上膛：先用主背包的、再用自己書包裡的，都沒有就不上膛，不從膠囊裡扣")
-        mine.inv:AddItem(own)
+        local first, second = ISChamberRound.chamberRound(gunner), ISChamberRound.chamberRound(gunner)
+        check(first == loose and not second and own.container == mine.inv and #walk(box.inv, yes, {}) == cargoLeft and vanillaAgain(),
+            "上膛：只扣主背包的，沒有就不上膛；不從膠囊裡扣，也不從書包裡扣（原版只通知客戶端主背包少了東西）")
         check(engineSoaps:size() == 3 and ISWashClothing.GetSoapRemaining(engineSoaps) == 1 and ISWashYourself.GetSoapRemaining(engineSoaps) == 1
             and ISWashClothing.GetSoapRemaining(nil) == 0, "肥皂剩幾次：引擎清單裡的貨物不算（自己 1 次、貨物 18 次），沒有清單是 0")
         -- 互動鍵播種：原版登記的是原本那個函式，要換成包過的
@@ -7193,8 +7198,24 @@ local function vehicleCases()
         local theirs = item("Base.Sledgehammer", { tag = "SLEDGEHAMMER" })
         put(box.inv, { theirs })
         p.cheat = true
-        check(shown(direct(W, "onDestroy", "objects", p, theirs)), "大鎚：開了建造作弊，只有膠囊裡有也照亮")
+        local cheating = direct(W, "onDestroy", "objects", p, theirs)
+        check(shown(cheating) and cheating.param2 == theirs, "大鎚：開了建造作弊，只有膠囊裡有也照亮，交給游標的還是那把（中途關掉作弊時游標會問它的型別）")
         p.cheat = false
+        clear()
+
+        -- 餐具：有就吃得快、心情好一點；new 連貨物一起找
+        local spoon, fork = item("Base.Spoon", { tag = "SPOON" }), item("Base.Fork", { tag = "FORK" })
+        local mySpoon, myFork = item("Base.Spoon", { tag = "SPOON" }), item("Base.Fork", { tag = "FORK" })
+        local function eatWith() return ISEatFoodAction.getSecondItem({ character = p, spoon = spoon, fork = fork }) end
+        put(box.inv, { spoon, fork })
+        local none = eatWith()
+        put(mine.inv, { mySpoon })
+        local withSpoon = eatWith()
+        put(mine.inv, { myFork })
+        local withFork = eatWith()
+        myFork.broken = true
+        check(none == nil and withSpoon == mySpoon and withFork == myFork and eatWith() == mySpoon,
+            "吃東西：膠囊裡的湯匙、叉子不算，自己有好的才用")
         clear()
 
         -- 拆金屬板要噴燈：原版找不到噴燈還是會拆（不用工具），所以一定要變灰
