@@ -790,7 +790,7 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     function Part:getCondition() return self.cond end
     function Part:setCondition(c) self.cond = c; if self.item then self.item.cond = c end end -- VehiclePart.java:870-886
     function Part:getInventoryItem() return self.item end
-    function Part:setInventoryItem(it) self.item = it end
+    function Part:setInventoryItem(it) self.item, self.holds = it, it and it:getMaxCapacity() end -- its container is sized now (VehiclePart.java:184-219)
     function Part:hasModData() return next(self.md) ~= nil end
     function Part:getModData() return self.md end
     function Part:getTable(name) return self.tables and self.tables[name] end
@@ -928,8 +928,8 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         local f = one(id, rolled, script or sizes[rolled], script)
         addVehicleDebug = function() return f end
         M.Unpack.spawn(s, {}, "N")
-        local it = f.list[1].item
-        return string.format("%s %d", string.sub(it.type, 6), it:getMaxCapacity())
+        local it, holds = f.list[1].item, f.list[1].holds
+        return string.format("%s %d", string.sub(it.type, 6), it:getMaxCapacity()) .. (holds == it:getMaxCapacity() and "" or " holds " .. tostring(holds))
     end
     local S, B = "Base.TankS", "Base.TankB"
     check(trip("GasTank", B, 1300, 1300, S) == "TankB 1300" and trip("GasTank", B, 1300, 1300, B) == "TankB 1300",
@@ -941,8 +941,9 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     check(trip("GasTank", B, 200, 1300, S) == "TankB 200" and trip("GasTank", B, 200, 1300, B) == "TankB 200",
         "別的來源改的容量（200）：照紀錄，不補也不縮")
     check(trip("GasTank", B, 59, nil, S) == "TankB 59" and trip("GasTank", B, 59, nil, S, true) == "TankB 59"
-        and trip("GasTank", B, 59, 20, S) == "TankB 59" and trip("GasTank", B, 59, 20, S, true) == "TankB 59",
-        "腳本沒寫容量或寫得比油箱小（原版車）：維持油箱自己的 59")
+        and trip("GasTank", B, 59, 20, S) == "TankB 59" and trip("GasTank", B, 59, 20, S, true) == "TankB 59"
+        and trip("GasTank", B, 20, 20, S) == "TankB 20",
+        "腳本沒寫容量或寫得比油箱小（原版車）：維持油箱自己的 59；腳本改小的 20 也照舊")
     check(trip("ATA2RoofRack", "Base.Rack", 65, nil, "Base.TankS") == "Rack 65" and trip("TruckBed", "Base.TrunkS", 70, 130, "Base.Rack") == "TrunkS 70"
         and trip("TruckBed", "Base.TrunkS", 70, 130, "Base.TrunkS") == "TrunkS 70" and trip("TireFrontLeft", "Base.TireOld", 30, 400, "Base.Rack") == "TireOld 30"
         and trip("TireFrontLeft", "Base.TireOld", 400, 400, "Base.Rack") == "TireOld 400",
@@ -7328,8 +7329,8 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     end
     check(shown(1300, 1200) == "1200/1300" and shown(200, 150) == "150/200" and shown(1300, 700, 50) == "700/780",
         "膠囊提示框與市場明細：油量／容量照車上那顆油箱，耐久折扣照舊")
-    check(shown(nil, 1200) == "1200/nil" and shown(nil, 50) == "50/59",
-        "舊紀錄：油比普通油箱裝得下的還多，就只寫油量，不寫錯的容量")
+    check(shown(nil, 1200) == "1200/nil" and shown(nil, 50) == "50/59" and shown(nil, 50, 50) == "50/nil" and shown(nil, 35, 50) == "35/35",
+        "舊紀錄：油比普通油箱（算過耐久）裝得下的還多，就只寫油量，不寫錯的容量")
     instanceItem = instanceNow
     getTextManager, getCore, getText, getTextOrNull, getScriptManager = saved.tm, saved.core, saved.text, saved.orNull, saved.sm
     ISPanel, ISUI3DScene, UI.Window, UI.Button, Kit.FH = saved.panel, saved.scene, saved.win, saved.button, saved.fh

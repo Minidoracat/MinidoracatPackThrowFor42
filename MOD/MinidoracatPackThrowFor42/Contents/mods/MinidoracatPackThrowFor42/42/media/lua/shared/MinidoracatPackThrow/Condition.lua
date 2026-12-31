@@ -50,8 +50,9 @@ function Condition.of(parts)
         if id == "GasTank" and p.i then
             d.fuel = p.a
             local cap = p.m or maxCapacity(p.i)
+            cap = cap > 0 and math.floor(byCondition(cap, p.ic or 100)) or nil
             -- more fuel than the type's tank holds and no number of its own on record: the capacity is not known
-            if cap > 0 and (p.m or (p.a or 0) <= cap) then d.fuelCap = math.floor(byCondition(cap, p.ic or 100)) end
+            if cap and (p.m or (p.a or 0) <= cap) then d.fuelCap = cap end
         end
         if p.i and startsWithAny(id, BODY_PREFIX) then bodySum, bodyN = bodySum + (p.c or 0), bodyN + 1 end
         if not p.i and startsWithAny(id, SLOT_PREFIX) then

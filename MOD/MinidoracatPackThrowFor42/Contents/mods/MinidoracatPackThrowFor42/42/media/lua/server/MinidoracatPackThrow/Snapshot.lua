@@ -235,9 +235,9 @@ end
 -- tanks only: a smaller trunk or tire the player fitted must not grow.
 local function restoreMax(part, item, ps, made)
     local max = ps.max
-    if part:getId() == "GasTank" then
+    if part:getId() == "GasTank" and (made or max) then
         local own = (made and item or instanceItem(ps.item)):getMaxCapacity()
-        if max == own or (made and not max) then
+        if max == own or not max then
             part:setInventoryItem(nil) -- an empty part reads the script's capacity (VehiclePart.java:349-361)
             max = math.max(own, part:getContainerCapacity())
         end
