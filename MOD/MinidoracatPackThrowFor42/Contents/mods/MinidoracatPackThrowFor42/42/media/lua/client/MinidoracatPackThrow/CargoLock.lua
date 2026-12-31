@@ -407,7 +407,7 @@ Events.OnGameStart.Add(function()
     end
 end)
 
-Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
+local function lockMenu(playerNum, context, items)
     local locked = false
     for _, item in ipairs(ISInventoryPane.getActualItems(items)) do
         if M.inCapsule(item) and not CargoLock.open(item:getContainer()) then locked = true; break end
@@ -416,7 +416,9 @@ Events.OnFillInventoryObjectContextMenu.Add(function(playerNum, context, items)
     context:clear()
     local option = context:addOption(getText("IGUI_MinidoracatPackThrow_CargoLocked"))
     option.notAvailable = true
-end)
+end
+-- Added once every mod is loaded, so that it runs last: what a later handler adds would stay in the cleared menu
+Events.OnGameStart.Add(function() Events.OnFillInventoryObjectContextMenu.Add(lockMenu) end)
 
 -- The windows' container buttons (ISInventoryPage.refreshBackpacks): vanilla gives one to every container item held in
 -- the hands, lying on the floor around the player, or in a vehicle's seats and trunk. A loaded capsule or sphere whose

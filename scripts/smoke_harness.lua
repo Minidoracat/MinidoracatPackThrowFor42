@@ -6224,13 +6224,15 @@ local function vehicleCases()
     clientOwners()
     sharedOwners()
     local preFill, fillMenu
+    local itemMenu = {} -- 右鍵點物品時照登記順序叫到的函式
     local contextKey = {} -- 按互動鍵會叫到的函式
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end },
         OnContextKey = { Add = function(fn) contextKey[#contextKey + 1] = fn end, Remove = function(fn)
             for i = #contextKey, 1, -1 do if contextKey[i] == fn then table.remove(contextKey, i) end end
         end },
         OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end },
-        OnFillWorldObjectContextMenu = { Add = function(fn) fillMenu = fn end } },
+        OnFillWorldObjectContextMenu = { Add = function(fn) fillMenu = fn end },
+        OnFillInventoryObjectContextMenu = { Add = function(fn) itemMenu[#itemMenu + 1] = fn end } },
         { __index = function() return { Add = function() end } end })
     function instanceof(o, cls)
         if cls == "DrainableComboItem" then return o.uses ~= nil end
@@ -6705,7 +6707,21 @@ local function vehicleCases()
     M.CargoLock, later.M = later.M, nil
     for n, v in pairs(later) do _G[n] = v end
     loadfile(MEDIA .. "/client/MinidoracatPackThrow/CargoLock.lua")()
+    -- 比本 MOD 晚載入的模組也往物品選單加一項
+    Events.OnFillInventoryObjectContextMenu.Add(function(_, context) context:addOption("late mod") end)
     for _, fn in ipairs(starts) do fn() end
+    do
+        local names
+        local context = { clear = function() names = {} end, addOption = function(_, name) names[#names + 1] = name; return {} end }
+        ISInventoryPane.getActualItems = function(items) return items end
+        local function rightClick(x)
+            names = { "Equip" }
+            for _, fn in ipairs(itemMenu) do fn(0, context, { x }) end
+            return table.concat(names, ",")
+        end
+        check(rightClick(inner) == getText("IGUI_MinidoracatPackThrow_CargoLocked") and rightClick(newItem("Base.Plank")) == "Equip,late mod",
+            "右鍵點膠囊裡的貨物只有一行「拿不出來」，晚載入的模組也加不回選項；一般物品照列（" .. rightClick(inner) .. "）")
+    end
     local hood = item("Base.EngineDoor2")
     local plates = setmetatable({ fixer = fixer("Base.BlowTorch", 2), global = fixer("Base.EngineParts", 2) }, { __index = fixingMethods })
     local function use()
