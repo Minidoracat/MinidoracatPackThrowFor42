@@ -7136,8 +7136,6 @@ local function vehicleCases()
         end
         check(#wrong == 0, "割草、砍樹、撬、拆板、挖土、割牧草、耙糞、挖墳、填墳、大鎚：只在膠囊裡或自己的壞了就變灰，自己有好的就亮而且用自己的（" .. table.concat(wrong, ",") .. "）")
 
-        check(shown(up("onRemovePlant", "objects", "square", false, 0)), "身上完全沒有割草的工具、膠囊裡也沒有：原版照樣列，這裡不改")
-
         -- 拆金屬板要噴燈：原版找不到噴燈還是會拆（不用工具），所以一定要變灰
         local lamp, ownLamp = item("Base.BlowTorch", { uses = 10 }), item("Base.BlowTorch", { uses = 0 })
         put(box.inv, { lamp })

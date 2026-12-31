@@ -106,12 +106,9 @@ Events.OnPreFillWorldObjectContextMenu.Add(function(playerNum)
     end
 end)
 
--- A tool of this kind outside capsules, or none at all: the engine offers to cut a bush without one
+-- A tool of this kind outside capsules
 local function tool(tag)
-    return function(inv)
-        return inv:getFirstTagEvalRecurse(tag, whole)
-            or not inv:getFirstTagEvalRecurse(tag, function(item) return not item:isBroken() end)
-    end
+    return function(inv) return inv:getFirstTagEvalRecurse(tag, whole) end
 end
 -- The option's k-th argument after its target is the tool the engine found: one's own instead of a capsule's
 local function carries(k, tag)
