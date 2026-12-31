@@ -18,6 +18,8 @@ require "TimedActions/ISEatFoodAction"
 require "TimedActions/ISTakePillAction"
 require "TimedActions/ISCutHair"
 require "TimedActions/ISReloadWeaponAction"
+require "TimedActions/ISChamberRound"
+require "TimedActions/ISDestroyStuffAction"
 require "BuildingObjects/TimedActions/ISWallpaperAction"
 require "Moveables/ISMoveableSpriteProps"
 local M = MinidoracatPackThrow
@@ -109,8 +111,8 @@ local skipping = {
     getCountEvalRecurse = byPredicate,
     getBestEvalRecurse = byPredicate,
     getBestEvalArgRecurse = byPredicate,
-    getAllTypeRecurse = function(_, inv, what) return inv:getAllTypeEvalRecurse(what, notCargo) end,
-    getAllTagRecurse = function(_, inv, tag, list) return inv:getAllTagEvalRecurse(tag, notCargo, list) end,
+    getAllTypeRecurse = function(_, inv, what, ...) return inv:getAllTypeEvalRecurse(what, notCargo, ...) end,
+    getAllTagRecurse = function(_, inv, tag, ...) return inv:getAllTagEvalRecurse(tag, notCargo, ...) end,
     containsTagRecurse = function(_, inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) ~= nil end,
     getItemCountRecurse = countOf,
     getCountTypeRecurse = countOf,
@@ -118,7 +120,13 @@ local skipping = {
     getItemsFromType = bagsToo(function(_, inv, what) return inv:getAllTypeEvalRecurse(what, notCargo) end),
     getItemFromType = firstOf("getFirstTypeEvalRecurse"),
     getItemFromTag = firstOf("getFirstTagEvalRecurse"),
-    getSoapList = function(search, inv, ...) return withoutCargo(search(inv, ...)) end,
+    -- Takes one from the container it lies in, where vanilla goes down into the bags (ItemContainer.java:2250-2282)
+    RemoveOneOf = function(search, inv, ...)
+        local what, inBags = ...
+        if inBags ~= true then return search(inv, ...) end
+        local own = inv:getFirstTypeEvalRecurse(what, notCargo)
+        return own and search(own:getContainer(), what, false)
+    end,
     -- of the class HandWeapon: the fullest magazine that fits (HandWeapon.java:2073-2075, which searches in Java)
     getBestMagazine = function(_, gun, chr)
         local what = gun:getMagazineType()
@@ -185,7 +193,8 @@ local function restore(methods, saved, ok, ...)
 end
 
 -- `searches`: the methods of `class` (ItemContainer mostly) that owner[name] searches with; `method = "answer"` where
--- the answer in `skipping` has another name than the method.
+-- the answer in `skipping` has another name than the method. Never for a timed action's `new`: to send the action to the
+-- server, the engine reads the names of its parameters (NetTimedAction.java:41-51), and this wrapper has none.
 function M.hideCargo(class, owner, name, searches)
     local original = owner[name]
     owner[name] = function(...)
@@ -213,23 +222,28 @@ M.hideCargo(ItemContainer, ISFixGenerator, "complete", { "getFirstTypeRecurse" }
 M.hideCargo(ItemContainer, ISCleanBlood, "isValid", { "containsEvalRecurse", "containsTagEval" })
 M.hideCargo(ItemContainer, ISCleanGraffiti, "isValid", { "containsEvalRecurse", "containsTagEval" })
 
--- issue #17. Washing takes the soap when it is done, from the list made with the action; the engine counts the soap for
--- the menu and passes that list on (ISWorldObjectContextMenuLogic.java:4697-4785,4848).
+-- issue #17. Washing takes the soap when it is done, from the list its `new` makes. Only washing asks for that list, so it
+-- leaves cargo out for good. The engine counts the soap for the menu itself and passes its own list on
+-- (ISWorldObjectContextMenuLogic.java:4697-4785,4848).
+local items = __classmetatables[ItemContainer.class].__index
+local getSoapList = items.getSoapList
+items.getSoapList = function(...) return withoutCargo(getSoapList(...)) end
 for _, class in ipairs({ ISWashClothing, ISWashYourself }) do
-    M.hideCargo(ItemContainer, class, "new", { "getSoapList" })
     local remaining = class.GetSoapRemaining
     class.GetSoapRemaining = function(soaps) return remaining(withoutCargo(soaps)) end
 end
--- Smoking uses up the lighter where it lies, hair gel and wallpaper paste go the same way; spoon and fork are only shown.
-M.hideCargo(ItemContainer, ISEatFoodAction, "new", { "getFirstTagEvalRecurse", "getFirstTypeEvalRecurse" })
+-- Smoking uses up the lighter where it lies, hair gel and wallpaper paste go the same way.
 M.hideCargo(ItemContainer, ISEatFoodAction, "getRequiredItem", { "getFirstTypeEvalRecurse" })
 M.hideCargo(ItemContainer, ISTakePillAction, "getRequiredItem", { "getFirstTypeEvalRecurse" })
 M.hideCargo(ItemContainer, ISCutHair, "complete", { "getItemFromType", "getFirstTagRecurse" })
 M.hideCargo(ItemContainer, ISWallpaperAction, "complete", { "getFirstTagRecurse" })
--- Reloading: the loose rounds counted, and the magazine picked by the reload key.
+-- Reloading: the loose rounds counted, the round taken, and the magazine picked by the reload key.
 M.hideCargo(ItemContainer, ISReloadWeaponAction, "initVars", { "getItemCountRecurse" })
+M.hideCargo(ItemContainer, ISChamberRound, "chamberRound", { "RemoveOneOf" })
 M.hideCargo(HandWeapon, ISReloadWeaponAction, "BeginAutomaticReload", { "getBestMagazine" })
 M.hideCargo(HandWeapon, ISReloadWeaponAction, "ReloadBestMagazine", { "getBestMagazine" })
+-- Demolishing asks again for a sledgehammer when it is done, on the server too.
+M.hideCargo(ItemContainer, ISDestroyStuffAction, "hasSledgehammerInRange", { "getFirstEvalRecurse" })
 -- Picking up, taking apart and repairing furniture: the tools, and the parts a repair counts and removes on the server.
 for name, searches in pairs({
     hasTool = { "getFirstTypeRecurse" },

@@ -17,6 +17,7 @@ require "MinidoracatPackThrow/Rules"
 require "MinidoracatPackThrow/Info"
 require "TimedActions/ISInventoryTransferAction"
 require "ISUI/ISInventoryPaneContextMenu"
+require "XpSystem/ISUI/ISCharacterScreen"
 local M = MinidoracatPackThrow
 local CargoLock = { notices = 0 }
 M.CargoLock = CargoLock
@@ -118,6 +119,7 @@ local function carries(k, tag)
         return option[key]
     end
 end
+local sledge = carries(2, ItemTag.SLEDGEHAMMER)
 -- One option per item (its k-th argument): the capsule's own cannot be picked
 local function listed(k)
     return function(_, option, first) return notCargo(option["param" .. (first + k - 1)]) end
@@ -146,8 +148,8 @@ local barricades = {
 }
 
 -- The other options the engine adds by its own search, cargo included: what each needs outside capsules, by the
--- engine's rule (ISWorldObjectContextMenuLogic.java:1140-1220,1295,1430,1567,1792,1850-1984,2250,2320-2352,2462,2573,
--- 2620,2818,2870,2885,3056-3156,4066-4147,4503-4612). Short of it the option stays, greyed out with the reason.
+-- engine's rule (ISWorldObjectContextMenuLogic.java:463,1140-1220,1295,1430,1567,1792,1850-1984,2250,2320-2352,2462,2573,
+-- 2620,2818,2870,2885,3056-3156,3362-3392,4066-4147,4503-4612). Short of it the option stays, greyed out with the reason.
 -- `first`: which param of the option holds the handler's first argument after its target.
 local needs = {
     onRemovePlant = tool(ItemTag.CUT_PLANT),
@@ -157,11 +159,17 @@ local needs = {
     onUnbarricadeMetal = torch,
     onUnbarricadeMetalBar = torch,
     onTakeThing = tool(ItemTag.TAKE_DIRT), -- ISInventoryBuildMenu's: soil, sand, gravel, clay
+    onClearAshes = tool(ItemTag.CLEAR_ASHES),
+    onRemoveGroundCoverItemStump = tool(ItemTag.REMOVE_STUMP),
+    onRemoveGroundCoverItemHammerOrPickAxe = function(inv) -- ore
+        return inv:getFirstTagEvalRecurse(ItemTag.PICK_AXE, whole) or inv:getFirstTagEvalRecurse(ItemTag.STONE_MAUL, whole)
+            or inv:getFirstTagEvalRecurse(ItemTag.SLEDGEHAMMER, whole) or inv:getFirstTagEvalRecurse(ItemTag.CLUB_HAMMER, whole)
+    end,
     onScytheGrass = carries(1, ItemTag.SCYTHE),
     onRakeDung = carries(1, ItemTag.TAKE_DUNG),
     onDigGraves = carries(2, ItemTag.DIG_GRAVE),
     onFillGrave = carries(2, ItemTag.DIG_GRAVE),
-    onDestroy = carries(2, ItemTag.SLEDGEHAMMER),
+    onDestroy = function(inv, option, first) return sledge(inv, option, first) or option["param" .. first]:isBuildCheat() end,
     onFishingNet = listed(2),
     onAddBaitToWater = listed(1),
     onAddBaitToFishingNet = listed(3),
@@ -172,18 +180,24 @@ local needs = {
     -- and the first of them, a single one no list
     onTakeWater = function(inv, option, first)
         local listKey, itemKey = "param" .. (first + 1), "param" .. (first + 2)
-        local list, item = option[listKey], option[itemKey]
+        local list, item, sink = option[listKey], option[itemKey], option["param" .. first]
         if not item then
-            for i = #list, 1, -1 do
-                if M.inCapsule(list[i]) then table.remove(list, i) end
+            local kept = 0
+            for i = 1, #list do
+                local each = list[i]
+                list[i] = nil
+                if notCargo(each) then
+                    kept = kept + 1
+                    list[kept] = each
+                end
             end
-            return #list > 0
+            return kept > 0
         end
         if list and M.inCapsule(item) then
             option[itemKey] = inv:getFirstEvalRecurse(function(other)
                 local fluid = other:getFluidContainer()
                 return fluid ~= nil and other:getName() == item:getName() and not fluid:isFull()
-                    and fluid:canAddFluid(Fluid.Water) and notCargo(other)
+                    and fluid:canAddFluid(Fluid.Water) and sink:canTransferFluidTo(fluid) and notCargo(other)
             end)
             return option[itemKey]
         end
@@ -238,6 +252,14 @@ end)
 local function hideAll(owner, list)
     for name, searches in pairs(list) do M.hideCargo(ItemContainer, owner, name, searches) end
 end
+
+-- Hair and beard. Not at game start: the character window's buttons, made before that, keep the function they got.
+hideAll(ISCharacterScreen, {
+    hairMenu = { "containsEvalRecurse", "containsTypeRecurse", "containsTagEvalRecurse" },
+    beardMenu = { "containsEvalRecurse" },
+    onCutHair = { "getFirstEvalRecurse" },
+    onTrimBeard = { "getFirstEvalRecurse" },
+})
 
 -- Vanilla's menus pick the can, tool or material to use at any depth of what the player carries (issues #11, #14, #16
 -- and #17), so each of them searches without cargo (M.hideCargo, with the searches it makes).
@@ -345,13 +367,7 @@ Events.OnGameStart.Add(function()
     M.hideCargo(ItemContainer, ISButcherHookUI, "updateLabelAndButtons", { "getFirstTagEvalRecurse" })
     M.hideCargo(ItemContainer, ISHutchRoostParentPanel, "render", { "containsTagEvalRecurse" })
     M.hideCargo(ItemContainer, ISHutchUI, "onCleanFloor", { "getFirstTagEvalRecurse" })
-    -- one's own body: hair and beard, bandages (their action looks again, one bag deep, when it starts)
-    hideAll(ISCharacterScreen, {
-        hairMenu = { "containsEvalRecurse", "containsTypeRecurse", "containsTagEvalRecurse" },
-        beardMenu = { "containsEvalRecurse" },
-        onCutHair = { "getFirstEvalRecurse" },
-        onTrimBeard = { "getFirstEvalRecurse" },
-    })
+    -- bandages (their action looks again, one bag deep, when it starts)
     M.hideCargo(InventoryContainer, HealthPanelAction, "isValid", { "IsInventoryContainer" })
     M.hideCargo(InventoryContainer, HealthPanelAction, "perform", { "IsInventoryContainer" })
     -- lights: the wheel, and the key that takes the brightest one in hand
