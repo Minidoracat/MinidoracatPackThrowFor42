@@ -63,7 +63,8 @@ function Query.near(player, capsuleId)
     return nil
 end
 
--- Compact snapshot for display. parts: { id, c = condition, i = item, ic = item condition, u = uses, a = amount }.
+-- Compact snapshot for display. parts: { id, c = condition, i = item, ic = item condition, u = uses, a = amount,
+-- m = item's own capacity (absent: packed by 0.5.29 or earlier) }.
 -- An animal record (kind "animal") carries `animal` (Animal.view) instead of the vehicle fields; pregnancy and
 -- fertilization only when `breeding` (the asking player's Husbandry is above 2, the vanilla rule).
 function Query.summary(capsuleId, snap, breeding)
@@ -80,7 +81,7 @@ function Query.summary(capsuleId, snap, breeding)
     end
     local parts = {}
     for id, ps in pairs(snap.parts or {}) do
-        parts[#parts + 1] = { id = id, c = ps.cond, i = ps.item, ic = ps.icond, u = ps.uses, a = ps.amount }
+        parts[#parts + 1] = { id = id, c = ps.cond, i = ps.item, ic = ps.icond, u = ps.uses, a = ps.amount, m = ps.max }
     end
     local manifest = {}
     for ft, n in pairs(snap.manifest or {}) do manifest[#manifest + 1] = { ft = ft, n = n } end
