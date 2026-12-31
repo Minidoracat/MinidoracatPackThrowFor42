@@ -26,7 +26,7 @@ do
     if UI and UI.API_REVISION >= 24 and UI.CAPABILITIES.whatsNew and UI.WhatsNew then
         UI.WhatsNew.register({
             modId = "MinidoracatPackThrowFor42",
-            since = "0.5.27",
+            since = "0.5.29",
             name = "UI_MinidoracatPackThrow_OptionsTitle",
             text = "IGUI_MinidoracatPackThrow_WhatsNew",
         })
@@ -71,7 +71,7 @@ end
 -- press, admin restore, a sphere's release), worded by Why_<code>_RELEASE where there is one (SAFEHOUSE: packing says
 -- "in someone else's safehouse", landing "the spot is in someone else's safehouse"); vehicle: the target is a vehicle,
 -- worded by Why_<code>_VEHICLE where there is one (WRONG_ITEM: a capsule at an animal says "use a Pal Sphere", a
--- sphere at a vehicle "a Pal Sphere can't take vehicles").
+-- sphere at a vehicle "a Pal Sphere can't take vehicles"; SAFEHOUSE: the body reaches into one, move it out first).
 function Notify.reason(code, release, vehicle)
     local key = "IGUI_MinidoracatPackThrow_Why_" .. tostring(code)
     return (release and getTextOrNull(key .. "_RELEASE")) or (vehicle and getTextOrNull(key .. "_VEHICLE"))

@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "la capsule se trouve dans l'abri de quelqu'un d'autre",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "laissez une case libre près de la capsule, hors du contour du véhicule",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "l'endroit est dans l'abri de quelqu'un d'autre",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "le véhicule dépasse dans l'abri de quelqu'un d'autre ; déplacez-le d'abord",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "aucun animal ni véhicule ici",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capturer : %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Chance de réussite : %1 %%",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Une %1 vide est revenue dans votre inventaire.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "L'animal n'a pas été libéré",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "La base mobile ANCHOR ne perd plus ses équipements de toit en capsule. Repliez la cabine avant de la ranger."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Tout le véhicule compte : pas de sortie sur un véhicule garé, ni de rangement s'il dépasse dans l'abri d'un autre."
 }

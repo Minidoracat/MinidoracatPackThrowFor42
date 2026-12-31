@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "膠囊在別人的安全屋裡",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "請在膠囊旁留一格能站的位置，要在車框外",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "落點在別人的安全屋裡",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "車身壓到別人的安全屋，先把車移開",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "那裡沒有動物或車",
     "IGUI_MinidoracatPackThrow_CaptureFits": "抓取：%1",
     "IGUI_MinidoracatPackThrow_WildChance": "成功率：%1%%",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "沒有放出動物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丟出收納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "移動基地 ANCHOR 收進膠囊再放出，車頂的配件不會再不見。車廂展開著時不能收，要先收合。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "放車、收車改看整個車身：碰到別台車就放不下，壓到別人的安全屋就不能收，長拖車的車頭、皮卡的保險桿都算。"
 }

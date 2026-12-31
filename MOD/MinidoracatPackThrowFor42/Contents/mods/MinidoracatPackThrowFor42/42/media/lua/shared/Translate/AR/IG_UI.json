@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "la cápsula está en el refugio de otra persona",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "deja espacio para estar junto a la cápsula, fuera del contorno del vehículo",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "el lugar está en el refugio de otra persona",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "parte del vehículo está en el refugio de otra persona; muévelo primero",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "ahí no hay ningún animal ni vehículo",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capturar: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Probabilidad de éxito: %1%%",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "La base móvil ANCHOR ya no pierde las piezas del techo al guardarla y sacarla. Repliega la cabina antes de guardarla."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Ahora cuenta todo el vehículo: no se saca sobre otro aparcado ni se guarda si toca el refugio de otra persona."
 }

@@ -51,6 +51,8 @@ end
 
 -- 假物品／容器：只做 Store、Guard、Admin 用到的方法。AddItem 刻意不從舊容器移除（漏呼叫 Remove 會被抓到）
 local nextItemId = 1000
+BaseVehicle = { allocVector3f = function() return { x = function(v) return v[1] end, y = function(v) return v[2] end } end,
+    releaseVector3f = function() end }
 local function javaList(l)
     return { size = function() return #l end, get = function(_, i) return l[i + 1] end }
 end
@@ -1293,7 +1295,7 @@ function vehicleScript(w, l, o)
     return { getExtents = function() return vec({ w, o.h or 1, l }) end, neverSpawnKey = function() return false end,
         getCenterOfMassOffset = function() return vec({ 0, 0, o.com or 0 }) end,
         useChassisPhysicsCollision = function() return o.chassis ~= nil end,
-        getPhysicsChassisShape = function() return vec({ o.chassis[1], 1, o.chassis[2] }) end,
+        getPhysicsChassisShape = function() return vec(o.chassis and { o.chassis[1], 1, o.chassis[2] } or none) end,
         getPhysicsShapeCount = function() return #(o.shapes or {}) end,
         getPhysicsShape = function(_, i)
             local s = o.shapes[i + 1]
@@ -1326,6 +1328,7 @@ check(bN.y2 - bN.y1 > bN.x2 - bN.x1 and bE.x2 - bE.x1 > bE.y2 - bE.y1, "朝北�
 -- 假格子：預設空曠的戶外地面
 IsoFlagType = { solidfloor = "solidfloor" }
 for k in pairs(loadedSquares) do loadedSquares[k] = nil end
+loadedCars = {}
 local function fakeSquare(x, y)
     local s = { x = x, y = y, free = true, floor = true, outside = true, wallE = false, wallS = false }
     function s:getX() return self.x end
@@ -4611,6 +4614,7 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
         function v:isKeysInIgnition() return false end
         function v:getCurrentKey() return nil end
         function v:getKeyId() return 7 end
+        function v:getWorldPos(lx, ly, lz, out) out[1], out[2] = v:getX() + lx, v:getY() + lz; return out end
         function v:isIntersectingSquare(x, y, z) return z == 0 and x >= x1 and x <= x2 and y >= y1 and y <= y2 end
         for x = x1, x2 do for y = y1, y2 do sq(x, y).vehicle = v end end
         return v
@@ -4828,8 +4832,8 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
     check(thrown == true and #scheduled == 1 and sp.mode == "capture" and sp.cap and sp.cap.kind == "animal" and sp.cap.tid == 31
         and flights[1] and flights[1].empty == true and flights[1].capsuleId == c1.id,
         "抓取：排落地（mode capture、帶目標），飛行特效畫空膠囊、帶膠囊編號（沒中時好收掉）")
-    check(inHouse == false and houseSent.why == "SAFEHOUSE" and #scheduled == 1 and stranger.inv:getItemWithIDRecursiv(c2.id) == c2,
-        "丟出抓取別人安全屋裡的動物：丟擲前就被拒 SAFEHOUSE，膠囊留在背包、不排落地")
+    check(inHouse == false and houseSent.why == "SAFEHOUSE" and houseSent.kind == "animal" and #scheduled == 1 and stranger.inv:getItemWithIDRecursiv(c2.id) == c2,
+        "丟出抓取別人安全屋裡的動物：丟擲前就被拒 SAFEHOUSE（回覆標明是動物，提示不說成車），膠囊留在背包、不排落地")
 
     -- Throw.capture (landing): the pack path with the thrown capsule, or a miss that drops it
     local packed = {}
@@ -4990,7 +4994,8 @@ local function captureCases() -- 獨立函式：主程式的 local 已接近 200
             "IGUI_MinidoracatPackThrow_Why_NO_TARGET", "IGUI_MinidoracatPackThrow_CaptureFits", "IGUI_MinidoracatPackThrow_CaptureTarget",
             "IGUI_MinidoracatPackThrow_CaptureNoFit", "IGUI_MinidoracatPackThrow_Captured", "IGUI_MinidoracatPackThrow_CaptureFailed",
             "IGUI_MinidoracatPackThrow_CaptureDropped", "IGUI_MinidoracatPackThrow_DroppedAtFeet",
-            "IGUI_MinidoracatPackThrow_CapturedHere", "IGUI_MinidoracatPackThrow_CaptureKept" },
+            "IGUI_MinidoracatPackThrow_CapturedHere", "IGUI_MinidoracatPackThrow_CaptureKept",
+            "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE" },
         ContextMenu = { "ContextMenu_MinidoracatPackThrow_Capture" },
         UI = { "UI_MinidoracatPackThrow_Why_SAFEHOUSE" },
     }
@@ -5499,7 +5504,7 @@ local function toastCases() -- 獨立函式：主程式的 local 已接近 200 �
     getText = function(key, a) return a and (key .. "(" .. a .. ")") or key end
     -- like the game: getTextOrNull is nil for a key no file has (only these _VEHICLE / _RELEASE variants exist)
     local real = { IGUI_MinidoracatPackThrow_Why_WRONG_ITEM_VEHICLE = true, IGUI_MinidoracatPackThrow_Why_WRONG_ITEM_RELEASE = true,
-        IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE = true }
+        IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE = true, IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE = true }
     getTextOrNull = function(key)
         if (key:find("_VEHICLE$") or key:find("_RELEASE$")) and not real[key] then return nil end
         return key
@@ -5874,8 +5879,9 @@ end
 infoCases()
 
 print("CargoLock：容器欄不列容器是空的裝車膠囊與帕魯球（貨物在貨物倉的也算空）；容器裡有貨物的膠囊、別的空袋子照列，照版面往前補位")
-ISRepairEngine, ISWashVehicle = {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
+ISRepairEngine, ISWashVehicle, ISFixGenerator, ISCleanBlood, ISCleanGraffiti = {}, {}, {}, {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
 loaded["Vehicles/TimedActions/ISRepairEngine"], loaded["Vehicles/TimedActions/ISWashVehicle"] = true, true
+loaded["TimedActions/ISFixGenerator"], loaded["TimedActions/ISCleanBlood"], loaded["TimedActions/ISCleanGraffiti"] = true, true, true
 local function shellCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { Events = Events, xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, loaded = {} }
@@ -5940,7 +5946,7 @@ local function fuelCases()
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, vmenu = ISVehicleMenu,
         pmenu = ISVehiclePartMenu, utils = VehicleUtils, ic = ItemContainer, cmt = __classmetatables, Events = Events, loaded = {} }
-    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = {}, {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
     for _, k in ipairs(keys) do saved.loaded[k] = loaded[k]; loaded[k] = true end
     local starts = {}
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } },
@@ -6121,7 +6127,7 @@ local function fuelCases()
 
     ISInventoryTransferAction, ISInventoryPaneContextMenu, ISVehicleMenu, ISVehiclePartMenu = saved.xfer, saved.menu, saved.vmenu, saved.pmenu
     VehicleUtils, ItemContainer, __classmetatables, Events = saved.utils, saved.ic, saved.cmt, saved.Events
-    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing = nil, nil, nil
+    ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = nil, nil, nil, nil
     for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
 end
 fuelCases()
@@ -6133,17 +6139,20 @@ do -- 主程式的 local 已到 200 個上限
 local function vehicleCases()
     local NAMES = { "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
         "ISVehiclePartMenu", "ISVehicleMechanics", "ISRepairEngine", "ISWashVehicle", "VehicleUtils", "ItemContainer", "Fixing",
-        "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer" }
+        "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer", "ISFixGenerator", "ISCleanBlood",
+        "ISCleanGraffiti", "ISCampingMenu", "ItemTag", "ZomboidGlobals" }
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved, savedLoaded, starts = {}, {}, {}
     for _, n in ipairs(NAMES) do saved[n] = _G[n] end
     for _, k in ipairs(keys) do savedLoaded[k] = loaded[k]; loaded[k] = true end
-    local preFill
+    local preFill, fillMenu
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end },
-        OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end } },
+        OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end },
+        OnFillWorldObjectContextMenu = { Add = function(fn) fillMenu = fn end } },
         { __index = function() return { Add = function() end } end })
     function instanceof(o, cls)
         if cls == "DrainableComboItem" then return o.uses ~= nil end
+        if cls == "IsoWindowFrame" then return o.frame == true end
         return saved.instanceof(o, cls)
     end
 
@@ -6181,6 +6190,11 @@ local function vehicleCases()
         getAllTypeEvalRecurse = function(inv, what, pred, list) return into(list, walk(inv, is(what, pred), {})) end,
         getSomeTypeRecurse = function(inv, what, n) return into(nil, some(walk(inv, is(what), {}), n)) end,
         getSomeTypeEvalRecurse = function(inv, what, pred, n) return into(nil, some(walk(inv, is(what, pred), {}), n)) end,
+        getAllTagEvalRecurse = function(inv, tag, pred, list) return into(list, walk(inv, tagged(tag, pred), {})) end,
+        containsTagEvalRecurse = function(inv, tag, pred) return #walk(inv, tagged(tag, pred), {}) > 0 end,
+        containsTagEval = function(inv, tag, pred) return #walk(inv, tagged(tag, pred), {}) > 0 end, -- 名字沒寫，也進袋子（:1206、1567）
+        containsTypeRecurse = function(inv, what) return #walk(inv, is(what, function(x) return not x.broken end), {}) > 0 end,
+        getCountTypeEvalRecurse = function(inv, what, pred) return #walk(inv, is(what, pred), {}) end,
         getBestTypeEvalRecurse = function(inv, what, compare)
             local best
             for _, x in ipairs(walk(inv, is(what), {})) do if not best or compare(x, best) > 0 then best = x end end
@@ -6335,6 +6349,7 @@ local function vehicleCases()
     }
     local p = newPlayer("mechanic")
     ISVehiclePartMenu.player = p
+    local world = {} -- 世界右鍵選單的工作（issue #16），在下面的 worldVanilla 填
     p.inv.getFirstTypeRecurse = nil -- 假容器自己的方法會蓋住被測的那份
     setmetatable(p.inv, { __index = methods })
     VehicleUtils = { getContainers = function(n)
@@ -6356,11 +6371,108 @@ local function vehicleCases()
     end
 
     getSpecificPlayer = function() return p end
-    Fluid = { Petrol = "Petrol" }
+    Fluid = { Petrol = "Petrol", Bleach = "Bleach" }
+    ItemTag = { CAR_BATTERY = "carBattery", SCREWDRIVER = "screwdriver", PIPE_WRENCH = "pipeWrench", START_FIRE = "startFire",
+        HAMMER = "hammer", CLEAN_STAINS = "mop" }
+    ZomboidGlobals = { CleanBloodBleachAmount = 0.24999, CleanGraffitiPetrolAmount = 1.24999 }
+    local function fluidOver(kind, litres)
+        return function(x)
+            local f = x:getFluidContainer()
+            return f ~= nil and f:contains(kind) and f:getAmount() >= litres
+        end
+    end
+    local bleach, stainPetrol = fluidOver("Bleach", ZomboidGlobals.CleanBloodBleachAmount), fluidOver("Petrol", ZomboidGlobals.CleanGraffitiPetrolAmount)
+    local function worldVanilla() -- 原版函式，只留找東西、用東西那幾行
+        local W = ISWorldObjectContextMenu
+        local function charge(x) return x.charge ~= nil and x.charge < 1 end
+        local inv = p.inv
+        local function list(key, l) for i = 0, l:size() - 1 do world[key .. (i + 1)] = l:get(i) end end
+        function W.handleCarBatteryCharger() -- ISWorldObjectContextMenu.lua:472-475
+            local l = inv:getAllTypeEvalRecurse("Base.CarBattery1", charge)
+            inv:getAllTypeEvalRecurse("Base.CarBattery2", charge, l)
+            inv:getAllTypeEvalRecurse("Base.CarBattery3", charge, l)
+            inv:getAllTagEvalRecurse(ItemTag.CAR_BATTERY, charge, l)
+            list("charge", l)
+        end
+        function W.onAddFuelGenerator() list("genfuel", inv:getAllEvalRecurse(fluidOver("Petrol", 0.001))) end -- :571-578
+        function W.onFixGenerator() world.genfix = inv:getFirstTypeRecurse("ElectronicsScrap") end -- :557
+        function W.doLightSwitchOption() -- :1250、1267-1270、1299
+            world.modify = inv:containsTagEvalRecurse(ItemTag.SCREWDRIVER, notBroken) and inv:containsTypeRecurse("ElectronicsScrap") or nil
+            world.addBattery = inv:containsTypeRecurse("Battery") or nil
+            list("battery", inv:getAllTypeEvalRecurse("Battery", function(x) return x.uses > 0 end))
+            list("bulb", inv:getAllEvalRecurse(function(x) return x.type:find("LightBulb", 1, true) ~= nil end))
+        end
+        function W.onLightModify() -- :1374-1375
+            world.driver, world.scrap = inv:getFirstTagEvalRecurse(ItemTag.SCREWDRIVER, notBroken), inv:getFirstTypeRecurse("ElectronicsScrap")
+        end
+        function W.onPlumbItem() -- :1532
+            world.wrench = inv:getFirstTypeEvalRecurse("PipeWrench", notBroken) or inv:getFirstTagEvalRecurse(ItemTag.PIPE_WRENCH, notBroken)
+            assert(world.wrench, "vanilla equips nil")
+        end
+        function W.onBurnCorpse() -- :1642-1645
+            world.fire = inv:getFirstTagRecurse(ItemTag.START_FIRE) or inv:getFirstTypeRecurse("Lighter") or inv:getFirstTypeRecurse("Matches")
+            world.petrol = W.equip(p, fluidOver("Petrol", 0.099))
+        end
+        function W.onAddSheet() world.sheet = inv:getFirstTypeRecurse("Sheet") end -- :2077
+        function W.onAddSheetRope(_, window, _, sheetRope) -- :2193-2212
+            local n = window:countAddSheetRope()
+            local first, second = "Rope", "SheetRope"
+            if sheetRope then first, second = second, first end
+            local l = inv:getSomeTypeRecurse(first, n)
+            if l:size() < n then l = inv:getSomeTypeRecurse(second, n) end
+            if l:size() < n then return end
+            if not window:getSprite():getProperties():has("TieSheetRope") then
+                world.hammer, world.nail = inv:getFirstTagEvalRecurse(ItemTag.HAMMER, notBroken), inv:getFirstTypeRecurse("Nails")
+                if not world.hammer or not world.nail then return end
+            end
+            list("rope", l)
+        end
+        function W.canCleanBlood(pl, square) -- :2304-2308
+            return square ~= nil and pl:getInventory():containsEvalRecurse(bleach) and pl:getInventory():containsTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.doCleanBlood() -- :2326、2333
+            world.bleach, world.mop = inv:getFirstEvalRecurse(bleach), inv:getFirstTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.canCleanGraffiti(pl, square) -- :2348-2355：不看油量
+            return square ~= nil and pl:getInventory():containsEvalRecurse(fluidOver("Petrol", 0.001))
+                and pl:getInventory():containsTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.doCleanGraffiti() -- :2374、2383
+            world.solvent = inv:getFirstEvalRecurse(fluidOver("Petrol", 0.001))
+            world.wallMop = inv:getFirstTagEvalRecurse(ItemTag.CLEAN_STAINS, notBroken)
+        end
+        function W.addToolTip() return {} end
+        ISCampingMenu = { -- ISCampingMenu.lua:509-526、585-601；getContainers 已濾掉膠囊，主背包還會往下找
+            onAddFuel = function() world.fuel = inv:getFirstTypeEvalRecurse("Base.Book", notBroken) end,
+            onLightFromLiterature = function() world.tinder = inv:getFirstTypeEvalRecurse("Base.Book", notBroken) end,
+        }
+    end
+    worldVanilla()
+    local queued -- 修理發電機：做完接著修的那一份
+    ISFixGenerator = { -- ISFixGenerator.lua:6-10、36-49、62-77；扣料只看主背包，拿到的不在那裡就等於沒扣
+        isValid = function(self) return self.cond < 100 and self.chr:getInventory():containsTypeRecurse("ElectronicsScrap") end,
+        continueFixing = function(self) queued = self.chr:getInventory():getFirstTypeRecurse("ElectronicsScrap") end,
+        complete = function(self)
+            local scrap = self.chr:getInventory():getFirstTypeRecurse("ElectronicsScrap")
+            if not scrap then return false end
+            self.chr:getInventory():Remove(scrap)
+            self.cond, self.used = self.cond + 4, scrap
+            if self.sp then ISFixGenerator.continueFixing(self) end
+            return true
+        end,
+    }
+    ISCleanBlood = { isValid = function(self) -- ISCleanBlood.lua:17-19
+        local inv = self.chr:getInventory()
+        return inv:containsEvalRecurse(bleach) and inv:containsTagEval(ItemTag.CLEAN_STAINS, notBroken)
+    end }
+    ISCleanGraffiti = { isValid = function(self) -- ISCleanGraffiti.lua:13-15
+        local inv = self.chr:getInventory()
+        return inv:containsEvalRecurse(stainPetrol) and inv:containsTagEval(ItemTag.CLEAN_STAINS, notBroken)
+    end }
     -- 專用伺服器不執行 client 檔，server 檔（VehicleUtils）比 shared 晚載入：載入 shared 檔與下面兩項檢查時，這些表都不存在
     local later = { M = M.CargoLock }
     for _, n in ipairs({ "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
-        "ISVehiclePartMenu", "ISVehicleMechanics", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
+        "ISVehiclePartMenu", "ISVehicleMechanics", "ISCampingMenu", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
     M.CargoLock, M.hideCargo = nil, nil
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
 
@@ -6370,9 +6482,9 @@ local function vehicleCases()
         function it:getCurrentUses() return self.uses end
         function it:isBroken() return self.broken == true end
         function it:getFluidContainer()
-            local litres = self.litres
+            local litres, kind = self.litres or self.bleach, self.bleach and "Bleach" or "Petrol"
             if not litres then return nil end
-            return { isEmpty = function() return litres == 0 end, contains = function(_, f) return f == "Petrol" and litres > 0 end,
+            return { isEmpty = function() return litres == 0 end, contains = function(_, f) return f == kind and litres > 0 end,
                 getAmount = function() return litres end, getCapacity = function() return 10 end }
         end
         return it
@@ -6387,7 +6499,7 @@ local function vehicleCases()
     local capsule, inner = instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
     p.inv:AddItem(capsule)
     put(capsule.inv, kit(20, 5, 1))
-    put(capsule.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.EngineParts"), inner })
+    put(capsule.inv, { item("Base.EngineParts"), item("Base.EngineParts"), item("Base.EngineParts"), item("Base.ElectronicsScrap"), inner })
     put(inner.inv, { item("Base.EngineParts"), item("Base.TirePump") })
     local function cargo() -- 貨物有沒有少：件數、噴燈次數、水、油
         local n, uses, water, litres = 0, 0, 0, 0
@@ -6397,8 +6509,14 @@ local function vehicleCases()
         return n .. "/" .. uses .. "/" .. water .. "/" .. litres
     end
     local before = cargo()
-    local engine, wash = { chr = p, cond = 40 }, { chr = p }
+    local engine, wash, generator = { chr = p, cond = 40 }, { chr = p }, { chr = p, cond = 50 }
 
+    check(ISFixGenerator.complete(generator) == false and generator.cond == 50 and cargo() == before,
+        "只載入 shared 檔、廢料只在膠囊裡：修發電機做不成、狀況不變，貨物沒少")
+    local scrap = item("Base.ElectronicsScrap")
+    p.inv:AddItem(scrap)
+    check(ISFixGenerator.complete(generator) == true and generator.cond == 54 and generator.used == scrap and scrap.container == nil
+        and cargo() == before, "只載入 shared 檔、自己也有廢料：修發電機用掉自己的，貨物沒少")
     local worked = ISRepairEngine.complete(engine)
     ISWashVehicle.useWater(wash, 4)
     check(worked == true and engine.cond == 40 and ISWashVehicle.getWaterAmountForPlayer(p) == 0 and cargo() == before,
@@ -6518,7 +6636,216 @@ local function vehicleCases()
     ISRepairEngine.complete(engine)
     check(engine.cond == 49 and cargo() == before, "膠囊放在書包裡：修引擎只用自己的 3 個")
 
+    print("CargoLock：電瓶充電器、發電機、燈、接水、燒屍、營火、床單與繩梯、清潔都不選也不用掉膠囊貨物（issue #16），一般背包照找")
+    local function worldCases()
+        for i = #p.inv.list, 1, -1 do p.inv:Remove(p.inv.list[i]) end
+        local function goods()
+            return { item("Base.CarBattery1", { charge = 0.5 }), item("Base.CarBattery2", { charge = 0.5 }), item("Mod.Cell", { charge = 0.5, tag = "carBattery" }),
+                item("Base.PetrolCan", { litres = 2 }), item("Base.ElectronicsScrap"), item("Base.LightBulbRed"), item("Base.Battery", { uses = 3 }),
+                item("Base.Screwdriver", { tag = "screwdriver" }), item("Base.PipeWrench", { tag = "pipeWrench" }), item("Mod.Flint", { tag = "startFire" }),
+                item("Base.Sheet"), item("Base.SheetRope"), item("Base.SheetRope"), item("Base.Hammer", { tag = "hammer" }), item("Base.Nails"),
+                item("Base.Bleach", { bleach = 1 }), item("Base.Mop", { tag = "mop" }), item("Base.Book"), item("Base.Rope"), item("Base.Rope") }
+        end
+        -- 膠囊放在自己的書包前面的另一個袋子裡，貨物有一半在貨物裡的袋子：引擎先找到的是貨物
+        local satchel, mine, box, inside = newItem("Base.Bag_Schoolbag", true), newItem("Base.Bag_Schoolbag", true),
+            instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
+        satchel.inv:AddItem(box)
+        box.inv:AddItem(inside)
+        for i, x in ipairs(goods()) do (i % 2 == 0 and inside or box).inv:AddItem(x) end
+        box.inv:AddItem(item("Base.Lighter"))
+        local total = #walk(box.inv, yes, {})
+        local function wall(tie, frame)
+            return { frame = frame, countAddSheetRope = function() return 2 end, getSprite = function() return { getProperties = function()
+                return { has = function(_, k) return tie == true and k == "TieSheetRope" end } end } end }
+        end
+        -- 引擎自己判斷要不要列（ISWorldObjectContextMenuLogic.java，行號見 CargoLock.lua）：故意不經過被換掉的搜尋
+        local function engineMenu(window)
+            local W, sub = ISWorldObjectContextMenu, { options = {} }
+            local top, by = { options = { { name = "Mod", subOption = 0 }, { name = "Window", subOption = 7 } }, -- 別的 MOD 沒登記的子選單查不到
+                getSubMenu = function(_, n) return n == 7 and sub or nil end }, {}
+            local function has(pred) return #walk(p.inv, pred, {}) > 0 end
+            local function add(menu, fn, ...)
+                local a, b, c = ...
+                local o = { param1 = W[fn], param2 = "objects", param3 = a, param4 = b, param5 = c }
+                menu.options[#menu.options + 1] = o
+                by[fn] = o
+                return o
+            end
+            local burn = has(function(x) return x.litres ~= nil and x.litres > 0.5 end)
+            if burn and (has(tagged("startFire")) or has(is("Lighter", notBroken)) or has(is("Matches", notBroken))) then add(top, "onBurnCorpse", 0, "corpse") end
+            if not has(is("PipeWrench", notBroken)) and not has(tagged("pipeWrench", notBroken)) then
+                add(top, "onPlumbItem", 0, "sink").notAvailable = true
+            else add(top, "onPlumbItem", 0, "sink") end
+            local fix = add(sub, "onFixGenerator", "generator", 0)
+            if not has(is("ElectronicsScrap", notBroken)) then fix.notAvailable, fix.toolTip = true, "vanilla" end
+            if has(is("Sheet", notBroken)) then add(sub, "onAddSheet", window, 0) end
+            local sheets, ropes = #walk(p.inv, is("SheetRope"), {}) >= 2, #walk(p.inv, is("Rope"), {}) >= 2
+            if window.frame then
+                if has(is("Nails", notBroken)) and (sheets or ropes) then add(sub, "onAddSheetRope", window, 0, sheets).name = sheets and "sheet ropes" or "ropes" end
+            elseif window:getSprite():getProperties():has("TieSheetRope") or has(is("Nails", notBroken)) and has(tagged("hammer", notBroken)) then
+                if sheets then by.sheets = add(sub, "onAddSheetRope", window, 0, true) end
+                if ropes then by.ropes = add(sub, "onAddSheetRope", window, 0, false) end
+            end
+            fillMenu(0, top, "objects", false)
+            return by
+        end
+        local function on(option) return option ~= nil and not option.notAvailable end
+        local FULL = "addBattery battery1 bleach bulb1 charge1 charge2 charge3 driver fire fuel genfix genfuel1 hammer modify mop nail petrol rope1 rope2 scrap sheet solvent tinder wallMop wrench"
+        -- 每個工作都做一次：挑到、列出的名字；挑到貨物的寫 !名字
+        local function jobs()
+            local W = ISWorldObjectContextMenu
+            for k in pairs(world) do world[k] = nil end
+            for _, fn in ipairs({ "handleCarBatteryCharger", "onAddFuelGenerator", "onFixGenerator", "doLightSwitchOption", "onLightModify",
+                "onPlumbItem", "onBurnCorpse", "onAddSheet", "doCleanBlood", "doCleanGraffiti" }) do W[fn]() end
+            W.onAddSheetRope(nil, wall(), 0, true)
+            ISCampingMenu.onAddFuel()
+            ISCampingMenu.onLightFromLiterature()
+            local out = {}
+            for k, x in pairs(world) do out[#out + 1] = (type(x) == "table" and M.inCapsule(x) and "!" or "") .. k end
+            table.sort(out)
+            return table.concat(out, " ")
+        end
+        local function menu()
+            local by = engineMenu(wall())
+            local W, out = ISWorldObjectContextMenu, {}
+            W.fetchVars = { haveBlood = "square", haveGraffiti = "square" } -- 引擎連貨物一起找，所以兩個都記下了
+            preFill(0)
+            for _, k in ipairs({ "onBurnCorpse", "onPlumbItem", "onFixGenerator", "onAddSheet", "sheets", "ropes" }) do
+                if on(by[k]) then out[#out + 1] = k end
+            end
+            if W.fetchVars.haveBlood then out[#out + 1] = "blood" end
+            if W.fetchVars.haveGraffiti then out[#out + 1] = "graffiti" end
+            return table.concat(out, " "), by
+        end
+        local clean = { chr = p }
+        local ALL = "onBurnCorpse onPlumbItem onFixGenerator onAddSheet sheets ropes blood graffiti"
+
+        p.inv:AddItem(satchel)
+        local seen, listed, by = jobs(), menu()
+        check(seen == "" and listed == "" and by.onBurnCorpse.toolTip.description == getText("IGUI_MinidoracatPackThrow_CargoLocked")
+            and by.onFixGenerator.toolTip.description == by.onBurnCorpse.toolTip.description,
+            "東西只在膠囊裡：一樣都不選（" .. seen .. "），引擎自己列的選項變灰並寫原因（" .. listed .. "）")
+        local gen = { chr = p, cond = 50, sp = true }
+        queued = nil
+        check(ISFixGenerator.isValid(gen) == false and ISFixGenerator.complete(gen) == false and gen.cond == 50 and queued == nil
+            and not ISCleanBlood.isValid(clean) and not ISCleanGraffiti.isValid(clean),
+            "東西只在膠囊裡：修發電機不加狀況、也不接著修；清血跡、清塗鴉的動作不成立")
+        ISFixGenerator.continueFixing(gen) -- 多人的客戶端：perform 直接找下一份
+        check(queued == nil, "東西只在膠囊裡：多人接著修也不排膠囊裡的廢料")
+
+        for _, where in ipairs({ "主背包", "一般書包", "一般書包，沒帶膠囊" }) do
+            p.inv:AddItem(mine)
+            local home = where == "主背包" and p.inv or mine.inv
+            local own = put(home, goods())
+            if where == "一般書包，沒帶膠囊" then p.inv:Remove(satchel) end
+            seen, listed = jobs(), menu()
+            check(seen == FULL and listed == ALL, "自己的在" .. where .. "：每個工作挑到的、列出的都是自己的（" .. seen .. "；" .. listed .. "）")
+            check(ISCleanBlood.isValid(clean) and ISCleanGraffiti.isValid(clean), "自己的在" .. where .. "：清血跡、清塗鴉做得下去")
+            for _, x in ipairs(own) do x.container:Remove(x) end
+            p.inv:Remove(mine)
+        end
+        listed, by = menu()
+        check(by.onFixGenerator.toolTip == "vanilla" and by.onBurnCorpse == nil and by.onAddSheet == nil, "身上什麼都沒有：原版自己的灰字與不列照舊")
+
+        -- 修發電機：廢料先搬到主背包再用；做完找下一份，也只找自己的
+        p.inv:AddItem(satchel)
+        p.inv:AddItem(mine)
+        local first, second = item("Base.ElectronicsScrap"), item("Base.ElectronicsScrap")
+        p.inv:AddItem(first)
+        mine.inv:AddItem(second)
+        ISFixGenerator.complete(gen)
+        local next1 = queued
+        second.container:Remove(second)
+        p.inv:AddItem(second)
+        ISFixGenerator.complete(gen)
+        check(gen.cond == 58 and next1 == second and gen.used == second and queued == nil and second.container == nil and #walk(box.inv, yes, {}) == total,
+            "修發電機：用掉自己的 2 份、接著修只排自己的，膠囊裡的沒少（狀況 " .. gen.cond .. "）")
+
+        -- 門檻：燒屍的汽油要超過 0.5 公升、清塗鴉要 1.25 公升，自己的不夠就不拿貨物湊
+        local own = item("Base.PetrolCan", { litres = 0.5 })
+        put(mine.inv, { own, item("Base.Matches"), item("Base.Mop", { tag = "mop" }) })
+        local half = menu()
+        own.litres = 0.6
+        local more = menu()
+        own.litres = 1.25
+        local enough = menu()
+        check(half == "" and more == "onBurnCorpse" and enough == "onBurnCorpse graffiti",
+            "自己的汽油 0.5／0.6／1.25 公升：燒屍要超過 0.5、清塗鴉要 1.25（" .. half .. "｜" .. more .. "｜" .. enough .. "）")
+        for i = #mine.inv.list, 1, -1 do mine.inv:Remove(mine.inv.list[i]) end
+
+        -- 沒有點火標籤的打火機（引擎的型別備援，這條才看壞沒壞；原版的打火機有標籤）：自己的壞了、膠囊裡有好的就不能燒
+        local lighter = item("Base.Lighter", { broken = true })
+        put(mine.inv, { item("Base.PetrolCan", { litres = 2 }), lighter })
+        local broke = menu()
+        lighter.broken = false
+        check(broke == "" and menu() == "onBurnCorpse", "燒屍：沒有點火標籤的打火機壞了就變灰，好的才能用")
+        for i = #mine.inv.list, 1, -1 do mine.inv:Remove(mine.inv.list[i]) end
+
+        -- 要兩樣東西的工作：自己只有其中一樣、另一樣在膠囊裡，也做不了
+        local crossed = {}
+        for _, x in ipairs({ item("Base.Mop", { tag = "mop" }), item("Base.Bleach", { bleach = 1 }), item("Base.PetrolCan", { litres = 2 }),
+            item("Base.ElectronicsScrap"), item("Base.Screwdriver", { tag = "screwdriver" }) }) do
+            local W = ISWorldObjectContextMenu
+            mine.inv:AddItem(x)
+            world.modify = nil
+            W.doLightSwitchOption()
+            if ISCleanBlood.isValid(clean) or ISCleanGraffiti.isValid(clean) or W.canCleanBlood(p, "square") or W.canCleanGraffiti(p, "square")
+                or world.modify then crossed[#crossed + 1] = x.type end
+            mine.inv:Remove(x)
+        end
+        check(#crossed == 0, "清血跡、清塗鴉、改裝檯燈：自己只有一樣、另一樣在膠囊裡，不能做（" .. table.concat(crossed, ",") .. "）")
+
+        -- 扳手：壞的不算；自己只有別的 MOD 的（標籤）扳手也算，而且就用那支
+        local bad = item("Base.PipeWrench", { broken = true, tag = "pipeWrench" })
+        mine.inv:AddItem(bad)
+        local withBad = on(engineMenu(wall()).onPlumbItem)
+        local tag = item("Mod.Wrench", { tag = "pipeWrench" })
+        mine.inv:AddItem(tag)
+        ISWorldObjectContextMenu.onPlumbItem()
+        check(not withBad and on(engineMenu(wall()).onPlumbItem) and world.wrench == tag, "接水：自己的扳手壞了就變灰，自己只有標籤扳手時用那支")
+        mine.inv:Remove(bad)
+        mine.inv:Remove(tag)
+        world.wrench = nil
+        check(pcall(ISWorldObjectContextMenu.onPlumbItem, "objects", 0, "sink") and world.wrench == nil,
+            "接水：點下去時自己的扳手已經不在身上，什麼都不做（原版會拿著空值往下做、引擎報錯）")
+
+        -- 繩梯：需要 2 條，自己的不夠不湊；兩種繩子分開看；窗框只有一項，自己的普通繩夠就能做；鎚子、釘子要自己的
+        local ropes = put(mine.inv, { item("Base.SheetRope"), item("Base.Rope"), item("Base.Nails"), item("Base.Hammer", { tag = "hammer" }) })
+        local mixed = engineMenu(wall())
+        local extra = item("Base.Rope")
+        local mixedFrame = engineMenu(wall(false, true)).onAddSheetRope
+        mine.inv:AddItem(extra)
+        local two, frame = engineMenu(wall()), engineMenu(wall(false, true)).onAddSheetRope
+        local sheet2 = item("Base.SheetRope")
+        mine.inv:AddItem(sheet2)
+        local both = engineMenu(wall(false, true)).onAddSheetRope
+        mine.inv:Remove(sheet2)
+        world.rope1, world.rope2 = nil, nil
+        ISWorldObjectContextMenu.onAddSheetRope(nil, frame.param3, 0, frame.param5)
+        check(not on(mixed.sheets) and not on(mixed.ropes) and not on(two.sheets) and on(two.ropes) and on(frame)
+            and world.rope1 == ropes[2] and world.rope2 == extra, "繩梯：床單繩與普通繩各 1 條不夠；普通繩 2 條只亮普通繩那項，窗框那一項照樣能用普通繩")
+        check(frame.param5 == false and frame.name == getText("ContextMenu_Add_escape_rope") and on(both) and both.param5 and both.name == "sheet ropes"
+            and not on(mixedFrame) and mixedFrame.param5 and mixedFrame.name == "sheet ropes",
+            "窗框那一項寫的是真的會用掉的繩子：自己只有普通繩夠就改成普通繩，床單繩夠或兩種都不夠就不改")
+        mine.inv:Remove(ropes[4])
+        local noHammer, tied = engineMenu(wall()), engineMenu(wall(true))
+        local bareFrame = on(engineMenu(wall(false, true)).onAddSheetRope)
+        mine.inv:AddItem(ropes[4])
+        mine.inv:Remove(ropes[3])
+        local noNails = engineMenu(wall())
+        check(not on(noHammer.ropes) and not bareFrame and on(tied.ropes) and not on(noNails.ropes),
+            "繩梯：鎚子或釘子只在膠囊裡就變灰（窗框也一樣），能直接綁的不用工具")
+        mine.inv:AddItem(ropes[3])
+        mine.inv:Remove(ropes[4])
+        p.inv:Remove(satchel)
+        check(on(engineMenu(wall(false, true)).onAddSheetRope), "窗框：身上完全沒有鎚子、也沒帶膠囊，原版照樣列，這裡不改")
+        check(pcall(fillMenu, 0, nil, "objects", true), "手把的試探呼叫（test）不碰選單")
+        p.inv:Remove(mine)
+    end
+    worldCases()
+
     local real = ISVehicleMenu.FillMenuOutsideVehicle
+    p.inv:AddItem(capsule)
     p.getInventory = function() error("vanilla broke") end
     local ok, err = pcall(real, p)
     local okWash = pcall(ISWashVehicle.useWater, wash, 1)
@@ -7586,6 +7913,7 @@ do (function()
     local cell = saved.cell()
     getCell = function()
         return { getDrag = function() return drag end, setDrag = function(_, c) drag = c end,
+            getVehicles = function() return cell:getVehicles() end,
             getGridSquare = function(_, x, y, z) return cell:getGridSquare(x, y, z) end }
     end
     for _, name in ipairs({ "m967", "tesla", "pickup" }) do
@@ -7643,27 +7971,333 @@ do (function()
     check(out and spots[3] == 4 and spots[4] == 2, "傳送點離車身至少空一格，不管車頭朝哪；皮卡仍是東邊 4 格、動物 2 格（"
         .. table.concat(spots, "、") .. "）")
 
-    -- 安全屋（收車）：引擎只拿外框問「壓到哪幾格」；Tesla 拖車的外框朝東伸到 x+9.61，以前只找到 x+8
-    local zone = X + 10
-    SafeHouse = { getSafehouseList = function() return javaList({ 1 }) end,
-        isSafehouseAllowInteract = function(s) return s:getX() < zone end }
-    local trailer = { getScript = function() return scripts.tesla end, getX = function() return X end, getY = function() return Y end,
-        isIntersectingSquare = function(_, x, y) return x + 1 > X - 3.73 and x < X + 9.61 and y + 1 > Y - 1.07 and y < Y + 1.07 end }
-    local besides = M.Rules.safehouseWhyNot(p, Footprint.bodyBox(trailer), 0, trailer)
-    zone = X + 9
-    check(besides == nil and M.Rules.safehouseWhyNot(p, Footprint.bodyBox(trailer), 0, trailer) == "SAFEHOUSE",
-        "重心偏一邊的長拖車，車頭壓進別人安全屋一格就收不走，停在旁邊照舊收得到")
-    -- 斜停（側傾 20 度、前傾 15 度）的貨櫃拖車：外框的頂點抬高半個車身，投影到 y=24.10
-    local function south(y, sc)
-        return Footprint.bodyBox({ getX = function() return 15.5 end, getY = function() return y end, getScript = function() return sc end }).y2
-    end
-    check(south(20.9, vehicleScript(2.2, 5.44, { h = 2.36, com = 0.07 })) >= 24, "斜停的車：外框抬高的那個角也在搜尋範圍裡")
-    -- 引擎的外框還停在 y=21.0078（伸到 23.003），車已微移到 20.9990
-    check(south(20.9990234375, vehicleScript(1.47996, 3.58002, { h = 0.96003 })) >= 23, "外框比車慢 0.01 格以內：多找一格")
-
     stand.movers = nil
     getScriptManager, getOnlinePlayers, LosUtil, SafeHouse = saved.script, saved.online, saved.los, saved.houses
     getCell, getCore, ISTimedActionQueue, isClient = saved.cell, saved.core, saved.queue, saved.client
+end)() end
+
+print("停好的車也算整個車身、照它實際的角度：放車、收車的安全屋、游標上色（issue #15）")
+do (function()
+    local saved = { list = SafeHouse, client = isClient, los = LosUtil, squares = loadedSquares, info = M.Info }
+    M.Info = { carName = function(name) return name end }
+    loadedSquares = {}
+    for i = 0, 30 do for k = 0, 40 do fakeSquare(i, k) end end
+    LosUtil = { lineClear = function() return "Clear" end, lineClearCollide = function() return false end }
+    local m967 = { w = 2.26, l = 2.7, o = { shapes = { { size = { 2.01, 1.16, 8.13 }, at = { 0, 1.8, 3.2762 } },
+        { size = { 2.22, 0.86, 5.7 }, at = { 0, 0.7867, 1.53 } }, { size = { 1.1, 0.38, 0.3 }, at = { 0, 0.1667, 4.2 } } } } }
+    local tesla = { w = 2.1476, l = 13.343148, o = { com = 2.93748, shapes = { { size = { 2.1476, 2.366546, 13.343148 }, at = { 0, 1.389752, 2.93748 } } } } }
+    local round = { w = 1, l = 1, o = { shapes = { { kind = "sphere", r = 1, at = { 0, 0, 4 } } } } }
+    local bar = { w = 1, l = 1, o = { shapes = { { size = { 0.1, 0.1, 4 }, at = { 0, 0, 3 }, turn = { 0, 45, 0 } } } } }
+    local tall = { w = 2.2, l = 4, o = { h = 3, shapes = { { size = { 1, 1, 6 }, at = { 0, 0, 2 } } } } }
+    local low = { w = 2.2, l = 7, o = { h = 3, chassis = { 2, 7 } } } -- 只有底盤箱，比外框矮
+    local small = { w = 2.2, l = 5, o = {} }
+    for _, k in ipairs({ m967, tesla, round, bar, tall, low, small }) do k.script = vehicleScript(k.w, k.l, k.o) end
+
+    local measured = 0 -- 量了幾次車身
+    -- 停在 (x, y) 的車，車頭朝 turn 度（0＝東、順時針），再往側面倒 lean 度。外框與格子照引擎的規則：
+    -- 外框四角、只認得車心在格子西北角 4 格內那幾個 chunk 的車
+    local function park(kind, x, y, turn, lean)
+        local a, b = math.rad(turn), math.rad(lean or 0)
+        local c, s, cl, sl = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
+        local v = { kind = kind }
+        local function world(lx, ly, lz)
+            local side = lx * cl - ly * sl
+            return x + c * lz - s * side, y + s * lz + c * side
+        end
+        -- 車身壓到的格子：每 0.05 格取一點；grow＝車身往外多算幾格
+        local function tiles(outline, grow)
+            local on = {}
+            -- 引擎的外框是一片斜面：一側在地上、另一側抬高半個車身（VehiclePoly.java:68-86）；沒有碰撞箱時才另外是實心箱
+            local chassis = kind.o.chassis
+            local tall = lean and (kind.o.shapes or chassis) and (kind.o.h or 1) / 2
+            local list = { { size = { kind.w, tall and 0 or 1, kind.l }, at = { 0, 0, kind.o.com or 0 }, rise = tall } }
+            for _, p in ipairs(not outline and (kind.o.shapes or chassis and { { size = { chassis[1], 1, chassis[2] }, at = { 0, 0, 0 } } }) or {}) do
+                list[#list + 1] = p
+            end
+            for _, p in ipairs(list) do
+                local size, t = p.size or { 2 * p.r, 2 * p.r, 2 * p.r }, math.rad(p.turn and p.turn[2] or 0)
+                local hx, hy, hz = size[1] / 2 + grow, size[2] / 2 + grow, size[3] / 2 + grow
+                for i = -hx, hx, 0.05 do
+                    for k = -hz, hz, 0.05 do
+                        if p.kind ~= "sphere" or i * i + k * k < (p.r + grow) ^ 2 then
+                            for h = lean and -hy or 0, lean and hy or 0, 0.2 do
+                                local wx, wy = world(p.at[1] + math.cos(t) * i + math.sin(t) * k, p.at[2] + h + (p.rise and p.rise * (0.5 - i / kind.w) or 0), p.at[3] - math.sin(t) * i + math.cos(t) * k)
+                                on[math.floor(wx) * 100 + math.floor(wy)] = true
+                            end
+                        end
+                    end
+                end
+            end
+            return on
+        end
+        local exact, wide, frame = tiles(false, 0), tiles(false, 0.1), tiles(true, 0)
+        function v.over(x1, y1, x2, y2, _, grow)
+            local on = grow and wide or exact
+            for i = x1, x2 - 1 do for k = y1, y2 - 1 do if on[i * 100 + k] then return true end end end
+            return false
+        end
+        function v:getWorldPos(lx, ly, lz, out)
+            measured = measured + 1
+            out[1], out[2] = world(lx, ly, lz)
+            return out
+        end
+        function v:getCurrentSquare() return not self.fresh and self:getSquare() or nil end
+        function v:isIntersectingSquare(sx, sy, z) return not self.fresh and z == math.floor(self:getZ()) and frame[sx * 100 + sy] == true end
+        function v:getX() return x end
+        function v:getY() return y end
+        function v:getZ() return self.z or 0 end
+        function v:getScript() return kind.script end
+        function v:getMovingSquare() return self.floor and { getZ = function() return self.floor end } end
+        function v:getSquare() return sq(math.floor(x), math.floor(y)) end
+        function v:getCustomName() return nil end
+        function v:getScriptName() return "Base.Trailer" end
+        for name, value in pairs({ isRemovedFromWorld = false, getMaxPassengers = 0, isEngineRunning = false, getPartCount = 0,
+            isKeysInIgnition = true, getId = 77, getKeyId = 7, getSqlId = 77 }) do
+            v[name] = function() return value end
+        end
+        for _, name in ipairs({ "getVehicleTowing", "getVehicleTowedBy", "getAnimals", "getCurrentKey" }) do v[name] = function() return nil end end
+        loadedCars = { v }
+        local function near(p, at) return math.floor(p / 8) >= math.floor((at - 4) / 8) and math.floor(p / 8) < math.ceil((at + 4) / 8) end
+        for i = 0, 30 do
+            for k = 0, 40 do
+                sq(i, k).vehicle = near(x, i) and near(y, k) and v:isIntersectingSquare(i, k, math.floor(v:getZ())) and v or nil
+            end
+        end
+        return v
+    end
+    local function clear(x, y, dir) return (Footprint.clear(small.script, x, y, 0, dir)) end
+    -- 每一個放車點、兩個車頭：擋不擋要和取樣的車身一樣（0.1 格以內的邊界不比）
+    local function sweep(v)
+        local wrong, hits = {}, 0
+        for x = 4, 26 do
+            for y = 10, 30 do
+                for _, dir in ipairs({ "E", "N" }) do
+                    local b = Footprint.box(x, y, dir, Footprint.size(small.script))
+                    local got = clear(x, y, dir)
+                    if got == "VEHICLE" then hits = hits + 1 end
+                    if got ~= "VEHICLE" and v.over(b.x1, b.y1, b.x2 + 1, b.y2 + 1)
+                        or got == "VEHICLE" and not v.over(b.x1, b.y1, b.x2 + 1, b.y2 + 1, false, 0.1) then
+                        wrong[#wrong + 1] = x .. "," .. y .. dir
+                    end
+                end
+            end
+        end
+        return #wrong == 0 and hits > 0, table.concat(wrong, " ", 1, math.min(#wrong, 6))
+    end
+
+    park(m967, 20, 20, 180)
+    check(clear(14, 20, "E") == "VEHICLE" and clear(10, 20, "E") == "VEHICLE" and clear(9, 20, "E") == nil,
+        "停好的 M967，車頭底下（離車心 6 格、10 格）放不下皮卡，11 格放得下")
+    park(tesla, 20.25, 20, 180)
+    check(sq(12, 20).vehicle == nil and clear(10, 20, "E") == "VEHICLE" and clear(7, 20, "E") == nil,
+        "停好的 53 呎拖車：車頭那幾格引擎說沒有車（車心在兩個 chunk 外），照樣擋下；再遠就放得下")
+    local ok, where = true, {}
+    for _, c in ipairs({ { m967, 25 }, { m967, 217 }, { tesla, 140 }, { round, 0 }, { round, 20 }, { round, 70 }, { bar, 0 }, { m967, 90, 90 }, { m967, 90, 30 }, { tall, 0, 90 }, { tall, 0, -30 }, { low, 0, 30 }, { low, 0, 0 } }) do
+        local one, bad = sweep(park(c[1], 16.3, 20.6, c[2], c[3]))
+        ok = ok and one
+        if not one then where[#where + 1] = c[2] .. "度：" .. bad end
+    end
+    check(ok, "斜停、球形、斜的細桿、側躺：每一個放車點都和取樣的車身一致（" .. table.concat(where, "；") .. "）")
+    local plain, same = park(small, 15, 20, 30), true
+    measured = 0
+    for x = 4, 26 do
+        for y = 10, 30 do
+            local box = Footprint.box(x, y, "E", Footprint.size(small.script))
+            same = same and clear(x, y, "E") == Footprint.blocked(function(i, k) return sq(i, k) end, box, 0)
+        end
+    end
+    check(same and measured == 0 and #Footprint.under(plain, 0) > 0, "車身沒有伸出外框的車：每一個放車點都和以前一樣，只看引擎的外框、不量車身")
+    -- 原版皮卡（格）：保險桿比外框伸出去一點，車尾到 2.020018、外框到 1.989988。車頭朝東，車尾對著放車點
+    local bumper = { shapes = { { size = { 1.500044, 0.72, 4.020016 }, at = { 0, 0.327782, -0.01001 } } } }
+    local truck = { w = 1.579942, l = 3.979976, o = bumper, script = vehicleScript(1.579942, 3.979976, bumper) }
+    local function tail(at) return park(truck, at + 2.020018, 20.5, 0) end -- 車尾的邊停在 x = at
+    local gaps = {}
+    for _, at in ipairs({ 15, 14.999, 14.98 }) do
+        tail(at)
+        gaps[#gaps + 1] = tostring(clear(12, 20, "E")) -- 放車範圍的東邊是 x=15
+    end
+    check(table.concat(gaps, " ") == "nil nil VEHICLE", "原版皮卡的保險桿：剛好貼齊、差一個浮點數（0.001 格）都放得下，壓進 0.02 格就擋（" .. table.concat(gaps, " ") .. "）")
+    tail(26)
+    measured = 0
+    check(clear(12, 20, "E") == nil and measured == 0, "碰不到的皮卡只比距離，不量車身")
+    -- 伺服器上停在樓上的車，z 還是公尺（2.6）的那一瞬間，引擎在格子上查不到它：外框照樣算
+    local thin = { shapes = { { size = { 1, 1, 6 }, at = { 0, 0, 0 } } } }
+    local lifted = park({ w = 2.2, l = 4, o = thin, script = vehicleScript(2.2, 4, thin) }, 15, 20, 0)
+    lifted.z, lifted.floor = 2.6, 1
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(Footprint.clear(small.script, 15, 23, 1, "E") == "VEHICLE" and Footprint.clear(small.script, 15, 24, 1, "E") == nil,
+        "樓上的車，引擎一時查不到：只碰到外框也擋")
+    -- 碰撞箱只比外框寬 0.0015 格，但整台超過 3 格：照樣算長車，同一瞬間查不到也擋
+    local edge = { shapes = { { size = { 1.681, 1, 5.76 }, at = { 0, 0, 0 } } } }
+    lifted = park({ w = 1.678, l = 5.76, o = edge, script = vehicleScript(1.678, 5.76, edge) }, 15, 20, 0)
+    lifted.z, lifted.floor = 2.6, 1
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(Footprint.clear(small.script, 15, 20, 1, "E") == "VEHICLE", "樓上的車，碰撞箱剛過 3 格、幾乎沒有伸出外框：引擎一時查不到也擋")
+    -- 高 3 格的車側傾 30 度：外框抬高的那一側伸過 3 格，落在引擎不查的 chunk，碰撞箱伸不到
+    local slab = { h = 3, shapes = { { size = { 0.5, 0.5, 6 }, at = { 0, 0, 2 } } } }
+    local wide = { w = 5.6, l = 2, o = slab, script = vehicleScript(5.6, 2, slab) }
+    local leant = park(wide, 20, 16, 0, 30)
+    local seen, reached = false, false
+    for x = 15, 24 do
+        reached = reached or leant:isIntersectingSquare(x, 12, 0)
+        seen = seen or sq(x, 12).vehicle ~= nil
+    end
+    check(reached and not seen and clear(20, 11, "E") == "VEHICLE", "側傾的高車：外框伸到引擎不查的 chunk，照樣擋")
+    park(m967, 20, 20, 180).floor = 1
+    check(clear(14, 20, "E") == nil, "樓上的拖車不擋樓下")
+    park(small, 15, 20, 30).fresh = true
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(clear(15, 20, "E") == "VEHICLE" and clear(23, 20, "E") == nil, "剛生出來、引擎在格子上還查不到的一般車：照樣擋")
+    -- 外框寬 2.2、碰撞箱只有 1：(15,23) 的車只碰到外框
+    local core = { shapes = { { size = { 1, 1, 4 }, at = { 0, 0, 0 } } } }
+    local slim = park({ w = 2.2, l = 4, o = core, script = vehicleScript(2.2, 4, core) }, 15, 20, 0)
+    local settled = clear(15, 23, "E")
+    slim.fresh = true
+    for i = 0, 30 do for k = 0, 40 do sq(i, k).vehicle = nil end end
+    check(settled == "VEHICLE" and clear(15, 23, "E") == "VEHICLE" and clear(15, 24, "E") == nil, "剛生出來的車，外框比碰撞箱寬：只碰到外框也擋，和停穩之後一樣")
+
+    -- 收車：zone＝安全屋佔 x < zone
+    local zone, member = 0, false
+    SafeHouse = { getSafehouseList = function() return javaList({ 1 }) end,
+        isSafehouseAllowInteract = function(s) return member or s:getX() >= zone end }
+    local p = newPlayer("hauler")
+    function p:getX() return 20.5 end
+    function p:getY() return 21.5 end
+    local function rules(v, z)
+        zone = z
+        local cur = setmetatable({ character = p, item = { getFullType = function() return M.TYPES[1].empty end } }, { __index = M.ThrowCursor })
+        local find = Footprint.target
+        Footprint.target = function() return v, false end
+        local why = cur:judgeCapture(sq(19, 20))
+        Footprint.target = find
+        local inside, same = false, true
+        for _, s in ipairs(cur.cells) do
+            inside = inside or s:getX() < z
+            same = same and v.over(s:getX(), s:getY(), s:getX() + 1, s:getY() + 1, false, 0.1)
+        end
+        local t = M.TYPES[1]
+        local all = { tostring(M.Rules.vehicleWhyNot(p, v)), tostring(M.Rules.captureWhyNot(p, v, false, t)), tostring(why), tostring(inside), tostring(same) }
+        return table.concat(all, " ")
+    end
+    local NO, YES = "SAFEHOUSE SAFEHOUSE SAFEHOUSE true true", "nil nil nil false true"
+    local nose = park(m967, 20, 20, 180) -- 車頭到 x=12.66
+    local inHouse, beside = rules(nose, 13), rules(nose, 12)
+    member, zone = true, 13
+    local mine = M.Rules.vehicleWhyNot(p, nose)
+    member = false
+    check(inHouse == NO and beside == YES and mine == nil,
+        "只有車頭壓進別人的安全屋：選單、伺服器、游標與上色格都說壓到；停在旁邊、屋主自己的都收得走（" .. inHouse .. "｜" .. beside .. "）")
+    local cell, ground = getCell, {}
+    getCell = function() return { getGridSquare = function(_, x, y, z)
+        ground[z] = true
+        return (z == 0 or x >= 16) and sq(x, y) or nil
+    end } end
+    nose.floor, nose.z = 1, 1
+    zone = 13
+    local roof = 0
+    for _, s in ipairs(Footprint.under(nose, 1)) do if s:getX() < zone then roof = roof + 1 end end
+    getCell = cell
+    local drawn, savedCore = {}, getCore
+    local red = { getR = function() return 1 end, getG = function() return 0 end, getB = function() return 0 end }
+    getCore = function() return { getBadHighlitedColor = function() return red end } end
+    local cur = { mode = "capture", why = "SAFEHOUSE", cells = { sq(12, 20) }, player = 0, face = function() end, renderTooltip = function() end,
+        getFloorCursorSprite = function() return { RenderGhostTileColor = function(_, _, _, h) drawn[#drawn + 1] = h end } end }
+    getCell = function() return { getDrag = function() return cur end } end
+    M.ThrowCursor.render(cur, 14, 20, 1)
+    getCell, getCore = cell, savedCore
+    check(#drawn == 2 and drawn[1] == 1, "抓取游標把這種車頭的格子畫在車身那一層，不畫到地面")
+    check(roof > 0 and ground[1], "停在樓上、車頭伸出屋頂邊（那一層沒有格子）：用同一處的地面格問安全屋")
+    local flush = { w = 2, l = 2, o = { shapes = { { size = { 2, 1, 6 }, at = { 0, 0, 4 } } } } }
+    flush.script = vehicleScript(2, 2, flush.o)
+    check(rules(park(flush, 20, 20, 180), 13) == YES, "車頭剛好貼在界線上（x=13）：不算壓到")
+    local pressed, level = rules(tail(14.98), 15), rules(tail(15), 15)
+    check(pressed == NO and level == YES, "原版皮卡的保險桿壓到別人的安全屋 0.02 格：不能收；剛好貼齊收得走（" .. pressed .. "｜" .. level .. "）")
+    -- 斜著伸進去 0.0035 格的尖角剛好落在格線上（y=23）：兩格都要認得，不能從中間漏掉
+    local tip = rules(park(bar, 18.9965 + 2.05 / math.sqrt(2), 20 - 1.95 / math.sqrt(2), 90), 19)
+    local both = 0
+    for _, s in ipairs(Footprint.under(loadedCars[1], 0)) do
+        if s:getX() == 18 and (s:getY() == 22 or s:getY() == 23) then both = both + 1 end
+    end
+    check(string.match(tip, "^SAFEHOUSE SAFEHOUSE SAFEHOUSE true") and both == 2, "尖角落在兩格中間的格線上：照樣算壓到，兩格都認得（" .. tip .. "）")
+    local corner = rules(park(bar, 20, 20, 90), 19) -- 細桿從 (20,23) 斜伸，西端在 x=18.55
+    check(corner == NO and rules(loadedCars[1], 18) == YES, "斜的細桿：碰到的那一格才算（" .. corner .. "）")
+    local seek, tried = park(m967, 20.3, 20.4, 180), 0
+    local real = seek.isIntersectingSquare
+    function seek:isIntersectingSquare(...) tried = tried + 1; return real(self, ...) end
+    local body = #Footprint.under(seek, 0)
+    check(body > 0 and tried <= 80, "收車每一幀都會問：只找車身伸得到的範圍，不翻整圈（車身 " .. body .. " 格、問引擎 " .. tried .. " 次）")
+    -- 側傾的長拖車：外框看引擎那片斜面，不當成實心箱
+    local tilted, extra, high = true, 0, { h = 2, shapes = m967.o.shapes }
+    local heeled = { w = 2.26, l = 2.7, o = high, script = vehicleScript(2.26, 2.7, high) }
+    for turn = 0, 90, 15 do
+        local v = park(heeled, 15.5, 20.5, turn, 30)
+        local on = {}
+        for _, s in ipairs(Footprint.under(v, 0)) do
+            on[s:getX() * 100 + s:getY()] = true
+            if not (v.over(s:getX(), s:getY(), s:getX() + 1, s:getY() + 1, 0, true)) and not v:isIntersectingSquare(s:getX(), s:getY(), 0) then
+                extra = extra + 1
+            end
+        end
+        for x = 5, 26 do for y = 10, 31 do
+            if (v:isIntersectingSquare(x, y, 0) or v.over(x, y, x + 1, y + 1)) and not on[x * 100 + y] then tilted = false end
+        end end
+    end
+    check(tilted and extra == 0, "側傾 30 度的長拖車：壓到的格子一格不漏，也不把斜著的外框當成實心箱（多算 " .. extra .. " 格）")
+    local up = park(small, 20, 20, 0)
+    up.z, up.floor = 2.6, 1
+    check(#Footprint.under(up, 1) > 0, "伺服器上停在樓上的車，z 還是公尺（2.6）的那一瞬間照樣找得到車身壓到的格子")
+    -- 引擎的外框還停在 y=21.217（伸到 23.007），車已微移到 21.208：車身只伸到 22.998，要多找一格才看得到 y=23
+    local late = park({ script = vehicleScript(1.47996, 3.58002, { h = 0.96003 }), w = 1.47996, l = 3.58002, o = {} }, 20.5, 21.208, 90)
+    function late:isIntersectingSquare(x, y) return x == 20 and y >= 19 and y <= 23 end
+    local last = 0
+    for _, s in ipairs(Footprint.under(late, 0)) do last = math.max(last, s:getY()) end
+    check(last == 23, "外框比車慢 0.01 格以內：多找一格")
+    -- 重心高的車往前傾 60 度：引擎的外框從車輪高度算起（VehiclePoly.java:65-86），比繞著重心的箱子遠兩列（y=18 對 y=20）
+    local script = vehicleScript(2, 8, { h = 1 })
+    script.getCenterOfMassOffset = function() return { x = function() return 0 end, y = function() return 2 end, z = function() return 0 end } end
+    local pitched = { getScript = function() return script end, getX = function() return 20.5 end, getY = function() return 20.85 end, getZ = function() return 0 end }
+    function pitched:getWorldPos(lx, ly, lz, out) out[1], out[2] = 20.5 + lx, 20.85 + 0.866 * ly + 0.5 * lz; return out end
+    function pitched:isIntersectingSquare(x, y) return x >= 19 and x <= 21 and y >= 18 and y <= 23 end
+    -- 引擎的外框 y=18～23，車身的箱子 y=20～25，寬都是 3 格
+    check(#Footprint.under(pitched, 0) == 24, "重心高又斜得厲害的車：外框那頭多出來的兩列也找得到（" .. #Footprint.under(pitched, 0) .. " 格）")
+    -- 提示：車說「先把車移開」，動物和落點用各自的句子；選單那一列也是車的句子
+    local savedText, savedOrNull, core, toast, said = getText, getTextOrNull, getCore, M.Notify.toast, {}
+    local real = { SAFEHOUSE = true, SAFEHOUSE_VEHICLE = true, SAFEHOUSE_RELEASE = true }
+    getText = function(key, a) return a and key .. "(" .. a .. ")" or key end
+    getTextOrNull = function(key) return real[key:match("_Why_(.+)$")] and key or nil end
+    getCore = function() return { getGoodHighlitedColor = function() return red end, getBadHighlitedColor = function() return red end } end
+    M.Notify.toast = function(title, body) said[#said + 1] = tostring(title) .. " " .. tostring(body) end
+    zone = 13
+    local _, text = M.Menu.packTooltip(p, park(m967, 20, 20, 180), nil, true)
+    M.onServerCommand("landed", { ok = false, mode = "capture", why = "SAFEHOUSE", kind = "vehicle" })
+    M.onServerCommand("landed", { ok = false, mode = "capture", why = "SAFEHOUSE", kind = "animal" })
+    local spot = M.Notify.reason("SAFEHOUSE", true)
+    getText, getTextOrNull, getCore, M.Notify.toast = savedText, savedOrNull, core, toast
+    check(text:find("Why_SAFEHOUSE_VEHICLE", 1, true) and #said == 2 and said[1]:find("Why_SAFEHOUSE_VEHICLE", 1, true)
+        and said[2]:find("Why_SAFEHOUSE%f[^%w_]") and spot:find("SAFEHOUSE_RELEASE$"),
+        "壓到別人的安全屋：選單和丟出抓取說的是車（先把車移開），動物、落點各有自己的句子")
+
+    loadedCars, loadedSquares = {}, saved.squares
+
+    -- 剛生出來的車下一 tick 才查得到：同時到期的兩顆分兩個 tick 落地
+    local tick, landed = nil, {}
+    local throw = assert(loadfile(MEDIA .. "/server/MinidoracatPackThrow/Throw.lua", "t", setmetatable({
+        MinidoracatPackThrow = setmetatable({}, { __index = M }), isClient = function() return false end, require = function() end,
+        getTimestampMs = function() return 100 end,
+        Events = { OnTick = { Add = function(fn) tick = fn end } } }, { __index = _G })))()
+    throw.land = function(job) landed[#landed + 1] = job.n end
+    throw.schedule({ n = "early" }, 200)
+    throw.schedule({ n = 1 }, 90)
+    throw.schedule({ n = 2 }, 100)
+    throw.schedule({ n = 3 }, 95)
+    tick()
+    local first = table.concat(landed, ",")
+    tick()
+    tick()
+    tick()
+    check(first == "1" and table.concat(landed, ",") == "1,2,3" and #throw.pending == 1, "同時到期的三顆膠囊：一個 tick 落地一顆，照順序，沒到期的不動")
+    M.Info = saved.info
+    SafeHouse, isClient, LosUtil = saved.list, saved.client, saved.los
 end)() end
 
 do (function()
@@ -7720,6 +8354,35 @@ do (function()
     callback(true)
     callback(true)
     check(sent == 1, "本人確認當前紀錄後只補一次")
+
+    -- 段落裡的斷行寫成 <LINE>（原版說明框認得）；面板自己畫第 1 段，要換成真的換行，三顆 chip 的說明不能錯位
+    local function widget(o) return setmetatable(o or {}, { __index = function() return function() end end }) end
+    local control = { new = function(o) o.width = 40; return widget(o) end }
+    kit.UI.Checkbox, kit.UI.Slider, kit.UI.Button = control, control, control
+    kit.measure, kit.flow = function() return 40 end, function() return 1 end
+    kit.wrap, kit.fit = function(s) return { s } end, function(s) return s end
+    local text = { PackPermission_tooltip = "一。<LINE>二。<LINE>三。\n甲說明\n乙說明\n丙說明" }
+    env.getText = function(k) return text[k:gsub("^Sandbox_MinidoracatPackThrow_", "")] or k end
+    local panel2 = assert(loadfile(MEDIA .. "/client/MinidoracatPackThrow/AdminPanel.lua", "t", env))()
+    local function upvalue(fn, name, value)
+        for i = 1, math.huge do
+            local n, v = debug.getupvalue(fn, i)
+            if n == nil then error("no upvalue " .. name) end
+            if n == name then
+                if value then debug.setupvalue(fn, i, value) end
+                return v
+            end
+        end
+    end
+    local build = upvalue(panel2.open, "Win").buildSettings
+    upvalue(build, "newConfig", function() return { scroll = widget(), body = widget(), w = 600 } end)
+    local built = {}
+    build(built, widget())
+    local row
+    for _, r in ipairs(built.cfgRows) do if r.field.key == "PackPermission" then row = r end end
+    check(table.concat(row.desc, "|") == "一。|二。|三。" and row.chips[1].tooltip == "甲說明" and row.chips[2].tooltip == "乙說明"
+        and row.chips[3].tooltip == "丙說明",
+        "「誰能收車」第 1 段裡的 <LINE> 在管理面板換成真的換行，三顆 chip 的說明各就各位（" .. table.concat(row.desc, "|") .. "）")
 end)() end
 
 print("Join：帶 63 顆裝車膠囊（53 桶、每桶 19 筆）的玩家，開服後第一次連入不能卡住一個 tick")
@@ -8775,7 +9438,6 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     function parked:getPartCount() return 0 end
     function parked:getScript() return getScriptManager():getVehicle("Base.PickUpTruck") end
     Rules.safehouseWhyNot, Rules.mayPack = function() return nil end, function() return true end
-    M.Footprint.bodyBox, saved.box = function() return {} end, M.Footprint.bodyBox
     local out, asked = 0, nil
     AnchorRuntime = { deploymentProgress = function(v) asked = v; return out end }
     local stowed = Rules.vehicleWhyNot(packer, parked)
@@ -8806,7 +9468,6 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
 
     addVehicleDebug, IsoDirections, S.capture, S.packCargo = saved.add, saved.dirs, saved.capture, saved.cargo
     M.Fx.broadcast, M.Pack.whyNot, Rules.safehouseWhyNot, Rules.mayPack = saved.fx, saved.whyNot, saved.house, saved.may
-    M.Footprint.bodyBox = saved.box
 end
 anchorCases()
 

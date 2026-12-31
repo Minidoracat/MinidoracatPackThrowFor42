@@ -11,6 +11,8 @@ M.Footprint = Footprint
 
 local SLACK = math.sin(0.2) -- spawn angle jitter
 local MARGIN = 0.1          -- tiles around the body; more would cover the square beside a pressed capsule
+local TOUCH = 0.002         -- less than this is rounding, not contact: a world position is a float, in steps of 0.001
+                            -- from 8192 on and 0.002 from 16384 on
 
 -- Facing for a throw from (0, 0) along (dx, dy) (x east, y south): the nearest of N/E/S/W.
 function Footprint.dirOf(dx, dy)
@@ -18,47 +20,86 @@ function Footprint.dirOf(dx, dy)
     return dy >= 0 and "S" or "N"
 end
 
--- Half width and half length of a physics box turned r degrees: Bullet turns it about z, then x, then y
+-- The three half edges { x, y, z } of a box turned r degrees (nil: not turned): Bullet turns it about z, then x, then y
 -- (btQuaternion::setEuler in libPZBullet64.so).
-local function turned(size, r)
-    local x, y, z = math.rad(r:x()), math.rad(r:y()), math.rad(r:z())
+local function halfEdges(size, r)
+    local x, y, z = r and math.rad(r:x()) or 0, r and math.rad(r:y()) or 0, r and math.rad(r:z()) or 0
     local sx, cx, sy, cy, sz, cz = math.sin(x), math.cos(x), math.sin(y), math.cos(y), math.sin(z), math.cos(z)
     local w, h, l = size:x() / 2, size:y() / 2, size:z() / 2
-    return math.abs(cy * cz + sy * sx * sz) * w + math.abs(sy * sx * cz - cy * sz) * h + math.abs(sy * cx) * l,
-        math.abs(cy * sx * sz - sy * cz) * w + math.abs(cy * sx * cz + sy * sz) * h + math.abs(cy * cx) * l
+    return { { (cy * cz + sy * sx * sz) * w, cx * sz * w, (cy * sx * sz - sy * cz) * w },
+        { (sy * sx * cz - cy * sz) * h, cx * cz * h, (cy * sx * cz + sy * sz) * h },
+        { sy * cx * l, -sx * l, cy * cx * l } }
 end
 
--- The body of a VehicleScript's vehicle in tiles from its centre (the point it spawns on): half its width, its reach
--- backwards and its reach ahead. Everything counts: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
--- and what collides, the chassis and the physics shapes (VehicleScript.java:592-640). On some trailers those shapes
--- reach 3-6 tiles ahead of the outline: judged by the outline alone they land tilted on a wall or a tree (issue #12).
+-- The body of a VehicleScript's vehicle, in tiles from its centre (the point it spawns on; x across, y up, z ahead):
+-- parts, what collides: { x, y, z, edges (halfEdges) | r (a sphere) }, all (the outline as a box, then those),
+-- look (Footprint.under) and half, back, front (Footprint.size), reach (the farthest anything gets, whichever way the
+-- vehicle leans), long, far. The numbers count everything: the outline (the squares a vehicle covers, VehiclePoly.java:52-110)
+-- and what collides, the chassis and the physics shapes, or the outline as a
+-- box when there are none (VehicleScript.java:592-640). On some trailers those shapes reach 3-6 tiles ahead of the
+-- outline: judged by the outline alone they land tilted on a wall or a tree (issue #12).
+-- long: the engine's own question, which vehicle stands on this square, misses part of it. It knows the outline only,
+-- not a shape past it (a trailer's nose, but also a vanilla pickup's bumper, 0.02-0.03 tiles: anything that touches
+-- counts, user decision 2026-12-30, issue #15), and it looks at the chunks within 4 tiles of the square's corner only
+-- (IsoGridSquare.java:9144-9164), so it can miss an end more than 3 tiles from the centre (far: the outline gets there,
+-- its height counted, half the vehicle's: VehiclePoly.java:62-86, which a lean turns into length).
+-- Kept per script: its shapes never change in a running game.
 -- shortcut: a "mesh" shape is skipped (its points cannot be read from Lua), upgrade when a vehicle has one: 0 of the
 -- 1191 vehicles in vanilla and the local Workshop cache (2026-12-28).
-function Footprint.size(script)
-    local e = script and script:getExtents()
+local bodies = {}
+local function bodyOf(script)
+    if not script or bodies[script] then return script and bodies[script] end
+    local e, centre = script:getExtents(), script:getCenterOfMassOffset()
     if not e then return nil end
-    local half, back, front = 0, 0, 0
-    local function add(at, hx, hz)
-        half = math.max(half, math.abs(at:x()) + hx)
-        back, front = math.max(back, hz - at:z()), math.max(front, hz + at:z())
+    local body = { all = {}, parts = {}, half = 0, back = 0, front = 0, reach = 0 }
+    local function add(at, edges, r)
+        local x, y, z = at:x(), at:y(), at:z()
+        local h = { r, r, r }
+        if edges then
+            for i = 1, 3 do h[i] = math.abs(edges[1][i]) + math.abs(edges[2][i]) + math.abs(edges[3][i]) end
+        end
+        body.half = math.max(body.half, math.abs(x) + h[1])
+        body.back, body.front = math.max(body.back, h[3] - z), math.max(body.front, h[3] + z)
+        local fx, fy, fz = math.abs(x) + h[1], math.abs(y) + h[2], math.abs(z) + h[3]
+        body.reach = math.max(body.reach, math.sqrt(fx * fx + fy * fy + fz * fz))
+        body.long = body.long or fx * fx + fz * fz > 9 or math.abs(x - centre:x()) + h[1] > e:x() / 2 + TOUCH
+            or math.abs(z - centre:z()) + h[3] > e:z() / 2 + TOUCH
+        body.all[#body.all + 1] = { x = x, y = y, z = z, edges = edges, r = r }
     end
-    local centre = script:getCenterOfMassOffset()
-    add(centre, e:x() / 2, e:z() / 2)
-    if script:useChassisPhysicsCollision() then -- 0 x 0 when the script gives none
-        local c = script:getPhysicsChassisShape()
-        add(centre, c:x() / 2, c:z() / 2)
+    add(centre, halfEdges(e, nil), nil)
+    body.far = body.half ^ 2 + math.max(body.back, body.front) ^ 2 + (e:y() / 2) ^ 2 > 8.9 -- only the outline is in
+    -- yet; not 9: the engine's is up to 0.01 tiles old (WorldSimulation.java:271-280)
+    local chassis = script:getPhysicsChassisShape()
+    if script:useChassisPhysicsCollision() and chassis:x() > 0 then -- 0 x 0 when the script gives none
+        add(centre, halfEdges(chassis, nil), nil)
     end
     for i = 0, script:getPhysicsShapeCount() - 1 do
         local s = script:getPhysicsShape(i)
         local kind = s:getTypeString()
         if kind == "box" then
-            local hx, hz = turned(s:getExtents(), s:getRotate())
-            add(s:getOffset(), hx, hz)
+            add(s:getOffset(), halfEdges(s:getExtents(), s:getRotate()), nil)
         elseif kind == "sphere" then
-            add(s:getOffset(), s:getRadius(), s:getRadius())
+            add(s:getOffset(), nil, s:getRadius())
         end
     end
-    return half, back, front
+    for i = 2, #body.all do body.parts[i - 1] = body.all[i] end
+    if #body.all == 1 then body.parts = body.all end -- the outline collides only when nothing else does
+    -- the engine's outline stands from the wheels to half the height, not around the centre of mass (VehiclePoly.java:65-86)
+    body.look = { { x = centre:x(), y = e:y() / 4, z = centre:z(),
+        edges = { { e:x() / 2, 0, 0 }, { 0, e:y() / 4, 0 }, { 0, 0, e:z() / 2 } } } }
+    if body.long then
+        for i, p in ipairs(body.parts) do body.look[i + 1] = p end
+    end
+    bodies[script] = body
+    return body
+end
+
+-- Half the width of a VehicleScript's vehicle, its reach backwards and its reach ahead, in tiles from its centre; nil
+-- without a script.
+function Footprint.size(script)
+    local body = bodyOf(script)
+    if not body then return nil end
+    return body.half, body.back, body.front
 end
 
 -- Inclusive tile box { x1, y1, x2, y2 } covered by a body (half, back, front: Footprint.size) with its centre on point
@@ -107,6 +148,107 @@ end
 
 local function cellSquare(x, y, z) return getCell():getGridSquare(x, y, z) end
 
+-- These parts (bodyOf) of a vehicle in the world as they stand now, seen from above: { x, y, hx, hy (how far it gets
+-- along x and y), r } or { x, y, hx, hy, sides = { { x, y, ax, ay (across one of the box's edges, 1 long; the same without
+-- sign), half (how far the box gets that way) } } }. Each TOUCH smaller than it is, so that touching does not count.
+local function standing(vehicle, parts)
+    local at, axes = BaseVehicle.allocVector3f(), {}
+    vehicle:getWorldPos(0, 0, 0, at)
+    local ox, oy = at:x(), at:y()
+    for i = 1, 3 do -- 100 tiles along each axis: world positions are floats, good to 0.001 at x 12000
+        vehicle:getWorldPos(i == 1 and 100 or 0, i == 2 and 100 or 0, i == 3 and 100 or 0, at)
+        axes[i] = { x = (at:x() - ox) / 100, y = (at:y() - oy) / 100 }
+    end
+    BaseVehicle.releaseVector3f(at)
+    local function flat(x, y, z)
+        return axes[1].x * x + axes[2].x * y + axes[3].x * z, axes[1].y * x + axes[2].y * y + axes[3].y * z
+    end
+    local out = {}
+    for i, p in ipairs(parts) do
+        local x, y = flat(p.x, p.y, p.z)
+        local r = (p.r or 0) - TOUCH
+        local part, edges = { x = ox + x, y = oy + y, hx = r, hy = r, r = p.r and r, sides = {} }, {}
+        for j, e in ipairs(p.edges or {}) do
+            local ex, ey = flat(e[1], e[2], e[3])
+            edges[j] = { x = ex, y = ey }
+            part.hx, part.hy = part.hx + math.abs(ex), part.hy + math.abs(ey)
+        end
+        for _, e in ipairs(edges) do
+            local length = math.sqrt(e.x * e.x + e.y * e.y)
+            if length > 0 then -- an upright edge is a point from above
+                local nx, ny, half = -e.y / length, e.x / length, -TOUCH
+                for _, o in ipairs(edges) do half = half + math.abs(o.x * nx + o.y * ny) end
+                part.sides[#part.sides + 1] = { x = nx, y = ny, ax = math.abs(nx), ay = math.abs(ny), half = half }
+            end
+        end
+        out[i] = part
+    end
+    return out
+end
+
+-- Whether a box (its sides, standing) and ground hx, hy wide each way, dx, dy from its middle, lie apart across one of
+-- the box's own edges.
+local function apart(sides, dx, dy, hx, hy)
+    for _, n in ipairs(sides) do
+        if math.abs(dx * n.x + dy * n.y) >= hx * n.ax + hy * n.ay + n.half then return true end
+    end
+    return false
+end
+
+-- Whether any of these parts (standing) lies over the ground from (x1, y1) to (x2, y2).
+-- Most ground is out of a part's reach along x or y: asked first, as `under` asks for every square around a vehicle.
+local function covers(parts, x1, y1, x2, y2)
+    local mx, my, hx, hy = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2
+    for _, p in ipairs(parts) do
+        local dx, dy = p.x - mx, p.y - my
+        local gx, gy = math.abs(dx) - hx, math.abs(dy) - hy
+        if gx < p.hx and gy < p.hy then
+            if p.r then
+                gx, gy = math.max(gx, 0), math.max(gy, 0)
+                if gx * gx + gy * gy < p.r * p.r then return true end
+            elseif not apart(p.sides, dx, dy, hx, hy) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Whether the vehicle's outline, as the engine has it, lies over a square of box. The engine compares the floor with
+-- getZ(), which is not always the floor (Rules.vehicleFloor), so it gets its own back.
+local function outlineOver(vehicle, box)
+    local floor = math.floor(vehicle:getZ())
+    for x = box.x1, box.x2 do
+        for y = box.y1, box.y2 do
+            if vehicle:isIntersectingSquare(x, y, floor) then return true end
+        end
+    end
+    return false
+end
+
+-- Whether a long vehicle (bodyOf) standing on floor z lies over box, or any vehicle made a moment ago: without a current
+-- square yet, the engine finds it on none, so its outline counts as a box. Asked once for the whole box, after the
+-- squares: the cursor asks every frame, so most of a full car park is passed over by its distance. The outline is asked
+-- again only where the squares cannot have found it: an end far away, or a height (getZ) that is not the floor.
+local function longOver(box, z)
+    local hx, hy = (box.x2 + 1 - box.x1) / 2, (box.y2 + 1 - box.y1) / 2
+    local list = getCell():getVehicles():iterator()
+    while list:hasNext() do
+        local v = list:next()
+        local body = bodyOf(v:getScript())
+        if body and math.abs(v:getX() - box.x1 - hx) < hx + body.reach
+            and math.abs(v:getY() - box.y1 - hy) < hy + body.reach then
+            local fresh = not v:getCurrentSquare()
+            if (body.long or fresh) and M.Rules.vehicleFloor(v) == z
+                and (covers(standing(v, fresh and body.all or body.parts), box.x1, box.y1, box.x2 + 1, box.y2 + 1)
+                    or (body.far or math.floor(v:getZ()) ~= z) and outlineOver(v, box)) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 -- Can a capsule sent from point (ox, oy, oz) land on square (x, y, z)? Reason or nil: TOO_FAR (range in tiles, same
 -- floor only), NO_SIGHT (sight = the sender must see the square).
 function Footprint.reach(ox, oy, oz, x, y, z, range, sight)
@@ -121,13 +263,14 @@ end
 
 -- Is the ground at (x, y, z) clear for the vehicle of `script` facing dir? Reason or nil (INDOORS, see squareWhy,
 -- WALL), then the box. Vehicles need the centre square outside (vehicle zones aside, IsoChunk.java:1254-1256).
+-- A parked vehicle is in the way with its whole body, the way it stands (longOver).
 function Footprint.clear(script, x, y, z, dir, leaving)
     local half, back, front = Footprint.size(script)
     if not half then return "NO_SCRIPT" end
     local box = Footprint.box(x, y, dir, half, back, front)
     local centre = cellSquare(x, y, z)
     if centre and not centre:isOutside() then return "INDOORS", box end
-    return Footprint.blocked(cellSquare, box, z, leaving), box
+    return Footprint.blocked(cellSquare, box, z, leaving) or (longOver(box, z) and "VEHICLE" or nil), box
 end
 
 -- The one square an animal lands on: loaded, not water (IsoAnimal.new skips its init there; asked the way it asks, by the
@@ -160,19 +303,32 @@ function Footprint.squares(box, z)
     return out
 end
 
--- A box around a parked vehicle that holds every square vehicle:isIntersectingSquare names, whatever way it faces or
--- leans: packing asks about those. They lie under its outline, not its physics shapes: the farthest corner of the
--- outline, two of them half its height up (VehiclePoly.java:52-85), plus a square because the engine keeps an outline
--- that is up to 0.01 tiles old (WorldSimulation.java:271-280).
-function Footprint.bodyBox(vehicle)
-    local script, r = vehicle:getScript(), 1
-    if script then
-        local e, c = script:getExtents(), script:getCenterOfMassOffset()
-        local w, h, l = e:x() / 2 + math.abs(c:x()), e:y() / 2, e:z() / 2 + math.abs(c:z())
-        r = math.ceil(math.sqrt(w * w + h * h + l * l)) + 1
+-- The squares under a vehicle parked on floor z, the way it faces and leans: packing asks about those, the capture cursor
+-- colours them. Under its outline as the engine has it, plus, for a long one (bodyOf), under its whole body. No room
+-- around it: a vehicle parked beside a safehouse is not in it. Where floor z has no square (a nose over the edge of a
+-- roof) the ground's stands for it: a safehouse holds every floor. Looks no farther than the vehicle gets, and one square
+-- more around: the engine's outline is up to 0.01 tiles old (WorldSimulation.java:271-280). Asked every tick while packing
+-- (ISPackVehicleAction.isValid).
+function Footprint.under(vehicle, z)
+    local body = bodyOf(vehicle:getScript())
+    local parts = body and standing(vehicle, body.look) or {}
+    local x1, y1 = vehicle:getX(), vehicle:getY()
+    local x2, y2 = x1, y1
+    for _, p in ipairs(parts) do
+        x1, y1 = math.min(x1, p.x - p.hx), math.min(y1, p.y - p.hy)
+        x2, y2 = math.max(x2, p.x + p.hx), math.max(y2, p.y + p.hy)
     end
-    local x, y = math.floor(vehicle:getX()), math.floor(vehicle:getY())
-    return { x1 = x - r, y1 = y - r, x2 = x + r, y2 = y + r }
+    table.remove(parts, 1) -- the outline: the engine's own is asked
+    local floor = math.floor(vehicle:getZ())
+    local out = {}
+    for x = math.floor(x1) - 1, math.floor(x2) + 1 do
+        for y = math.floor(y1) - 1, math.floor(y2) + 1 do
+            if covers(parts, x, y, x + 1, y + 1) or vehicle:isIntersectingSquare(x, y, floor) then
+                out[#out + 1] = cellSquare(x, y, z) or cellSquare(x, y, 0)
+            end
+        end
+    end
+    return out
 end
 
 -- What an empty capsule thrown at square (x, y, z) captures (spec B): an animal on that square, else a vehicle over

@@ -121,9 +121,7 @@ function Cursor:judgeCapture(square)
         if animal then
             self.cells[1] = thing:getSquare()
         else
-            for _, sq in ipairs(Footprint.squares(Footprint.bodyBox(thing), z)) do
-                if thing:isIntersectingSquare(sq:getX(), sq:getY(), sq:getZ()) then self.cells[#self.cells + 1] = sq end
-            end
+            self.cells = Footprint.under(thing, z)
         end
     end
     local c = self.character
@@ -208,7 +206,7 @@ function Cursor:render(x, y, z, square)
         end
     end
     for _, sq in ipairs(self.mode == "capture" and self.cells or {}) do
-        sprite:RenderGhostTileColor(sq:getX(), sq:getY(), sq:getZ(), c:getR(), c:getG(), c:getB(), 0.5)
+        sprite:RenderGhostTileColor(sq:getX(), sq:getY(), z, c:getR(), c:getG(), c:getB(), 0.5)
     end
     sprite:RenderGhostTileColor(x, y, z, 1, 1, 1, 0.8)
     self:renderTooltip(square)

@@ -4,11 +4,14 @@
 -- While a function wrapped here runs, the searches named for it skip cargo; they are vanilla's again when it ends, also
 -- after an error, so nothing else searches differently. A search swapped by two functions, one calling the other, still
 -- answers right: each one below gives the same result over itself as over vanilla's.
--- The menus are wrapped in client/MinidoracatPackThrow/CargoLock.lua. The two actions at the end use items up where they
--- run (the server in MP).
+-- The menus are wrapped in client/MinidoracatPackThrow/CargoLock.lua. The actions at the end search again while they run,
+-- and use items up on the server in MP.
 require "MinidoracatPackThrow/Core"
 require "Vehicles/TimedActions/ISRepairEngine"
 require "Vehicles/TimedActions/ISWashVehicle"
+require "TimedActions/ISFixGenerator"
+require "TimedActions/ISCleanBlood"
+require "TimedActions/ISCleanGraffiti"
 local M = MinidoracatPackThrow
 
 local function notCargo(item) return not M.inCapsule(item) end
@@ -17,9 +20,17 @@ local function notCargo(item) return not M.inCapsule(item) end
 local function byPredicate(search, inv, predicate, ...)
     return search(inv, function(item) return predicate(item) == true and notCargo(item) end, ...)
 end
-local function byWhatAndPredicate(search, inv, what, predicate)
-    return search(inv, what, function(item) return predicate(item) == true and notCargo(item) end)
+local function byWhatAndPredicate(search, inv, what, predicate, ...)
+    return search(inv, what, function(item) return predicate(item) == true and notCargo(item) end, ...)
 end
+
+-- The engine's yes-or-no search for a type skips broken items (ItemContainer.java:800-837).
+local function hasWhole(inv, what)
+    return inv:getFirstTypeEvalRecurse(what, function(item) return not item:isBroken() and notCargo(item) end) ~= nil
+end
+
+-- getSomeTypeRecurse is answered without cargo for these names only (see there)
+local SOME = { EngineParts = true, Rope = true, SheetRope = true }
 
 -- What a repair would use, by vanilla's rule (Fixing.java:131-178, which searches in Java): items of the fixer's type in
 -- search order until they have uses enough. Fills `list`; returns how many uses, and whether that is enough.
@@ -48,14 +59,18 @@ local skipping = {
     getFirstEvalRecurse = byPredicate,
     getFirstTagEvalRecurse = byWhatAndPredicate,
     getFirstTypeEvalRecurse = byWhatAndPredicate,
+    getAllTagEvalRecurse = byWhatAndPredicate,
+    getAllTypeEvalRecurse = byWhatAndPredicate,
+    containsTagEvalRecurse = byWhatAndPredicate,
+    containsTagEval = byWhatAndPredicate, -- goes into bags too, whatever its name says (ItemContainer.java:1206,1567)
     getFirstTagRecurse = function(_, inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) end,
     getFirstTypeRecurse = function(_, inv, what) return inv:getFirstTypeEvalRecurse(what, notCargo) end,
     contains = function(search, inv, ...)
         local what, recurse, more = ...
         if type(what) ~= "string" or recurse ~= true or more ~= nil then return search(inv, ...) end
-        -- vanilla skips broken items here (ItemContainer.java:800-837)
-        return inv:getFirstTypeEvalRecurse(what, function(item) return not item:isBroken() and notCargo(item) end) ~= nil
+        return hasWhole(inv, what)
     end,
+    containsTypeRecurse = function(_, inv, what) return hasWhole(inv, what) end,
     getBestTypeEvalRecurse = function(_, inv, what, compare)
         local list, best = inv:getAllTypeEvalRecurse(what, notCargo), nil
         for i = 0, list:size() - 1 do
@@ -64,8 +79,9 @@ local skipping = {
         end
         return best
     end,
-    -- The two searches of ISRepairEngine, for its engine parts only: AnyCar runs its own jobs inside that action, counts
-    -- their materials another way and takes them with getSomeTypeRecurse; skipping cargo there would repair for free.
+    -- The two searches of ISRepairEngine, for its engine parts only (the second also for the ropes of onAddSheetRope):
+    -- AnyCar runs its own jobs inside that action, counts their materials another way and takes them with
+    -- getSomeTypeRecurse; skipping cargo there would repair for free.
     -- The count goes one bag deep, like vanilla's (ItemContainer.java:492-510).
     getNumberOfItem = function(search, inv, ...)
         local what, _, inBags = ...
@@ -78,7 +94,7 @@ local skipping = {
         return n
     end,
     getSomeTypeRecurse = function(search, inv, what, ...)
-        if what ~= "EngineParts" then return search(inv, what, ...) end
+        if not SOME[what] then return search(inv, what, ...) end
         return inv:getSomeTypeEvalRecurse(what, notCargo, ...)
     end,
     -- of the class Fixing
@@ -123,3 +139,10 @@ end
 M.hideCargo(ItemContainer, ISRepairEngine, "complete", { "getNumberOfItem", "getSomeTypeRecurse" })
 M.hideCargo(ItemContainer, ISWashVehicle, "getWaterAmountForPlayer", { "getAllEvalRecurse" })
 M.hideCargo(ItemContainer, ISWashVehicle, "useWater", { "getAllEvalRecurse" })
+-- Fixing a generator looks for the scrap to use up when it is done, then for the next one (ISFixGenerator.lua:36-77);
+-- cleaning asks on every tick whether there is still something to clean with (issue #16).
+M.hideCargo(ItemContainer, ISFixGenerator, "isValid", { "containsTypeRecurse" })
+M.hideCargo(ItemContainer, ISFixGenerator, "continueFixing", { "getFirstTypeRecurse" })
+M.hideCargo(ItemContainer, ISFixGenerator, "complete", { "getFirstTypeRecurse" })
+M.hideCargo(ItemContainer, ISCleanBlood, "isValid", { "containsEvalRecurse", "containsTagEval" })
+M.hideCargo(ItemContainer, ISCleanGraffiti, "isValid", { "containsEvalRecurse", "containsTagEval" })

@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "the capsule is in someone else's safehouse",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "leave room to stand beside the capsule, outside the vehicle outline",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "the spot is in someone else's safehouse",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "the vehicle's body reaches into someone else's safehouse; move it out first",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "no animal or vehicle there",
     "IGUI_MinidoracatPackThrow_CaptureFits": "Capture: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "Success chance: %1%%",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "The ANCHOR mobile base no longer loses its roof parts when packed and unpacked. Retract its cabin before packing."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Vehicles now count with their whole body: no unpacking onto a parked one, no packing if any part is in another's safehouse."
 }

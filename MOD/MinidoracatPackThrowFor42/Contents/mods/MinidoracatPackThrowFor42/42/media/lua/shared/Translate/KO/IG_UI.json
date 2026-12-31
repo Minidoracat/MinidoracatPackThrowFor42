@@ -100,6 +100,7 @@
     "IGUI_MinidoracatPackThrow_Why_CAPSULE_SAFEHOUSE": "캡슐이 다른 사람의 은신처 안에 있습니다",
     "IGUI_MinidoracatPackThrow_Why_PRESS_STAND": "캡슐 옆에 차량 윤곽선 밖으로 서 있을 자리를 남겨 주세요",
     "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_RELEASE": "그 위치는 다른 사람의 은신처 안입니다",
+    "IGUI_MinidoracatPackThrow_Why_SAFEHOUSE_VEHICLE": "차체가 다른 사람의 은신처에 걸쳐 있습니다. 먼저 차량을 옮기십시오",
     "IGUI_MinidoracatPackThrow_Why_NO_TARGET": "그곳에 동물이나 차량이 없습니다",
     "IGUI_MinidoracatPackThrow_CaptureFits": "포획: %1",
     "IGUI_MinidoracatPackThrow_WildChance": "성공 확률: %1%%",
@@ -129,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "이동 기지 ANCHOR를 캡슐에 넣었다 꺼내도 지붕 부품이 사라지지 않습니다. 넣기 전에 캐빈을 접으십시오."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 차체 전체로 판정합니다. 주차된 차에 닿으면 꺼낼 수 없고, 다른 사람의 은신처에 걸친 차는 넣을 수 없습니다."
 }
