@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1 : %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "Déployez le véhicule pour récupérer ceci",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "Sortez d'abord ceci de la capsule ou déployez le véhicule",
     "IGUI_MinidoracatPackThrow_PermOwner": "Vous êtes le propriétaire de ce véhicule",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Seuls le propriétaire et les joueurs à qui il a partagé « %1 » peuvent ranger ce véhicule",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "Quelqu'un d'autre a revendiqué ce véhicule dans Another Vehicle Claim System ; vous ne pouvez pas le ranger",

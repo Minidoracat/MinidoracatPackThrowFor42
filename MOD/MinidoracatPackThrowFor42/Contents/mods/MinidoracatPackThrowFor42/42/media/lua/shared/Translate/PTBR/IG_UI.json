@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1: %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "Libere o veículo para pegar isto",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "Tire isto da cápsula ou libere o veículo primeiro",
     "IGUI_MinidoracatPackThrow_PermOwner": "Você é o dono deste veículo",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Só o dono ou quem recebeu a permissão “%1” pode guardar este veículo",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "Outra pessoa reivindicou este veículo no Another Vehicle Claim System; você não pode guardá-lo",

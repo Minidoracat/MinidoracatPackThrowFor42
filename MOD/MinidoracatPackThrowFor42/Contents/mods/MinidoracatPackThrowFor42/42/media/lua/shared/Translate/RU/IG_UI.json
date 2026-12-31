@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1: %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "Распакуйте транспорт, чтобы достать это",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "Сначала достаньте это из капсулы или распакуйте транспорт",
     "IGUI_MinidoracatPackThrow_PermOwner": "Вы владелец этого транспорта",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Упаковать этот транспорт может только владелец или тот, кому он открыл доступ «%1»",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "Этот транспорт привязал другой игрок в Another Vehicle Claim System; вам нельзя его упаковать",

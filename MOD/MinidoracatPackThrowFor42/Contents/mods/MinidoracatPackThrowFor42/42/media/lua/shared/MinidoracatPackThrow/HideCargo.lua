@@ -12,25 +12,66 @@ require "Vehicles/TimedActions/ISWashVehicle"
 require "TimedActions/ISFixGenerator"
 require "TimedActions/ISCleanBlood"
 require "TimedActions/ISCleanGraffiti"
+require "TimedActions/ISWashClothing"
+require "TimedActions/ISWashYourself"
+require "TimedActions/ISEatFoodAction"
+require "TimedActions/ISTakePillAction"
+require "TimedActions/ISCutHair"
+require "TimedActions/ISReloadWeaponAction"
+require "BuildingObjects/TimedActions/ISWallpaperAction"
+require "Moveables/ISMoveableSpriteProps"
 local M = MinidoracatPackThrow
 
 local function notCargo(item) return not M.inCapsule(item) end
+local function whole(item) return not item:isBroken() and notCargo(item) end
 
--- The predicate comes first, or after a type or tag. The engine takes only `true` for a yes.
+-- The predicate comes first, or after a type or tag. The engine takes only `true` for a yes, and passes the predicate
+-- the argument of an "EvalArg" search as well.
 local function byPredicate(search, inv, predicate, ...)
-    return search(inv, function(item) return predicate(item) == true and notCargo(item) end, ...)
+    return search(inv, function(...) return predicate(...) == true and notCargo((...)) end, ...)
 end
 local function byWhatAndPredicate(search, inv, what, predicate, ...)
-    return search(inv, what, function(item) return predicate(item) == true and notCargo(item) end, ...)
+    return search(inv, what, function(...) return predicate(...) == true and notCargo((...)) end, ...)
 end
 
 -- The engine's yes-or-no search for a type skips broken items (ItemContainer.java:800-837).
-local function hasWhole(inv, what)
-    return inv:getFirstTypeEvalRecurse(what, function(item) return not item:isBroken() and notCargo(item) end) ~= nil
+local function hasWhole(inv, what) return inv:getFirstTypeEvalRecurse(what, whole) ~= nil end
+
+local function countOf(_, inv, what) return inv:getCountTypeEvalRecurse(what, notCargo) end
+-- (what, search bags too): without the second it never leaves the main inventory, so it cannot meet cargo
+local function bagsToo(answer)
+    return function(search, inv, ...)
+        local what, recurse = ...
+        if recurse ~= true then return search(inv, ...) end
+        return answer(search, inv, what)
+    end
+end
+-- (what, skip broken ones, search bags too), the only way vanilla's Lua asks
+local function firstOf(name)
+    return function(search, inv, ...)
+        local what, skipBroken, recurse = ...
+        if recurse ~= true then return search(inv, ...) end
+        return inv[name](inv, what, skipBroken and whole or notCargo)
+    end
 end
 
--- getSomeTypeRecurse is answered without cargo for these names only (see there)
-local SOME = { EngineParts = true, Rope = true, SheetRope = true }
+-- The best of a list by compare(a, b) > 0, the first one of equals (ItemContainer.getBestRecurse)
+local function best(list, compare)
+    local top
+    for i = 0, list:size() - 1 do
+        local item = list:get(i)
+        if not top or compare(item, top) > 0 then top = item end
+    end
+    return top
+end
+
+local function withoutCargo(list)
+    local kept = ArrayList.new()
+    for i = 0, (list and list:size() or 0) - 1 do
+        if notCargo(list:get(i)) then kept:add(list:get(i)) end
+    end
+    return kept
+end
 
 -- What a repair would use, by vanilla's rule (Fixing.java:131-178, which searches in Java): items of the fixer's type in
 -- search order until they have uses enough. Fills `list`; returns how many uses, and whether that is enough.
@@ -63,6 +104,30 @@ local skipping = {
     getAllTypeEvalRecurse = byWhatAndPredicate,
     containsTagEvalRecurse = byWhatAndPredicate,
     containsTagEval = byWhatAndPredicate, -- goes into bags too, whatever its name says (ItemContainer.java:1206,1567)
+    getFirstTypeEvalArgRecurse = byWhatAndPredicate,
+    getCountTypeEvalRecurse = byWhatAndPredicate,
+    getCountEvalRecurse = byPredicate,
+    getBestEvalRecurse = byPredicate,
+    getBestEvalArgRecurse = byPredicate,
+    getAllTypeRecurse = function(_, inv, what) return inv:getAllTypeEvalRecurse(what, notCargo) end,
+    getAllTagRecurse = function(_, inv, tag, list) return inv:getAllTagEvalRecurse(tag, notCargo, list) end,
+    containsTagRecurse = function(_, inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) ~= nil end,
+    getItemCountRecurse = countOf,
+    getCountTypeRecurse = countOf,
+    getItemCount = bagsToo(countOf),
+    getItemsFromType = bagsToo(function(_, inv, what) return inv:getAllTypeEvalRecurse(what, notCargo) end),
+    getItemFromType = firstOf("getFirstTypeEvalRecurse"),
+    getItemFromTag = firstOf("getFirstTagEvalRecurse"),
+    getSoapList = function(search, inv, ...) return withoutCargo(search(inv, ...)) end,
+    -- of the class HandWeapon: the fullest magazine that fits (HandWeapon.java:2073-2075, which searches in Java)
+    getBestMagazine = function(_, gun, chr)
+        local what = gun:getMagazineType()
+        if not what or what == "" then return nil end
+        return best(chr:getInventory():getAllTypeEvalRecurse(what, notCargo),
+            function(a, b) return a:getCurrentAmmoCount() - b:getCurrentAmmoCount() end)
+    end,
+    -- of the class InventoryContainer: a loop that opens every bag it meets walks past a loaded capsule
+    IsInventoryContainer = function(search, bag) return not M.isLoaded(bag) and search(bag) end,
     getFirstTagRecurse = function(_, inv, tag) return inv:getFirstTagEvalRecurse(tag, notCargo) end,
     getFirstTypeRecurse = function(_, inv, what) return inv:getFirstTypeEvalRecurse(what, notCargo) end,
     contains = function(search, inv, ...)
@@ -72,16 +137,10 @@ local skipping = {
     end,
     containsTypeRecurse = function(_, inv, what) return hasWhole(inv, what) end,
     getBestTypeEvalRecurse = function(_, inv, what, compare)
-        local list, best = inv:getAllTypeEvalRecurse(what, notCargo), nil
-        for i = 0, list:size() - 1 do
-            local item = list:get(i)
-            if not best or compare(item, best) > 0 then best = item end
-        end
-        return best
+        return best(inv:getAllTypeEvalRecurse(what, notCargo), compare)
     end,
-    -- The two searches of ISRepairEngine, for its engine parts only (the second also for the ropes of onAddSheetRope):
-    -- AnyCar runs its own jobs inside that action, counts their materials another way and takes them with
-    -- getSomeTypeRecurse; skipping cargo there would repair for free.
+    -- The two searches of ISRepairEngine, for its engine parts only: AnyCar runs its own jobs inside that action, counts
+    -- their materials another way and takes them with getSomeTypeRecurse; skipping cargo there would repair for free.
     -- The count goes one bag deep, like vanilla's (ItemContainer.java:492-510).
     getNumberOfItem = function(search, inv, ...)
         local what, _, inBags = ...
@@ -93,10 +152,11 @@ local skipping = {
         end
         return n
     end,
-    getSomeTypeRecurse = function(search, inv, what, ...)
-        if not SOME[what] then return search(inv, what, ...) end
+    engineParts = function(search, inv, what, ...)
+        if what ~= "EngineParts" then return search(inv, what, ...) end
         return inv:getSomeTypeEvalRecurse(what, notCargo, ...)
     end,
+    getSomeTypeRecurse = function(_, inv, what, ...) return inv:getSomeTypeEvalRecurse(what, notCargo, ...) end,
     -- of the class Fixing
     haveThisFixer = function(_, _, chr, fixer, broken) return firstFixer(chr, fixer, broken) end,
     haveGlobalItem = function(_, fixing, chr)
@@ -117,26 +177,32 @@ local skipping = {
     end,
 }
 
--- `searches`: the methods of `class` (ItemContainer or Fixing) that owner[name] searches with.
+-- `...`: what the function returned, however many (none too), or the error and its trace
+local function restore(methods, saved, ok, ...)
+    for key, search in pairs(saved) do methods[key] = search end
+    if not ok then error(...) end
+    return ...
+end
+
+-- `searches`: the methods of `class` (ItemContainer mostly) that owner[name] searches with; `method = "answer"` where
+-- the answer in `skipping` has another name than the method.
 function M.hideCargo(class, owner, name, searches)
     local original = owner[name]
     owner[name] = function(...)
         local methods, saved = __classmetatables[class.class].__index, {}
-        for _, key in ipairs(searches) do
-            local search, answer = methods[key], skipping[key]
+        for key, how in pairs(searches) do
+            if type(key) == "number" then key = how end
+            local search, answer = methods[key], skipping[how]
             saved[key] = search
             methods[key] = function(object, ...) return answer(search, object, ...) end
         end
-        local ok, res, trace = pcall(original, ...)
-        for key, search in pairs(saved) do methods[key] = search end
-        if not ok then error(res, trace) end
-        return res
+        return restore(methods, saved, pcall(original, ...))
     end
 end
 
 -- Repairing an engine counts and removes the parts itself, and washing a vehicle empties the bottles (ISRepairEngine.lua
 -- complete; ISWashVehicle.lua getWaterItems): no transfer, so the cargo lock never saw the cargo they used up (issue #14).
-M.hideCargo(ItemContainer, ISRepairEngine, "complete", { "getNumberOfItem", "getSomeTypeRecurse" })
+M.hideCargo(ItemContainer, ISRepairEngine, "complete", { "getNumberOfItem", getSomeTypeRecurse = "engineParts" })
 M.hideCargo(ItemContainer, ISWashVehicle, "getWaterAmountForPlayer", { "getAllEvalRecurse" })
 M.hideCargo(ItemContainer, ISWashVehicle, "useWater", { "getAllEvalRecurse" })
 -- Fixing a generator looks for the scrap to use up when it is done, then for the next one (ISFixGenerator.lua:36-77);
@@ -146,3 +212,33 @@ M.hideCargo(ItemContainer, ISFixGenerator, "continueFixing", { "getFirstTypeRecu
 M.hideCargo(ItemContainer, ISFixGenerator, "complete", { "getFirstTypeRecurse" })
 M.hideCargo(ItemContainer, ISCleanBlood, "isValid", { "containsEvalRecurse", "containsTagEval" })
 M.hideCargo(ItemContainer, ISCleanGraffiti, "isValid", { "containsEvalRecurse", "containsTagEval" })
+
+-- issue #17. Washing takes the soap when it is done, from the list made with the action; the engine counts the soap for
+-- the menu and passes that list on (ISWorldObjectContextMenuLogic.java:4697-4785,4848).
+for _, class in ipairs({ ISWashClothing, ISWashYourself }) do
+    M.hideCargo(ItemContainer, class, "new", { "getSoapList" })
+    local remaining = class.GetSoapRemaining
+    class.GetSoapRemaining = function(soaps) return remaining(withoutCargo(soaps)) end
+end
+-- Smoking uses up the lighter where it lies, hair gel and wallpaper paste go the same way; spoon and fork are only shown.
+M.hideCargo(ItemContainer, ISEatFoodAction, "new", { "getFirstTagEvalRecurse", "getFirstTypeEvalRecurse" })
+M.hideCargo(ItemContainer, ISEatFoodAction, "getRequiredItem", { "getFirstTypeEvalRecurse" })
+M.hideCargo(ItemContainer, ISTakePillAction, "getRequiredItem", { "getFirstTypeEvalRecurse" })
+M.hideCargo(ItemContainer, ISCutHair, "complete", { "getItemFromType", "getFirstTagRecurse" })
+M.hideCargo(ItemContainer, ISWallpaperAction, "complete", { "getFirstTagRecurse" })
+-- Reloading: the loose rounds counted, and the magazine picked by the reload key.
+M.hideCargo(ItemContainer, ISReloadWeaponAction, "initVars", { "getItemCountRecurse" })
+M.hideCargo(HandWeapon, ISReloadWeaponAction, "BeginAutomaticReload", { "getBestMagazine" })
+M.hideCargo(HandWeapon, ISReloadWeaponAction, "ReloadBestMagazine", { "getBestMagazine" })
+-- Picking up, taking apart and repairing furniture: the tools, and the parts a repair counts and removes on the server.
+for name, searches in pairs({
+    hasTool = { "getFirstTypeRecurse" },
+    hasScrapTool = { "getFirstTypeEvalRecurse", "getFirstTypeRecurse" },
+    hasRepairTool = { "getFirstTypeEvalRecurse", "getFirstTypeRecurse" },
+    checkForRepairPart = { "getFirstTypeEvalRecurse", "getItemCountRecurse" },
+    consumeRepairPart = { "getFirstTypeEvalRecurse", "getItemCountRecurse" },
+}) do
+    M.hideCargo(ItemContainer, ISMoveableSpriteProps, name, searches)
+end
+M.hideCargo(ItemContainer, ISThumpableSpriteProps, "getInfoPanelDescription", { "containsTagEvalRecurse" })
+M.hideCargo(ItemContainer, ISThumpableSpriteProps, "walkToAndEquip", { "getFirstTagEvalRecurse" })

@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1：%2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "展开车才拿得到",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "要先从胶囊拿出来，或展开车才能用",
     "IGUI_MinidoracatPackThrow_PermOwner": "你是车主",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "只有车主，或车主分享「%1」权限的人能收这台车",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "这台车在 Another Vehicle Claim System 被别人认领了，你不能收",

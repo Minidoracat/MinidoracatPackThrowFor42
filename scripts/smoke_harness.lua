@@ -5882,6 +5882,78 @@ print("CargoLock：容器欄不列容器是空的裝車膠囊與帕魯球（貨�
 ISRepairEngine, ISWashVehicle, ISFixGenerator, ISCleanBlood, ISCleanGraffiti = {}, {}, {}, {}, {} -- 原版的，HideCargo 載入時就包；真的內容在 vehicleCases
 loaded["Vehicles/TimedActions/ISRepairEngine"], loaded["Vehicles/TimedActions/ISWashVehicle"] = true, true
 loaded["TimedActions/ISFixGenerator"], loaded["TimedActions/ISCleanBlood"], loaded["TimedActions/ISCleanGraffiti"] = true, true, true
+ItemTag = setmetatable({}, { __index = function(_, k) return k end })
+-- 原版 42.23.0 這些函式用哪些會進袋子的找法（從原版 Lua 逐個函式列出來的，不是抄 CargoLock.lua；遊戲更新要重列）。issue #17
+SEARCHES = {
+    shared = { -- HideCargo.lua 載入時就包：專用伺服器也要
+        ISWashClothing = { new = "getSoapList" },
+        ISWashYourself = { new = "getSoapList" },
+        ISEatFoodAction = { getRequiredItem = "getFirstTypeEvalRecurse", new = "getFirstTagEvalRecurse getFirstTypeEvalRecurse" },
+        ISTakePillAction = { getRequiredItem = "getFirstTypeEvalRecurse" },
+        ISCutHair = { complete = "getFirstTagRecurse getItemFromType" },
+        ISWallpaperAction = { complete = "getFirstTagRecurse" },
+        ISReloadWeaponAction = { initVars = "getItemCountRecurse", BeginAutomaticReload = "getBestMagazine", ReloadBestMagazine = "getBestMagazine" },
+        ISMoveableSpriteProps = { hasTool = "getFirstTypeRecurse", hasScrapTool = "getFirstTypeEvalRecurse getFirstTypeRecurse",
+            hasRepairTool = "getFirstTypeEvalRecurse getFirstTypeRecurse", checkForRepairPart = "getFirstTypeEvalRecurse getItemCountRecurse",
+            consumeRepairPart = "getFirstTypeEvalRecurse getItemCountRecurse" },
+        ISThumpableSpriteProps = { getInfoPanelDescription = "containsTagEvalRecurse", walkToAndEquip = "getFirstTagEvalRecurse" },
+    },
+    client = { -- CargoLock.lua 在遊戲開始時包
+        AnimalContextMenu = { doMenu = "getAllTagRecurse", showRadialMenu = "getAllTagRecurse", doFeedFromHandMenu = "getAllEvalRecurse",
+            doAnimalBodyMenu = "getFirstTagEvalRecurse", doAnimalBodyMenuFromInv = "getFirstTagEvalRecurse" },
+        CFarming_Interact = { onContextKey = "getFirstTypeEvalRecurse" },
+        ContextMenuCode = { AddDispenserBottle = "getAllTypeRecurse" },
+        HealthPanelAction = { isValid = "IsInventoryContainer", perform = "IsInventoryContainer" },
+        ISBBQMenu = { FindPropaneTank = "getFirstTypeEvalRecurse" },
+        ISBuildPanel = { createBuildIsoEntity = "getAllTypeEvalRecurse" },
+        ISBuildingObject = { haveMaterial = "getCountTypeEvalRecurse getFirstTagEvalRecurse",
+            tryBuild = "getFirstTagEvalRecurse getFirstTypeEvalArgRecurse getItemFromType" },
+        ISButcherHookUI = { updateLabelAndButtons = "getFirstTagEvalRecurse" },
+        ISCharacterScreen = { beardMenu = "containsEvalRecurse", hairMenu = "containsEvalRecurse containsTagEvalRecurse containsTypeRecurse",
+            onCutHair = "getFirstEvalRecurse", onTrimBeard = "getFirstEvalRecurse" },
+        ISFarmingMenu = { doFarmingMenu2 = "containsTagRecurse containsTypeRecurse getFirstTypeEvalArgRecurse", getShovel = "getFirstEvalRecurse",
+            doSeedMenu = "getCountTypeEvalRecurse", isSeedValid = "getCountTypeEvalRecurse", onSeed = "getFirstTypeEvalRecurse",
+            onSeedSquareSelected = "getFirstTypeEvalRecurse", onFertilize = "containsTypeRecurse", isFertilizeValid = "containsTagRecurse containsTypeRecurse",
+            onFertilizeSquareSelected = "containsTypeRecurse", onCompost = "containsTypeRecurse", isCompostValid = "containsTypeRecurse",
+            onCompostSquareSelected = "containsTypeRecurse", onMildewCureSquareSelected = "getFirstTypeEvalArgRecurse",
+            onFliesCureSquareSelected = "getFirstTypeEvalArgRecurse", onSlugsCureSquareSelected = "getFirstTypeEvalArgRecurse",
+            onAphidsCureSquareSelected = "getFirstTypeEvalArgRecurse" },
+        ISFirearmRadialMenu = { fillMenu = "getBestEvalArgRecurse getBestMagazine getCountTypeRecurse" },
+        ISGarmentUI = { doContextMenu = "getFirstTagRecurse getItemFromTag getItemFromType", doPatch = "getItemCount" },
+        ISHutchRoostParentPanel = { render = "containsTagEvalRecurse" },
+        ISHutchUI = { onCleanFloor = "getFirstTagEvalRecurse" },
+        ISInventoryPane = { doContextualDblClick = "getFirstTypeEvalRecurse" },
+        ISInventoryPaneContextMenu = { addFishRodOptions = "getAllEvalRecurse", doClothingPatchMenu = "getFirstTagRecurse getItemFromTag getItemFromType",
+            repairClothing = "getItemFromType", repairAllClothing = "getItemCount getItemsFromType", doEatOption = "getFirstTypeEvalRecurse",
+            eatItem = "getFirstTypeRecurse", doPillsMenu = "getFirstTypeEvalRecurse", onUpgradeWeapon = "getFirstTagEvalRecurse",
+            onRemoveUpgradeWeapon = "getFirstTagEvalRecurse", doReloadMenuForBullets = "getItemCountRecurse", doBulletMenu = "getItemCountRecurse",
+            doMagazineMenu = "getItemCountRecurse", doReloadMenuForWeapon = "getBestMagazine", onLoadBulletsInMagazine = "getSomeTypeRecurse",
+            transferBullets = "getItemCountRecurse getSomeTypeRecurse" },
+        ISLightSourceRadialMenu = { fillMenu = "getAllEvalRecurse" },
+        ISPaintCursor = { create = "getFirstTagRecurse getFirstTypeRecurse", hasItems = "getFirstTagRecurse getFirstTypeRecurse" },
+        ISPaperCursor = { create = "getFirstTagEvalRecurse getFirstTypeRecurse", hasItems = "getFirstTagEvalRecurse getFirstTagRecurse" },
+        ISRemovePlantCursor = { isValid = "containsEvalRecurse" },
+        ISShovelGroundCursor = { GetEmptyItem = "getBestEvalArgRecurse getFirstEvalRecurse", GetEmptyItemCounts = "getCountEvalRecurse getCountTypeEvalRecurse" },
+        ISWorldObjectContextMenu = { doChopTree = "getAllEvalRecurse", doRemovePlant = "getFirstEvalRecurse", onForceOpen = "getFirstTagEvalRecurse",
+            handleCompost = "getAllEvalRecurse getAllTypeEvalRecurse getAllTypeRecurse" },
+        ItemBindingHandler = { toggleLight = "getBestEvalRecurse" },
+        ISInventoryBuildMenu = {},
+    },
+}
+function sharedOwners() -- 主程式的 local 已到 200 個上限，迴圈放進函式
+    for owner in pairs(SEARCHES.shared) do _G[owner] = {} end
+    for _, k in ipairs({ "TimedActions/ISWashClothing", "TimedActions/ISWashYourself", "TimedActions/ISEatFoodAction", "TimedActions/ISTakePillAction",
+        "TimedActions/ISCutHair", "TimedActions/ISReloadWeaponAction", "BuildingObjects/TimedActions/ISWallpaperAction", "Moveables/ISMoveableSpriteProps" }) do
+        loaded[k] = true
+    end
+end
+sharedOwners()
+-- 遊戲開始時要包的表先有空的；回傳還原用的函式
+function clientOwners()
+    local saved = {}
+    for owner in pairs(SEARCHES.client) do saved[owner] = _G[owner] or false; _G[owner] = {} end
+    return function() for owner, t in pairs(saved) do _G[owner] = t or nil end end
+end
 local function shellCases() -- 獨立函式：主程式的 local 已接近 200 個上限
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved = { Events = Events, xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, loaded = {} }
@@ -5947,10 +6019,11 @@ local function fuelCases()
     local saved = { xfer = ISInventoryTransferAction, menu = ISInventoryPaneContextMenu, vmenu = ISVehicleMenu,
         pmenu = ISVehiclePartMenu, utils = VehicleUtils, ic = ItemContainer, cmt = __classmetatables, Events = Events, loaded = {} }
     ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = {}, {}, {}, {} -- 遊戲開始時也包，內容在 vehicleCases
+    local ownersBack = clientOwners()
     for _, k in ipairs(keys) do saved.loaded[k] = loaded[k]; loaded[k] = true end
     local starts = {}
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end } },
-        { __index = function() return { Add = function() end } end })
+        { __index = function() return { Add = function() end, Remove = function() end } end })
     local function walk(inv, pred, out)
         for _, x in ipairs(inv.list) do if pred(x) == true then out[#out + 1] = x end end
         for _, x in ipairs(inv.list) do if x.inv then walk(x.inv, pred, out) end end
@@ -6127,6 +6200,7 @@ local function fuelCases()
 
     ISInventoryTransferAction, ISInventoryPaneContextMenu, ISVehicleMenu, ISVehiclePartMenu = saved.xfer, saved.menu, saved.vmenu, saved.pmenu
     VehicleUtils, ItemContainer, __classmetatables, Events = saved.utils, saved.ic, saved.cmt, saved.Events
+    ownersBack()
     ISWorldObjectContextMenu, ISVehicleMechanics, Fixing, ISCampingMenu = nil, nil, nil, nil
     for _, k in ipairs(keys) do loaded[k] = saved.loaded[k] end
 end
@@ -6140,13 +6214,21 @@ local function vehicleCases()
     local NAMES = { "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
         "ISVehiclePartMenu", "ISVehicleMechanics", "ISRepairEngine", "ISWashVehicle", "VehicleUtils", "ItemContainer", "Fixing",
         "__classmetatables", "Events", "instanceof", "Fluid", "getSpecificPlayer", "ISFixGenerator", "ISCleanBlood",
-        "ISCleanGraffiti", "ISCampingMenu", "ItemTag", "ZomboidGlobals" }
+        "ISCleanGraffiti", "ISCampingMenu", "ItemTag", "ZomboidGlobals", "HandWeapon", "InventoryContainer", "getPlayerRadialMenu",
+        "SandboxVars" }
+    for _, side in pairs(SEARCHES) do for owner in pairs(side) do NAMES[#NAMES + 1] = owner end end
     local keys = { "MinidoracatPackThrow/Info", "TimedActions/ISInventoryTransferAction", "ISUI/ISInventoryPaneContextMenu" }
     local saved, savedLoaded, starts = {}, {}, {}
     for _, n in ipairs(NAMES) do saved[n] = _G[n] end
     for _, k in ipairs(keys) do savedLoaded[k] = loaded[k]; loaded[k] = true end
+    clientOwners()
+    sharedOwners()
     local preFill, fillMenu
+    local contextKey = {} -- 按互動鍵會叫到的函式
     Events = setmetatable({ OnGameStart = { Add = function(fn) starts[#starts + 1] = fn end },
+        OnContextKey = { Add = function(fn) contextKey[#contextKey + 1] = fn end, Remove = function(fn)
+            for i = #contextKey, 1, -1 do if contextKey[i] == fn then table.remove(contextKey, i) end end
+        end },
         OnPreFillWorldObjectContextMenu = { Add = function(fn) preFill = fn end },
         OnFillWorldObjectContextMenu = { Add = function(fn) fillMenu = fn end } },
         { __index = function() return { Add = function() end } end })
@@ -6207,6 +6289,29 @@ local function vehicleCases()
             for _, x in ipairs(inv.list) do if is(what)(x) then return true end end
             return false
         end,
+        -- issue #17：和上面同一套走訪，只是問法不同（ItemContainer.java 的同名方法）
+        containsTagRecurse = function(inv, tag) return #walk(inv, tagged(tag), {}) > 0 end,
+        getFirstTypeEvalArgRecurse = function(inv, what, pred, arg) return walk(inv, is(what, function(x) return pred(x, arg) end), {})[1] end,
+        getCountEvalRecurse = function(inv, pred) return #walk(inv, pred, {}) end,
+        getBestEvalRecurse = function(inv, pred, compare) return inv:getBestEvalArgRecurse(pred, compare, nil) end,
+        getBestEvalArgRecurse = function(inv, pred, compare, arg)
+            local best
+            for _, x in ipairs(walk(inv, function(x) return pred(x, arg) end, {})) do if not best or compare(x, best, arg) > 0 then best = x end end
+            return best
+        end,
+        getAllTypeRecurse = function(inv, what) return into(nil, walk(inv, is(what), {})) end,
+        getAllTagRecurse = function(inv, tag, list) return into(list, walk(inv, tagged(tag), {})) end,
+        getItemCountRecurse = function(inv, what) return #walk(inv, is(what), {}) end,
+        getCountTypeRecurse = function(inv, what) return #walk(inv, is(what), {}) end,
+        getItemCount = function(inv, what, bags) return bags and #walk(inv, is(what), {}) or inv:getNumberOfItem(what) end,
+        getItemsFromType = function(inv, what, bags) return into(nil, bags and walk(inv, is(what), {}) or {}) end,
+        getItemFromType = function(inv, what, whole, bags)
+            return bags and walk(inv, is(what, function(x) return not (whole and x.broken) end), {})[1] or nil
+        end,
+        getItemFromTag = function(inv, tag, whole, bags)
+            return bags and walk(inv, tagged(tag, function(x) return not (whole and x.broken) end), {})[1] or nil
+        end,
+        getSoapList = function(inv, list) return into(list, walk(inv, function(x) return x.soap == true end, {})) end,
         -- 只往下一層袋子（ItemContainer.java:492-510）
         getNumberOfItem = function(inv, what, _, inBags)
             local n = 0
@@ -6244,12 +6349,18 @@ local function vehicleCases()
         end,
         getGlobalItem = function(f) return f.global end,
     }
+    local gunMethods = { getBestMagazine = function(gun, chr) -- HandWeapon.java:2073-2075
+        return gun.magazine and chr:getInventory():getBestEvalArgRecurse(is(gun.magazine), function(a, b) return a.rounds - b.rounds end, nil) or nil
+    end }
+    local bagMethods = { IsInventoryContainer = function() return true end }
     ItemContainer, Fixing = { class = "ItemContainer" }, { class = "Fixing" }
-    __classmetatables = { ItemContainer = { __index = methods }, Fixing = { __index = fixingMethods } }
+    HandWeapon, InventoryContainer = { class = "HandWeapon" }, { class = "InventoryContainer" }
+    __classmetatables = { ItemContainer = { __index = methods }, Fixing = { __index = fixingMethods }, HandWeapon = { __index = gunMethods },
+        InventoryContainer = { __index = bagMethods } }
     local original = {}
-    for _, m in ipairs({ methods, fixingMethods }) do for k, f in pairs(m) do original[k] = f end end
+    for _, m in ipairs({ methods, fixingMethods, gunMethods, bagMethods }) do for k, f in pairs(m) do original[k] = f end end
     local function vanillaAgain()
-        for _, m in ipairs({ methods, fixingMethods }) do
+        for _, m in ipairs({ methods, fixingMethods, gunMethods, bagMethods }) do
             for k, f in pairs(m) do if original[k] ~= f then return false end end
         end
         return true
@@ -6372,8 +6483,8 @@ local function vehicleCases()
 
     getSpecificPlayer = function() return p end
     Fluid = { Petrol = "Petrol", Bleach = "Bleach" }
-    ItemTag = { CAR_BATTERY = "carBattery", SCREWDRIVER = "screwdriver", PIPE_WRENCH = "pipeWrench", START_FIRE = "startFire",
-        HAMMER = "hammer", CLEAN_STAINS = "mop" }
+    ItemTag = setmetatable({ CAR_BATTERY = "carBattery", SCREWDRIVER = "screwdriver", PIPE_WRENCH = "pipeWrench", START_FIRE = "startFire",
+        HAMMER = "hammer", CLEAN_STAINS = "mop" }, { __index = function(_, k) return k end })
     ZomboidGlobals = { CleanBloodBleachAmount = 0.24999, CleanGraffitiPetrolAmount = 1.24999 }
     local function fluidOver(kind, litres)
         return function(x)
@@ -6469,10 +6580,72 @@ local function vehicleCases()
         local inv = self.chr:getInventory()
         return inv:containsEvalRecurse(stainPetrol) and inv:containsTagEval(ItemTag.CLEAN_STAINS, notBroken)
     end }
+    -- issue #17：每個原版函式照 SEARCHES 把自己的找法各問一次「身上有沒有那樣東西」，記下找到幾個、有沒有貨物
+    local asked = {}
+    local gun = { magazine = "Thing", getMagazineType = function(self) return self.magazine end }
+    local function thing(x) return x.thing == true end
+    local function three(x, n) return x.thing == true and n == 3 end
+    local function fuller(a, b) return a.rounds - b.rounds end
+    local ASK = { containsEvalRecurse = { thing }, getAllEvalRecurse = { thing }, getFirstEvalRecurse = { thing }, getCountEvalRecurse = { thing },
+        containsTagEvalRecurse = { "thing", thing }, getFirstTagEvalRecurse = { "thing", thing }, getFirstTagRecurse = { "thing" },
+        containsTagRecurse = { "thing" }, getAllTagRecurse = { "thing" }, getItemFromTag = { "thing", true, true },
+        containsTypeRecurse = { "Thing" }, getFirstTypeRecurse = { "Thing" }, getFirstTypeEvalRecurse = { "Thing", thing },
+        getFirstTypeEvalArgRecurse = { "Thing", three, 3 }, getAllTypeRecurse = { "Thing" }, getAllTypeEvalRecurse = { "Thing", thing },
+        getCountTypeEvalRecurse = { "Thing", thing }, getCountTypeRecurse = { "Thing" }, getItemCountRecurse = { "Thing" }, getItemCount = { "Thing", true },
+        getItemsFromType = { "Thing", true }, getItemFromType = { "Thing", true, true }, getSomeTypeRecurse = { "Thing", 1 }, getSoapList = {},
+        getBestEvalRecurse = { thing, fuller }, getBestEvalArgRecurse = { three, fuller, 3 } }
+    local function ask(search)
+        if search == "getBestMagazine" then return gunMethods.getBestMagazine(gun, p) end
+        if search == "IsInventoryContainer" then -- 包紮：翻主背包每一個袋子的第一層（ISHealthPanel.lua:1059-1071）
+            for _, x in ipairs(p.inv.list) do
+                if x.inv and bagMethods.IsInventoryContainer(x) then for _, y in ipairs(x.inv.list) do if y.thing then return y end end end
+            end
+            for _, x in ipairs(p.inv.list) do if x.thing then return x end end
+            return nil
+        end
+        return methods[search](p.inv, (table.unpack or unpack)(ASK[search]))
+    end
+    for _, side in pairs(SEARCHES) do
+        for owner, functions in pairs(side) do
+            for name, searches in pairs(functions) do
+                assert(not _G[owner][name], owner .. "." .. name .. " has a stub of its own")
+                _G[owner][name] = function()
+                    for search in searches:gmatch("%w+") do
+                        local r = ask(search)
+                        local n, cargo = 0, false
+                        if type(r) == "number" then n = r
+                        elseif type(r) == "table" and r.size then
+                            n = r:size()
+                            for i = 0, n - 1 do cargo = cargo or M.inCapsule(r:get(i)) end
+                        elseif r then n, cargo = 1, type(r) == "table" and M.inCapsule(r) end
+                        asked[#asked + 1] = { owner .. "." .. name .. ":" .. search, n, cargo }
+                    end
+                    return "first", nil, "third"
+                end
+            end
+        end
+    end
+    local function soapUses(soaps) -- ISWashClothing.lua:40-54
+        local total = 0
+        for i = 0, (soaps and soaps:size() or 0) - 1 do total = total + soaps:get(i).uses end
+        return total
+    end
+    ISWashClothing.GetSoapRemaining, ISWashYourself.GetSoapRemaining = soapUses, soapUses
+    contextKey[1] = CFarming_Interact.onContextKey -- 原版在自己的遊戲開始時登記，比這個 MOD 早
+    -- 換彈輪盤：填的時候找一次，點下去再找一次（ISFirearmRadialMenu.lua:284-314 與各個 command）
+    local slices, picked = {}, nil
+    function getPlayerRadialMenu() return { slices = slices } end
+    local fillWheel = ISFirearmRadialMenu.fillMenu
+    ISFirearmRadialMenu.fillMenu = function(self)
+        slices[1] = { command = { function(what, how) picked = { what, how, ask("getBestMagazine"), ask("getBestEvalArgRecurse"), ask("getCountTypeRecurse") } end, "gun", "best" } }
+        slices[2] = { command = {} } -- 不能用的那格是空的
+        return fillWheel(self)
+    end
     -- 專用伺服器不執行 client 檔，server 檔（VehicleUtils）比 shared 晚載入：載入 shared 檔與下面兩項檢查時，這些表都不存在
     local later = { M = M.CargoLock }
+    for owner in pairs(SEARCHES.client) do later[owner], _G[owner] = _G[owner], nil end
     for _, n in ipairs({ "ISInventoryTransferAction", "ISInventoryPaneContextMenu", "ISWorldObjectContextMenu", "ISVehicleMenu",
-        "ISVehiclePartMenu", "ISVehicleMechanics", "ISCampingMenu", "VehicleUtils" }) do later[n], _G[n] = _G[n], nil end
+        "ISVehiclePartMenu", "ISVehicleMechanics", "ISCampingMenu", "VehicleUtils" }) do later[n], _G[n] = _G[n] or later[n], nil end
     M.CargoLock, M.hideCargo = nil, nil
     loadfile(MEDIA .. "/shared/MinidoracatPackThrow/HideCargo.lua")()
 
@@ -6480,6 +6653,7 @@ local function vehicleCases()
         local it = newItem(t)
         for k, v in pairs(fields or {}) do it[k] = v end
         function it:getCurrentUses() return self.uses end
+        function it:getCurrentAmmoCount() return self.rounds end
         function it:isBroken() return self.broken == true end
         function it:getFluidContainer()
             local litres, kind = self.litres or self.bleach, self.bleach and "Bleach" or "Petrol"
@@ -6843,6 +7017,220 @@ local function vehicleCases()
         p.inv:Remove(mine)
     end
     worldCases()
+
+    print("CargoLock：工具、材料、肥皂、釣魚、種菜、挖土、動物、家具、油漆、換彈、縫補、抽菸都不選也不用掉膠囊貨物（issue #17），一般背包照找")
+    local function restCases()
+        for i = #p.inv.list, 1, -1 do p.inv:Remove(p.inv.list[i]) end
+        local W = ISWorldObjectContextMenu
+        local function a(fields) -- 一件東西符合全部問法；貨物的都比較好，要挑最好的就會挑到
+            local it = item("Base.Thing", { thing = true, tag = "thing", soap = true, uses = 1, rounds = 1 })
+            for k, v in pairs(fields or {}) do it[k] = v end
+            return it
+        end
+        local mine, box, inside = newItem("Base.Bag_Schoolbag", true), instanceItem(M.TYPES[1].loaded), newItem("Base.Bag_Schoolbag", true)
+        local function all(want) -- 每個函式做一次；找到的不是 want 個、或找到貨物的（!）
+            asked = {}
+            for _, side in pairs(SEARCHES) do
+                for owner, functions in pairs(side) do for name in pairs(functions) do _G[owner][name]({}) end end
+            end
+            local bad = {}
+            for _, r in ipairs(asked) do if r[2] ~= want or r[3] then bad[#bad + 1] = r[1] .. "=" .. tostring(r[2]) .. (r[3] and "!" or "") end end
+            table.sort(bad)
+            return #asked, table.concat(bad, " ")
+        end
+        local n, bad = all(0)
+        check(n > 100 and bad == "", "身上什麼都沒有：" .. n .. " 個找法都找不到（" .. bad .. "）")
+        -- 膠囊在主背包最前面：包紮只翻第一層的袋子，這樣才會碰到
+        p.inv:AddItem(box)
+        put(box.inv, { inside, a({ uses = 9, rounds = 9 }) })
+        put(inside.inv, { a({ uses = 9, rounds = 9 }) })
+        n, bad = all(0)
+        check(bad == "", "東西只在膠囊裡：" .. n .. " 個找法都當作沒有（" .. bad .. "）")
+        for _, where in ipairs({ "主背包", "一般書包", "一般書包，沒帶膠囊" }) do
+            p.inv:AddItem(mine)
+            local own = a();
+            (where == "主背包" and p.inv or mine.inv):AddItem(own)
+            if where == "一般書包，沒帶膠囊" then p.inv:Remove(box) end
+            n, bad = all(1)
+            check(bad == "", "自己的在" .. where .. "：" .. n .. " 個找法都只找到自己那一件（" .. bad .. "）")
+            own.container:Remove(own)
+            p.inv:Remove(mine)
+        end
+        check(vanillaAgain(), "每個函式做完，搜尋都換回原版")
+        local r1, r2, r3 = ISShovelGroundCursor.GetEmptyItem()
+        check(r1 == "first" and r2 == nil and r3 == "third", "原版回傳幾個值就回傳幾個（挖土找袋子回傳型別與物品兩個）")
+
+        -- 壞了的東西：原版要好的才算的，這裡也一樣；「有沒有這個標籤」原版不看壞沒壞
+        p.inv:AddItem(box)
+        local own, seen = a({ broken = true }), {}
+        p.inv:AddItem(own)
+        asked = {}
+        ISInventoryPaneContextMenu.doClothingPatchMenu()
+        ISFarmingMenu.doFarmingMenu2()
+        for _, r in ipairs(asked) do seen[r[1]:match(":(%w+)")] = r[2] end
+        check(seen.getItemFromType == 0 and seen.getItemFromTag == 0 and seen.getFirstTagRecurse == 1 and seen.containsTagRecurse == 1
+            and seen.containsTypeRecurse == 0, "自己的壞了：縫補、種菜照原版的規矩，要好的不算、不挑好壞的照算")
+        p.inv:Remove(own)
+
+        -- 換彈輪盤：填的時候與點下去的時候都只有自己的；別的參數照傳
+        ISFirearmRadialMenu.fillMenu({ playerNum = 0 })
+        slices[1].command[1](slices[1].command[2], slices[1].command[3])
+        local none = picked
+        own = a()
+        mine.inv:AddItem(own)
+        p.inv:AddItem(mine)
+        ISFirearmRadialMenu.fillMenu({ playerNum = 0 })
+        slices[1].command[1](slices[1].command[2], slices[1].command[3])
+        check(none[1] == "gun" and none[2] == "best" and none[3] == nil and none[4] == nil and none[5] == 0 and picked[3] == own and picked[4] == own
+            and picked[5] == 1 and vanillaAgain(), "換彈輪盤：點下去再找一次也不選膠囊裡的彈匣與子彈，一般書包裡自己的找得到")
+        -- 肥皂：引擎把連貨物一起算的清單交過來，剩幾次只算自己的
+        local engineSoaps = p.inv:getSoapList(nil, true)
+        check(engineSoaps:size() == 3 and ISWashClothing.GetSoapRemaining(engineSoaps) == 1 and ISWashYourself.GetSoapRemaining(engineSoaps) == 1
+            and ISWashClothing.GetSoapRemaining(nil) == 0, "肥皂剩幾次：引擎清單裡的貨物不算（自己 1 次、貨物 18 次），沒有清單是 0")
+        -- 互動鍵播種：原版登記的是原本那個函式，要換成包過的
+        check(#contextKey == 1 and contextKey[1] == CFarming_Interact.onContextKey, "互動鍵只剩包過的那個函式，沒有重複登記")
+        -- equip：大部分工作用它拿工具
+        W.addToolTip = function() return {} end
+        check(W.equip(p, "Thing") == own and W.equip(p, thing) == own, "把工具拿到手上：依型別、依條件都是自己的")
+        mine.inv:Remove(own)
+        check(W.equip(p, "Thing") == nil and W.equip(p, thing) == nil, "工具只在膠囊裡：拿不到手上")
+
+        -- 引擎自己列的選項：要先起身的（處理函式在第一個參數）與直接執行的（在 onSelect）兩種
+        for i = #box.inv.list, 1, -1 do box.inv:Remove(box.inv.list[i]) end
+        for i = #mine.inv.list, 1, -1 do mine.inv:Remove(mine.inv.list[i]) end
+        local function up(fn, target, ...) return { onSelect = function() end, param1 = W[fn], param2 = target, param3 = (...), param4 = select(2, ...), param5 = select(3, ...), param6 = select(4, ...) } end
+        local function direct(owner, fn, target, ...) return { onSelect = owner[fn], target = target, param1 = (...), param2 = select(2, ...), param3 = select(3, ...) } end
+        for _, fn in ipairs({ "onRemovePlant", "onChopTree", "onUnbarricade", "onUnbarricadeMetal", "onUnbarricadeMetalBar", "onScytheGrass", "onRakeDung",
+            "onDigGraves", "onFillGrave", "onDestroy", "onFishingNet", "onAddBaitToWater", "onAddBaitToFishingNet", "onBarricade", "onTakeWater" }) do
+            W[fn] = function() end
+        end
+        ISInventoryBuildMenu.onTakeThing = function() end
+        local function shown(option) -- 引擎列好、交給 MOD 之後：亮著嗎
+            fillMenu(0, { options = { option }, getSubMenu = function() end }, "objects", false)
+            assert(not option.notAvailable or option.toolTip.description:find("CargoLocked", 1, true), "greyed out without the reason")
+            return not option.notAvailable
+        end
+        local function clear() for _, c in ipairs({ box.inv, mine.inv }) do for i = #c.list, 1, -1 do c:Remove(c.list[i]) end end end
+        -- { 選項, 工具的標籤或型別, 這個工具是第幾個參數 }：貨物有就變灰；自己有好的就亮、而且換成自己的；自己的壞了照樣灰
+        local wrong = {}
+        for _, t in ipairs({ { "onRemovePlant", "CUT_PLANT" }, { "onChopTree", "CHOP_TREE" }, { "onForceOpen", "CROWBAR" }, { "onUnbarricade", "REMOVE_BARRICADE" },
+            { "onTakeThing", "TAKE_DIRT", direct = ISInventoryBuildMenu }, { "onScytheGrass", "SCYTHE", 1 }, { "onRakeDung", "TAKE_DUNG", 1 },
+            { "onDigGraves", "DIG_GRAVE", 2 }, { "onFillGrave", "DIG_GRAVE", 2 }, { "onDestroy", "SLEDGEHAMMER", 2, direct = W } }) do
+            local fn, tag, k = t[1], t[2], t[3]
+            local theirs, ours = item("Base.Tool", { tag = tag }), item("Base.Tool", { tag = tag })
+            local key = k and "param" .. (t.direct and k or k + 2)
+            local function make(found)
+                local args = { k == 1 and found or "x", k == 2 and found or "y", "z" }
+                if t.direct then return direct(t.direct, fn, "objects", args[1], args[2], args[3]) end
+                return up(fn, "objects", args[1], args[2], args[3])
+            end
+            put(box.inv, { theirs })
+            local alone = shown(make(theirs))
+            put(mine.inv, { ours })
+            local option = make(theirs)
+            local lit = shown(option) and (not key or option[key] == ours)
+            ours.broken = true
+            local broke = shown(make(theirs))
+            if alone or not lit or broke then wrong[#wrong + 1] = fn end
+            clear()
+        end
+        check(#wrong == 0, "割草、砍樹、撬、拆板、挖土、割牧草、耙糞、挖墳、填墳、大鎚：只在膠囊裡或自己的壞了就變灰，自己有好的就亮而且用自己的（" .. table.concat(wrong, ",") .. "）")
+
+        check(shown(up("onRemovePlant", "objects", "square", false, 0)), "身上完全沒有割草的工具、膠囊裡也沒有：原版照樣列，這裡不改")
+
+        -- 拆金屬板要噴燈：原版找不到噴燈還是會拆（不用工具），所以一定要變灰
+        local lamp, ownLamp = item("Base.BlowTorch", { uses = 10 }), item("Base.BlowTorch", { uses = 0 })
+        put(box.inv, { lamp })
+        put(mine.inv, { ownLamp })
+        local empty = shown(up("onUnbarricadeMetal", "objects", "window", 0)) or shown(up("onUnbarricadeMetalBar", "objects", "window", 0))
+        ownLamp.uses = 1
+        check(not empty and shown(up("onUnbarricadeMetal", "objects", "window", 0)) and shown(up("onUnbarricadeMetalBar", "objects", "window", 0)),
+            "拆金屬板：自己的噴燈空了就變灰，剩 1 次就能拆")
+        clear()
+
+        -- 每件一項的選項：貨物那一項變灰，自己那一項照亮
+        local ours, theirs = item("Base.Net"), item("Base.Net")
+        put(mine.inv, { ours })
+        put(box.inv, { theirs })
+        local nets = {}
+        for _, x in ipairs({ theirs, ours }) do
+            nets[#nets + 1] = tostring(shown(up("onFishingNet", "objects", p, x))) .. tostring(shown(up("onAddBaitToWater", "objects", x, p)))
+                .. tostring(shown(up("onAddBaitToFishingNet", "objects", p, "net", x)))
+        end
+        check(nets[1] == "falsefalsefalse" and nets[2] == "truetruetrue", "漁網、撒餌、網子加餌：貨物那一項變灰、自己那一項照亮（" .. nets[1] .. "｜" .. nets[2] .. "）")
+        clear()
+
+        -- 圍窗：三種各要幾樣東西，少一樣就變灰，不拿貨物湊；開了建造作弊不管
+        p.isBuildCheat = function() return p.cheat == true end
+        local function materials()
+            return { item("Base.Hammer", { tag = "hammer" }), item("Base.Plank"), item("Base.Nails"), item("Base.Nails"), item("Base.BlowTorch", { uses = 1 }),
+                item("Base.SheetMetal"), item("Base.WeldingRods", { uses = 1 }), item("Base.WeldingRods", { uses = 2 }), item("Base.MetalBar"), item("Base.MetalBar"), item("Base.MetalBar") }
+        end
+        local KINDS = { "carpentry_01_8", "constructedobjects_01_24", "constructedobjects_01_55" }
+        local function boards()
+            local out = ""
+            for _, sprite in ipairs(KINDS) do out = out .. (shown(up("onBarricade", sprite, p, "window")) and "1" or "0") end
+            return out
+        end
+        put(box.inv, materials())
+        local before17 = boards()
+        p.cheat = true
+        local cheating = boards()
+        p.cheat = false
+        local each = {}
+        for i in ipairs(materials()) do -- 自己少第 i 件
+            local list = materials()
+            table.remove(list, i)
+            put(mine.inv, list)
+            each[i] = boards()
+            for _, x in ipairs(list) do mine.inv:Remove(x) end
+        end
+        local iron = materials()
+        for i = 9, 11 do iron[i] = item("Base.IronBar") end
+        put(mine.inv, iron)
+        local withIron = boards()
+        for _, x in ipairs(iron) do mine.inv:Remove(x) end
+        check(before17 == "000" and cheating == "111" and withIron == "111" and table.concat(each, " ") == "011 011 011 011 100 101 110 110 110 110 110",
+            "圍窗：東西只在膠囊裡三種都變灰；自己少哪一件就只有用得到它的變灰（" .. before17 .. "｜" .. table.concat(each, " ") .. "）；鐵棒三根也行；建造作弊照亮")
+        clear()
+
+        -- 裝水：全部裝滿（只有清單）、裝一個（清單是空的，帶第一個）、只有一個（沒有清單）
+        local function bottle(name, litres, dirty)
+            local it = item("Base.WaterBottle")
+            it.getName = function() return name end
+            it.getFluidContainer = function() return { isFull = function() return litres >= 1 end, canAddFluid = function() return not dirty end } end
+            return it
+        end
+        local cargoA, cargoB, ownA, ownFull, ownOil = bottle("Bottle", 0), bottle("Bottle", 0), bottle("Bottle", 0), bottle("Bottle", 1), bottle("Bottle", 0, true)
+        put(box.inv, { cargoA, cargoB })
+        local onlyCargo = { shown(up("onTakeWater", "objects", "sink", { cargoA, cargoB }, nil, 0)), shown(up("onTakeWater", "objects", "sink", {}, cargoA, 0)),
+            shown(direct(W, "onTakeWater", "objects", "sink", nil, cargoA)) }
+        put(mine.inv, { ownFull, ownOil, bottle("Jar", 0), ownA })
+        local fillAll, fillOne = up("onTakeWater", "objects", "sink", { cargoA, ownA, cargoB }, nil, 0), up("onTakeWater", "objects", "sink", {}, cargoA, 0)
+        local single = direct(W, "onTakeWater", "objects", "sink", nil, ownA)
+        check(not onlyCargo[1] and not onlyCargo[2] and not onlyCargo[3] and shown(fillAll) and #fillAll.param4 == 1 and fillAll.param4[1] == ownA
+            and shown(fillOne) and fillOne.param5 == ownA and shown(single) and single.param3 == ownA,
+            "裝水：只有膠囊裡的瓶子就變灰；全部裝滿只裝自己的；裝一個換成自己同名、沒滿、能裝水的那個")
+        clear()
+
+        -- 沙盒允許從膠囊拿出貨物時，說明不再叫人展開車才行
+        SandboxVars = { MinidoracatPackThrow = { AllowCargoTakeOut = true } }
+        put(box.inv, { item("Base.Tool", { tag = "CROWBAR" }) })
+        local option = up("onForceOpen", "objects", "door", 0)
+        fillMenu(0, { options = { option }, getSubMenu = function() end }, "objects", false)
+        check(option.notAvailable and option.toolTip.description == "IGUI_MinidoracatPackThrow_CargoTakeOutFirst", "可以拿出貨物的沙盒：照樣變灰，說明改成先拿出來")
+        SandboxVars = saved.SandboxVars
+        for i = #p.inv.list, 1, -1 do p.inv:Remove(p.inv.list[i]) end
+    end
+    restCases()
+    local shelf = {}
+    for _, lang in ipairs({ "AR", "CH", "CN", "DE", "EN", "ES", "ES_CL", "ES_MX", "FR", "JP", "KO", "PL", "PT", "PTBR", "RU", "TR" }) do
+        local f = io.open(MEDIA .. "/shared/Translate/" .. lang .. "/IG_UI.json", "rb")
+        local text = f:read("*a")
+        f:close()
+        if (text:match('"IGUI_MinidoracatPackThrow_CargoTakeOutFirst"%s*:%s*"([^"]*)"') or "") == "" then shelf[#shelf + 1] = lang end
+    end
+    check(#shelf == 0, "16 種語言都有「先拿出來」的說明（缺：" .. table.concat(shelf, ",") .. "）")
 
     local real = ISVehicleMenu.FillMenuOutsideVehicle
     p.inv:AddItem(capsule)

@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1: %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "차량을 꺼내야 가져갈 수 있습니다",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "먼저 캡슐에서 가져가거나 차량을 꺼내야 사용할 수 있습니다",
     "IGUI_MinidoracatPackThrow_PermOwner": "이 차량의 소유자입니다",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "소유자 또는 소유자가 '%1' 권한을 공유한 사람만 이 차량을 넣을 수 있습니다",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "다른 사람이 Another Vehicle Claim System에서 이 차량을 등록해서 넣을 수 없습니다",

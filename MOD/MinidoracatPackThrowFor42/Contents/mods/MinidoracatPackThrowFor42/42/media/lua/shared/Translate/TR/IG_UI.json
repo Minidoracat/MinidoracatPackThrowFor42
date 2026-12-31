@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1: %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "Bunu almak için aracı kapsülden çıkar",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "Önce bunu kapsülden al ya da aracı kapsülden çıkar",
     "IGUI_MinidoracatPackThrow_PermOwner": "Bu aracın sahibisin",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Bu aracı yalnızca sahibi veya sahibinin “%1” iznini paylaştığı kişiler kapsüle koyabilir",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "Bu aracı başka biri Another Vehicle Claim System'de sahiplendi; kapsüle koyamazsın",

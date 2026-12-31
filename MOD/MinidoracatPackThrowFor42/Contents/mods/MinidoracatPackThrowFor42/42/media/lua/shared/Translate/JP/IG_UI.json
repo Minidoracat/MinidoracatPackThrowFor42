@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1：%2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "車両を展開しないと取り出せません",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "先にカプセルから取り出すか、車両を展開してください",
     "IGUI_MinidoracatPackThrow_PermOwner": "あなたはこの車両の所有者です",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "この車両を収納できるのは、所有者と「%1」の権限を共有された人だけです",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "この車両は Another Vehicle Claim System で他の人が所有登録しているため、収納できません",

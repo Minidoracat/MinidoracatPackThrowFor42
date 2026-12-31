@@ -1,6 +1,7 @@
 {
     "IGUI_MinidoracatPackThrow_LoadedName": "%1: %2",
     "IGUI_MinidoracatPackThrow_CargoLocked": "Unpack the vehicle to get this out",
+    "IGUI_MinidoracatPackThrow_CargoTakeOutFirst": "Take it out of the capsule or unpack the vehicle first",
     "IGUI_MinidoracatPackThrow_PermOwner": "You own this vehicle",
     "IGUI_MinidoracatPackThrow_PermOwnerNo": "Only the owner or players they shared %1 with can pack this vehicle",
     "IGUI_MinidoracatPackThrow_PermAvcsNo": "Someone else claimed this vehicle in Another Vehicle Claim System; you can't pack it",
