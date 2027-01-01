@@ -72,7 +72,7 @@ Pack a parked vehicle into a capsule and carry it around. Throw it when you need
 [*] [b]Requirements[/b]:
 [list]
 [*] Engine off
-[*] Nobody inside
+[*] Nobody inside (in KK's ANCHOR mobile base, nobody in the cabin either)
 [*] An empty capsule in your inventory (bags count) of a type an admin has not switched off
 [*] Permission to pack this vehicle (see "Who can pack")
 [*] The vehicle is not in someone else's safehouse (see "Safehouse protection")

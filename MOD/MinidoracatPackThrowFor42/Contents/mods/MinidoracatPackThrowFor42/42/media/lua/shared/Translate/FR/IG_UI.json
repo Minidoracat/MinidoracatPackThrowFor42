@@ -131,5 +131,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Une %1 vide est revenue dans votre inventaire.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "L'animal n'a pas été libéré",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Tout le véhicule compte : pas de sortie sur un véhicule garé, ni de rangement s'il dépasse dans l'abri d'un autre."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Les hélicoptères d'Anruisi Town gardent leur réservoir de 1300 L en capsule. Déjà rétréci ? Rangez-le et sortez-le une fois."
 }

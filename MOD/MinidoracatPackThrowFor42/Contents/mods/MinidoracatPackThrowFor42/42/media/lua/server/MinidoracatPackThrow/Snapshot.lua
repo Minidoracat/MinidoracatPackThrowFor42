@@ -40,6 +40,8 @@ local function capturePart(part, skipped)
         ps.item = item:getFullType()
         ps.icond = item:getCondition()
         ps.imodData = modDataOf(item, "parts." .. id .. ".imodData", skipped)
+        local max = item:getMaxCapacity() -- this item's own; -1: holds nothing
+        if max > 0 then ps.max = max end
         if item:IsDrainable() then ps.uses = item:getCurrentUsesFloat() end
     end
     ps.modData = modDataOf(part, "parts." .. id .. ".modData", skipped)
@@ -227,6 +229,22 @@ local function restoreState(part, ps)
     replaceModData(part:getModData(), ps.modData)
 end
 
+-- An item holds what is written on it, not what its type says: vanilla gives a new part the vehicle script's capacity
+-- (Vehicles.lua:1181-1183), mods write their own. 0.5.29 and earlier did not record it and could leave a fuel tank at its
+-- type's size, so a tank of just that size, or a record without the number, gets the script's if that is more. Fuel
+-- tanks only: a smaller trunk or tire the player fitted must not grow.
+local function restoreMax(part, item, ps, made)
+    local max = ps.max
+    if part:getId() == "GasTank" and (made or max) then
+        local own = (made and item or instanceItem(ps.item)):getMaxCapacity()
+        if max == own or not max then
+            part:setInventoryItem(nil) -- an empty part reads the script's capacity (VehiclePart.java:349-361)
+            max = math.max(own, part:getContainerCapacity())
+        end
+    end
+    if max and max > 0 then item:setMaxCapacity(max) end
+end
+
 local function restorePart(vehicle, part, ps)
     -- hooks read the original modData: tsarslib Tuning2 takes the item back out of a slot whose tuning2 names no model
     -- (ATATuning2Utils.ModelByModData), and in a fresh spawn it names none unless that slot rolled a random part
@@ -235,8 +253,10 @@ local function restorePart(vehicle, part, ps)
     local item = nil
     if ps.item then
         item = cur
-        if not item or item:getFullType() ~= ps.item then item = instanceItem(ps.item) end
+        local made = not item or item:getFullType() ~= ps.item
+        if made then item = instanceItem(ps.item) end
         if item then
+            restoreMax(part, item, ps, made)
             item:setConditionNoSound(ps.icond or ps.cond)
             replaceModData(item:getModData(), ps.imodData)
             part:setInventoryItem(item) -- recomputes capacity from item condition, model flags

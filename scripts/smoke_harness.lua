@@ -781,12 +781,16 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     function Item:hasModData() return next(self.md) ~= nil end
     function Item:getModData() return self.md end
     function Item:IsDrainable() return false end
-    instanceItem = function(t) return item(t) end
+    function Item:getMaxCapacity() return self.max or -1 end -- InventoryItem.java:253
+    function Item:setMaxCapacity(n) self.max = n end
+    local sizes = { ["Base.TankS"] = 39, ["Base.TankB"] = 59, ["Base.Rack"] = 35, ["Base.TrunkS"] = 70, ["Base.TireOld"] = 30 }
+    instanceItem = function(t) local it = item(t); it.max = sizes[t]; return it end
+    function Part:getContainerCapacity() return self.item and self.item:getMaxCapacity() or self.scriptCap or 0 end -- VehiclePart.java:349-361
     function Part:getId() return self.id end
     function Part:getCondition() return self.cond end
     function Part:setCondition(c) self.cond = c; if self.item then self.item.cond = c end end -- VehiclePart.java:870-886
     function Part:getInventoryItem() return self.item end
-    function Part:setInventoryItem(it) self.item = it end
+    function Part:setInventoryItem(it) self.item, self.holds = it, it and it:getMaxCapacity() end -- its container is sized now (VehiclePart.java:184-219)
     function Part:hasModData() return next(self.md) ~= nil end
     function Part:getModData() return self.md end
     function Part:getTable(name) return self.tables and self.tables[name] end
@@ -908,6 +912,46 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
         and light.md.tuning2.protectionRequireUninstalled.Bullbar == true,
         "排在護槓前面、被它保護的大燈：狀況與停著的真實狀況照快照（護槓的 hook 後跑也蓋不掉）")
     check(skirts.item == nil and next(skirts.md.tuning2) == nil, "快照裡空著的改裝槽維持空的（新車隨機抽到的拿掉）")
+
+    print("零件物品自己的容量跟著車走：安瑞斯鎮直升機的油箱 1300 升（issue #18）")
+    -- a car with one part, its item at `max` litres, on a vehicle whose script asks for `script`
+    local function one(id, t, max, script)
+        local c = car({ { id, t, 100, {} } })
+        c.list[1].item.max, c.list[1].scriptCap = max, script
+        return c
+    end
+    -- packs it, sends the record through its file format, unpacks it into a new car that rolled `rolled`
+    local function trip(id, t, max, script, rolled, old)
+        local s = M.Snapshot.capture(one(id, t, max, script))
+        if old then s.parts[id].max = nil end -- packed by 0.5.29 or earlier
+        s = M.Json.decode(M.Json.encode(s))
+        local f = one(id, rolled, script or sizes[rolled], script)
+        addVehicleDebug = function() return f end
+        M.Unpack.spawn(s, {}, "N")
+        local it, holds = f.list[1].item, f.list[1].holds
+        return string.format("%s %d", string.sub(it.type, 6), it:getMaxCapacity()) .. (holds == it:getMaxCapacity() and "" or " holds " .. tostring(holds))
+    end
+    local S, B = "Base.TankS", "Base.TankB"
+    check(trip("GasTank", B, 1300, 1300, S) == "TankB 1300" and trip("GasTank", B, 1300, 1300, B) == "TankB 1300",
+        "1300 升的油箱：新車抽到別種或同一種，放出來都是 1300")
+    check(trip("GasTank", B, 1300, 1300, S, true) == "TankB 1300" and trip("GasTank", B, 1300, 1300, B, true) == "TankB 1300",
+        "還在膠囊裡的舊紀錄（沒記容量）：照車輛腳本的 1300")
+    check(trip("GasTank", B, 59, 1300, S) == "TankB 1300" and trip("GasTank", B, 59, 1300, B) == "TankB 1300",
+        "已經被弄成普通油箱大小的：收放一次補回 1300")
+    check(trip("GasTank", B, 200, 1300, S) == "TankB 200" and trip("GasTank", B, 200, 1300, B) == "TankB 200",
+        "別的來源改的容量（200）：照紀錄，不補也不縮")
+    check(trip("GasTank", B, 59, nil, S) == "TankB 59" and trip("GasTank", B, 59, nil, S, true) == "TankB 59"
+        and trip("GasTank", B, 59, 20, S) == "TankB 59" and trip("GasTank", B, 59, 20, S, true) == "TankB 59"
+        and trip("GasTank", B, 20, 20, S) == "TankB 20",
+        "腳本沒寫容量或寫得比油箱小（原版車）：維持油箱自己的 59；腳本改小的 20 也照舊")
+    check(trip("ATA2RoofRack", "Base.Rack", 65, nil, "Base.TankS") == "Rack 65" and trip("TruckBed", "Base.TrunkS", 70, 130, "Base.Rack") == "TrunkS 70"
+        and trip("TruckBed", "Base.TrunkS", 70, 130, "Base.TrunkS") == "TrunkS 70" and trip("TireFrontLeft", "Base.TireOld", 30, 400, "Base.Rack") == "TireOld 30"
+        and trip("TireFrontLeft", "Base.TireOld", 400, 400, "Base.Rack") == "TireOld 400",
+        "車頂架、換過的小後車廂、輪胎：照自己的容量，腳本寫得更大也不補大")
+    check(trip("TruckBed", "Base.TrunkS", 70, 130, "Base.Rack", true) == "TrunkS 70",
+        "油箱以外的舊紀錄：照物品自己的，和以前一樣")
+    check(trip("Headlight", bulb, nil, nil, S) == "LightBulb -1", "沒有容量的零件：不寫容量")
+    check(M.Snapshot.capture(one("Headlight", bulb)).parts.Headlight.max == nil, "沒有容量的零件：紀錄不多存")
 
     print("Snapshot.restore：外觀編號設好、零件裝回之後才重新貼圖；W900 貨櫃請它自己的函式重畫（issue #10）")
     local function repaint(visual, n, count)
@@ -7744,6 +7788,18 @@ do (function() -- 獨立函式：主程式的 local 已接近 200 個上限
     local bare = M.Condition.of({ { id = "TrailerTrunk", c = 0 }, { id = "TrailerToolbox", c = 0 } })
     check(#trailer.mods == 1 and trailer.mods[1] == "Mod.Toolbox" and #bare.missing == 1 and bare.missing[1] == "TrailerTrunk",
         "拖車原廠的車廂（TrailerTrunk、TrailerAnimalFood）不算改裝、拆掉了算缺件；別的 MOD 的 Trailer 開頭零件照舊算改裝")
+    -- issue #18; the tooltip (Info.details) and the Economy listing (Trade.view) both word Condition.of
+    local instanceNow = instanceItem
+    instanceItem = function() return { getMaxCapacity = function() return 59 end } end
+    local function shown(max, fuel, cond)
+        local d = M.Condition.of(M.Query.summary(1, { parts = { GasTank = { item = "Mod.Tank59", icond = cond, amount = fuel, max = max } } }).parts)
+        return tostring(d.fuel) .. "/" .. tostring(d.fuelCap)
+    end
+    check(shown(1300, 1200) == "1200/1300" and shown(200, 150) == "150/200" and shown(1300, 700, 50) == "700/780",
+        "膠囊提示框與市場明細：油量／容量照車上那顆油箱，耐久折扣照舊")
+    check(shown(nil, 1200) == "1200/nil" and shown(nil, 50) == "50/59" and shown(nil, 50, 50) == "50/nil" and shown(nil, 35, 50) == "35/35",
+        "舊紀錄：油比普通油箱（算過耐久）裝得下的還多，就只寫油量，不寫錯的容量")
+    instanceItem = instanceNow
     getTextManager, getCore, getText, getTextOrNull, getScriptManager = saved.tm, saved.core, saved.text, saved.orNull, saved.sm
     ISPanel, ISUI3DScene, UI.Window, UI.Button, Kit.FH = saved.panel, saved.scene, saved.win, saved.button, saved.fh
     M.Info, M.Preview, loaded["MinidoracatPackThrow/Info"] = saved.info, saved.preview, saved.infoLoaded
@@ -9938,6 +9994,73 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
     M.Fx.broadcast, M.Pack.whyNot, Rules.safehouseWhyNot, Rules.mayPack = saved.fx, saved.whyNot, saved.house, saved.may
 end
 anchorCases()
+
+function cabinCases() -- 全域函式：主程式的 local 已到 200 個上限
+    print("KK ANCHOR 車廂裡有人（卡 #754）：不算座位也不給收，選單、丟出抓取、伺服器同一條；別台與沒裝 ANCHOR 照常")
+    local M = MinidoracatPackThrow
+    local Rules = M.Rules
+    local saved = { house = Rules.safehouseWhyNot, may = Rules.mayPack, box = M.Footprint.bodyBox, online = getOnlinePlayers,
+        client = isClient, server = isServer, num = getNumActivePlayers, gsp = getSpecificPlayer }
+    Rules.safehouseWhyNot, Rules.mayPack = function() return nil end, function() return true end
+    M.Footprint.bodyBox = function() return {} end
+    local touched = 0
+    local ground = { getZ = function() return 0 end }
+    local function newBase()
+        local v = { exit = function() touched = touched + 1 end, permanentlyRemove = function() touched = touched + 1 end }
+        function v:isRemovedFromWorld() return false end
+        function v:getSquare() return ground end
+        function v:getMovingSquare() return ground end
+        function v:getX() return 100.5 end
+        function v:getY() return 200.7 end
+        function v:getMaxPassengers() return 2 end
+        function v:getCharacter(seat) return self.seated == seat and {} or nil end
+        function v:getVehicleTowing() return nil end
+        function v:getVehicleTowedBy() return nil end
+        function v:getAnimals() return nil end
+        function v:isEngineRunning() return false end
+        function v:getPartCount() return 0 end
+        return v
+    end
+    local base, beside = newBase(), newBase()
+    local rider, packer = newPlayer("rider", false), newPlayer("packer", false)
+    local cabin = { [rider] = base }
+    getOnlinePlayers = function() return javaList({ packer, rider }) end
+    AnchorRuntime = { active = function(p) return cabin[p] end }
+
+    local other, own = Rules.vehicleWhyNot(packer, base), Rules.vehicleWhyNot(rider, base)
+    local thrown = Rules.captureWhyNot(packer, base, false, M.TYPES[1])
+    local _, res = pcall(M.Pack.pack, packer, base, {}) -- 沒擋下會往下拍快照，假車撐不住：錯誤也算沒擋
+    check(other == "OCCUPIED" and own == "OCCUPIED" and thrown == "OCCUPIED", "車廂裡有人：別人、他自己、丟出抓取都是 OCCUPIED")
+    check(type(res) == "table" and res.ok == false and res.why == "OCCUPIED" and touched == 0, "伺服器收車（管理員那條也走這裡）：拒絕，車不存也不刪")
+    check(Rules.vehicleWhyNot(packer, beside) == nil, "旁邊另一台沒人的移動基地：照常可收")
+
+    isServer, isClient = function() return false end, function() return true end
+    local seen = Rules.vehicleWhyNot(packer, base)
+    isClient, getOnlinePlayers = function() return false end, function() return javaList({}) end
+    getNumActivePlayers, getSpecificPlayer = function() return 2 end, function(i) return i == 1 and rider or nil end
+    local alone, aloneBeside = Rules.vehicleWhyNot(rider, base), Rules.vehicleWhyNot(rider, beside)
+    isServer, isClient, getOnlinePlayers = saved.server, saved.client, function() return javaList({ packer, rider }) end
+    check(seen == "OCCUPIED" and alone == "OCCUPIED" and aloneBeside == nil, "多人的客戶端、單人（含分割畫面）看到的一樣")
+
+    cabin[rider] = nil
+    check(Rules.vehicleWhyNot(packer, base) == nil and Rules.vehicleWhyNot(rider, base) == nil, "下車後：照常可收")
+    cabin[rider] = base
+    AnchorRuntime.active = function() error("ANCHOR broke") end
+    local broken = Rules.vehicleWhyNot(packer, base)
+    base.seated = 1
+    local seat = Rules.vehicleWhyNot(packer, base)
+    base.seated = nil
+    AnchorRuntime = {} -- a later ANCHOR without this function
+    local unreadable = Rules.vehicleWhyNot(packer, base)
+    AnchorRuntime = nil
+    local without = Rules.vehicleWhyNot(packer, base)
+    check(broken == nil and unreadable == nil and without == nil and seat == "OCCUPIED",
+        "ANCHOR 丟錯、沒有這個函式、沒裝：照常可收，座位照舊算")
+
+    Rules.safehouseWhyNot, Rules.mayPack, M.Footprint.bodyBox, getOnlinePlayers = saved.house, saved.may, saved.box, saved.online
+    getNumActivePlayers, getSpecificPlayer = saved.num, saved.gsp
+end
+cabinCases()
 
 print()
 if failures > 0 then

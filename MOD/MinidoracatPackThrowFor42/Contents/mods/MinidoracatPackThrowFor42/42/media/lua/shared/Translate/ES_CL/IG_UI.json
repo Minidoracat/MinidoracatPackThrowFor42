@@ -131,5 +131,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Ahora cuenta todo el vehículo: no se saca sobre otro aparcado ni se guarda si toca el refugio de otra persona."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Los helicópteros de Anruisi Town conservan su tanque de 1300 L al guardarlos. Si ya se redujo, guárdalo y sácalo una vez."
 }

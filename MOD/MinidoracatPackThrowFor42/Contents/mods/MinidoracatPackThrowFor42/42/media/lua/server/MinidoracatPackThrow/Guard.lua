@@ -320,20 +320,6 @@ function Guard.run(job, there)
     if snap and Store.isStale(snap) then secondCopy(job.player, id, snap) end
 end
 
-local function players()
-    local out = {}
-    if isServer() then
-        local online = getOnlinePlayers()
-        for i = 0, (online and online:size() or 0) - 1 do out[#out + 1] = online:get(i) end
-    else
-        for i = 0, getNumActivePlayers() - 1 do
-            local p = getSpecificPlayer(i)
-            if p then out[#out + 1] = p end
-        end
-    end
-    return out
-end
-
 local function retentionDays()
     local d = math.floor(tonumber(M.Rules.sandbox().RecordRetentionDays) or 30)
     return math.max(1, math.min(90, d))
@@ -343,7 +329,7 @@ end
 local function listPass()
     local list, held, complete = {}, {}, true
     pass = pass + 1
-    for _, p in ipairs(players()) do
+    for _, p in ipairs(M.players()) do
         local ok, err = pcall(Guard.jobs, p, list)
         if not ok then
             complete = false

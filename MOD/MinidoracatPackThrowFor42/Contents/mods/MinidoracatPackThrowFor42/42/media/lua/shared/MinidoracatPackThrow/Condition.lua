@@ -1,7 +1,7 @@
 -- Pack & Throw: condition numbers of a recorded vehicle from its parts in the Query.summary format
--- ({ id, c = condition, i = item, ic = item condition, u = uses, a = amount }). The tooltip and the preview word
--- them (client Info.details: part and item names in the player's language); the Economy listing shows the numbers
--- (server Trade.view), so a buyer reads what the tooltip says.
+-- ({ id, c = condition, i = item, ic = item condition, u = uses, a = amount, m = item's own capacity }). The tooltip
+-- and the preview word them (client Info.details: part and item names in the player's language); the Economy listing
+-- shows the numbers (server Trade.view), so a buyer reads what the tooltip says.
 require "MinidoracatPackThrow/Core"
 local M = MinidoracatPackThrow
 local Condition = {}
@@ -49,8 +49,10 @@ function Condition.of(parts)
         if id == "Battery" and p.i and p.u then d.battery = math.floor(p.u * 100 + 0.5) end
         if id == "GasTank" and p.i then
             d.fuel = p.a
-            local cap = maxCapacity(p.i)
-            if cap and cap > 0 then d.fuelCap = math.floor(byCondition(cap, p.ic or 100)) end
+            local cap = p.m or maxCapacity(p.i)
+            cap = cap > 0 and math.floor(byCondition(cap, p.ic or 100)) or nil
+            -- more fuel than the type's tank holds and no number of its own on record: the capacity is not known
+            if cap and (p.m or (p.a or 0) <= cap) then d.fuelCap = cap end
         end
         if p.i and startsWithAny(id, BODY_PREFIX) then bodySum, bodyN = bodySum + (p.c or 0), bodyN + 1 end
         if not p.i and startsWithAny(id, SLOT_PREFIX) then
