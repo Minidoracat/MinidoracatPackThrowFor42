@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 차체 전체로 판정합니다. 주차된 차에 닿으면 꺼낼 수 없고, 다른 사람의 은신처에 걸친 차는 넣을 수 없습니다."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "이동 기지 ANCHOR의 캐빈에 사람이 있으면 캡슐에 넣을 수 없습니다. 내린 뒤에 넣으십시오."
 }

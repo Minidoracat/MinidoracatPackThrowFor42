@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Eine leere %1 ist wieder in deinem Inventar.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Das Tier wurde nicht freigelassen",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Jetzt zählt das ganze Fahrzeug: kein Auspacken auf geparkte Fahrzeuge, kein Einpacken, wenn es in ein fremdes Safehouse ragt."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Die mobile Basis ANCHOR lässt sich nicht mehr einpacken, solange jemand in der Kabine ist."
 }
