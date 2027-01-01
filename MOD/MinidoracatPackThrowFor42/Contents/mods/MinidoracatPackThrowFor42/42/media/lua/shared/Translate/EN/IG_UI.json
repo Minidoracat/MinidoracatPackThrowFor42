@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Vehicles now count with their whole body: no unpacking onto a parked one, no packing if any part is in another's safehouse."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "You can no longer pack the ANCHOR mobile base while someone is in its cabin. Wait until they get out."
 }

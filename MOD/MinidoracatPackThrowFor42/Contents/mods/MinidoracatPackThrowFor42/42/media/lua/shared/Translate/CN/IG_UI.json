@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "没有放出动物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丢出收纳",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "放车、收车改看整个车身：碰到别的车就放不下，压到别人的安全屋就不能收，长拖车的车头、皮卡的保险杠都算。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "有人在移动基地 ANCHOR 的车厢里时不能收进胶囊，会提示车上有人，等他下车才能收。"
 }
