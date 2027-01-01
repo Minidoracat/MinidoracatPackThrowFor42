@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Una %1 vacía ha vuelto a tu inventario.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "El animal no se liberó",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "La base móvil ANCHOR ya no se puede guardar con alguien en la cabina. Espera a que salga."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Los helicópteros de Anruisi Town conservan su tanque de 1300 L al guardarlos. Si ya se redujo, guárdalo y sácalo una vez."
 }

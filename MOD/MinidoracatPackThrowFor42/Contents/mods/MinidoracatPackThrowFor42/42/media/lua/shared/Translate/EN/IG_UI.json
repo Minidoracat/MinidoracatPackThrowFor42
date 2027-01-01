@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "An empty %1 is back in your inventory.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "The animal was not released",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "You can no longer pack the ANCHOR mobile base while someone is in its cabin. Wait until they get out."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Helicopters from Anruisi Town keep their 1300 L tank when packed. If yours already shrank, pack and unpack it once."
 }

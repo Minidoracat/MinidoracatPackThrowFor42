@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "Boş %1 envanterine geri döndü.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "Hayvan serbest bırakılmadı",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "Pack & Throw",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Kabininde biri varken ANCHOR mobil üssü artık kapsüle konamaz. Önce inmesini bekle."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "Anruisi Town helikopterleri kapsülde 1300 L yakıt deposunu korur. Depo zaten küçüldüyse bir kez koyup çıkar."
 }

@@ -130,5 +130,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "空的%1回到你的背包。",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "沒有放出動物",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "丟出收納",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "有人在移動基地 ANCHOR 的車廂裡時不能收進膠囊，會提示車上有人，等他下車才能收。"
+    "IGUI_MinidoracatPackThrow_WhatsNew": "安瑞斯鎮的直升機收進膠囊再放出，1300 升的油箱不會再變小。已經變小的，再收放一次就會恢復。"
 }
