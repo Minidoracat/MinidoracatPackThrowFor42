@@ -252,7 +252,7 @@ No vehicle appears, and a "No room for the vehicle here" window shows the reason
 [h3]When the server allows taking cargo out[/h3]
 With the sandbox option "Allow taking cargo out of capsules" on:
 [list]
-[*] [b]Works directly[/b]: dragging, Take All, eating and drinking and loading ammo. For crafting and building, take the items out first.
+[*] [b]Works directly[/b]: dragging, Take All, eating and drinking. To craft, build, load ammo or use tools and materials from the cargo, take the items out first.
 [*] [b]Still locked[/b]: capsules packed in the last 5 seconds or so, and capsules waiting for an admin.
 [*] [b]Capsules that don't weigh their cargo[/b]: cargo still comes out only when you unpack the vehicle.
 [/list]

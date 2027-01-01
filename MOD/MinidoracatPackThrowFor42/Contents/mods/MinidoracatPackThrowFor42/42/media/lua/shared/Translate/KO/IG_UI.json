@@ -131,5 +131,5 @@
     "IGUI_MinidoracatPackThrow_SphereBack": "빈 %1이(가) 인벤토리로 돌아왔습니다.",
     "IGUI_MinidoracatPackThrow_ReleaseFailed": "동물을 꺼내지 못했습니다",
     "IGUI_CraftingCategories_MinidoracatPackThrow": "던져서 수납",
-    "IGUI_MinidoracatPackThrow_WhatsNew": "Anruisi Town 헬리콥터를 캡슐에 넣었다 꺼내도 1300 L 연료 탱크가 작아지지 않습니다. 이미 작아졌다면 한 번 더 넣었다 꺼내십시오."
+    "IGUI_MinidoracatPackThrow_WhatsNew": "이제 나무 베기, 문 강제로 열기, 재장전, 낚시 등에 자신의 물건만 쓰고, 지니고 있는 캡슐의 화물은 쓰지 않습니다."
 }
