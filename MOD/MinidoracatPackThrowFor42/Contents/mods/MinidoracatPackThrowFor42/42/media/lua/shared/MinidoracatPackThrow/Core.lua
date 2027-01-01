@@ -171,4 +171,19 @@ function M.isOnline(player)
     return false
 end
 
+-- The players this side knows: the connected ones in multiplayer (server or client), else the local ones.
+function M.players()
+    local out = {}
+    if isServer() or isClient() then
+        local online = getOnlinePlayers()
+        for i = 0, (online and online:size() or 0) - 1 do out[#out + 1] = online:get(i) end
+    else
+        for i = 0, getNumActivePlayers() - 1 do
+            local p = getSpecificPlayer(i)
+            if p then out[#out + 1] = p end
+        end
+    end
+    return out
+end
+
 return M

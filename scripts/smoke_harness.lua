@@ -9471,6 +9471,73 @@ function anchorCases() -- 全域函式：主程式的 local 已到 200 個上限
 end
 anchorCases()
 
+function cabinCases() -- 全域函式：主程式的 local 已到 200 個上限
+    print("KK ANCHOR 車廂裡有人（卡 #754）：不算座位也不給收，選單、丟出抓取、伺服器同一條；別台與沒裝 ANCHOR 照常")
+    local M = MinidoracatPackThrow
+    local Rules = M.Rules
+    local saved = { house = Rules.safehouseWhyNot, may = Rules.mayPack, box = M.Footprint.bodyBox, online = getOnlinePlayers,
+        client = isClient, server = isServer, num = getNumActivePlayers, gsp = getSpecificPlayer }
+    Rules.safehouseWhyNot, Rules.mayPack = function() return nil end, function() return true end
+    M.Footprint.bodyBox = function() return {} end
+    local touched = 0
+    local ground = { getZ = function() return 0 end }
+    local function newBase()
+        local v = { exit = function() touched = touched + 1 end, permanentlyRemove = function() touched = touched + 1 end }
+        function v:isRemovedFromWorld() return false end
+        function v:getSquare() return ground end
+        function v:getMovingSquare() return ground end
+        function v:getX() return 100.5 end
+        function v:getY() return 200.7 end
+        function v:getMaxPassengers() return 2 end
+        function v:getCharacter(seat) return self.seated == seat and {} or nil end
+        function v:getVehicleTowing() return nil end
+        function v:getVehicleTowedBy() return nil end
+        function v:getAnimals() return nil end
+        function v:isEngineRunning() return false end
+        function v:getPartCount() return 0 end
+        return v
+    end
+    local base, beside = newBase(), newBase()
+    local rider, packer = newPlayer("rider", false), newPlayer("packer", false)
+    local cabin = { [rider] = base }
+    getOnlinePlayers = function() return javaList({ packer, rider }) end
+    AnchorRuntime = { active = function(p) return cabin[p] end }
+
+    local other, own = Rules.vehicleWhyNot(packer, base), Rules.vehicleWhyNot(rider, base)
+    local thrown = Rules.captureWhyNot(packer, base, false, M.TYPES[1])
+    local _, res = pcall(M.Pack.pack, packer, base, {}) -- 沒擋下會往下拍快照，假車撐不住：錯誤也算沒擋
+    check(other == "OCCUPIED" and own == "OCCUPIED" and thrown == "OCCUPIED", "車廂裡有人：別人、他自己、丟出抓取都是 OCCUPIED")
+    check(type(res) == "table" and res.ok == false and res.why == "OCCUPIED" and touched == 0, "伺服器收車（管理員那條也走這裡）：拒絕，車不存也不刪")
+    check(Rules.vehicleWhyNot(packer, beside) == nil, "旁邊另一台沒人的移動基地：照常可收")
+
+    isServer, isClient = function() return false end, function() return true end
+    local seen = Rules.vehicleWhyNot(packer, base)
+    isClient, getOnlinePlayers = function() return false end, function() return javaList({}) end
+    getNumActivePlayers, getSpecificPlayer = function() return 2 end, function(i) return i == 1 and rider or nil end
+    local alone, aloneBeside = Rules.vehicleWhyNot(rider, base), Rules.vehicleWhyNot(rider, beside)
+    isServer, isClient, getOnlinePlayers = saved.server, saved.client, function() return javaList({ packer, rider }) end
+    check(seen == "OCCUPIED" and alone == "OCCUPIED" and aloneBeside == nil, "多人的客戶端、單人（含分割畫面）看到的一樣")
+
+    cabin[rider] = nil
+    check(Rules.vehicleWhyNot(packer, base) == nil and Rules.vehicleWhyNot(rider, base) == nil, "下車後：照常可收")
+    cabin[rider] = base
+    AnchorRuntime.active = function() error("ANCHOR broke") end
+    local broken = Rules.vehicleWhyNot(packer, base)
+    base.seated = 1
+    local seat = Rules.vehicleWhyNot(packer, base)
+    base.seated = nil
+    AnchorRuntime = {} -- a later ANCHOR without this function
+    local unreadable = Rules.vehicleWhyNot(packer, base)
+    AnchorRuntime = nil
+    local without = Rules.vehicleWhyNot(packer, base)
+    check(broken == nil and unreadable == nil and without == nil and seat == "OCCUPIED",
+        "ANCHOR 丟錯、沒有這個函式、沒裝：照常可收，座位照舊算")
+
+    Rules.safehouseWhyNot, Rules.mayPack, M.Footprint.bodyBox, getOnlinePlayers = saved.house, saved.may, saved.box, saved.online
+    getNumActivePlayers, getSpecificPlayer = saved.num, saved.gsp
+end
+cabinCases()
+
 print()
 if failures > 0 then
     print(failures .. " 項失敗")
